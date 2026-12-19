@@ -48,7 +48,9 @@ Write-Host "Releasing Top Notch $version" -ForegroundColor Cyan
 # Fail before the long build, not after it.
 if ($Publish) {
   if (-not (Test-Path $Notes)) { throw "Notes file not found: $Notes" }
-  gh release view "v$version" --repo $repo *> $null
+  # Through cmd: in Windows PowerShell, gh's "release not found" on stderr
+  # would otherwise stop the script (ErrorActionPreference = Stop).
+  cmd /c "gh release view v$version --repo $repo >nul 2>&1"
   if ($LASTEXITCODE -eq 0) {
     throw "Release v$version is already published. To release again, use a new version number (see RELEASING.md)."
   }
