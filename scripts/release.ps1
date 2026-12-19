@@ -45,6 +45,15 @@ if (-not $Summary) { $Summary = "Top Notch $version" }
 if ($Publish -and -not $Notes) { throw "-Publish needs -Notes <release notes file>." }
 Write-Host "Releasing Top Notch $version" -ForegroundColor Cyan
 
+# Fail before the long build, not after it.
+if ($Publish) {
+  if (-not (Test-Path $Notes)) { throw "Notes file not found: $Notes" }
+  gh release view "v$version" --repo $repo *> $null
+  if ($LASTEXITCODE -eq 0) {
+    throw "Release v$version is already published. To release again, use a new version number (see RELEASING.md)."
+  }
+}
+
 # --- Signing key --------------------------------------------------------------
 if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
   $keyPath = Join-Path $env:USERPROFILE ".tauri\top-notch.key"

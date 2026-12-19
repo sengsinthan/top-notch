@@ -40,8 +40,8 @@ pnpm dev            # UI only in a browser, using a dev-only mock player
 pnpm test           # frontend unit tests (Vitest)
 pnpm test:rust      # Rust unit tests
 pnpm typecheck
-pnpm app:build      # signed release build + NSIS installer (needs the signing key, see Releasing)
-pnpm release        # build, sign and package a release in release/<version>/ (see Releasing)
+pnpm app:build      # signed release build + NSIS installer (needs the signing key, see RELEASING.md)
+pnpm release        # build, sign, package and publish a release (see RELEASING.md)
 ```
 
 To see exactly what Windows reports for the current media sessions:
@@ -60,37 +60,9 @@ cd src-tauri && cargo run --example volume_probe "Spotify.exe"
 
 ## Releasing
 
-Installed copies update themselves from GitHub Releases, so every release must
-be signed with the project's updater key (a Tauri signing key, separate from
-Windows code signing). The app only installs updates signed with it.
-
-One-time setup, in your own terminal (it asks for a password):
-
-```powershell
-pnpm tauri signer generate -w "$env:USERPROFILE\.tauri\top-notch.key"
-```
-
-Keep `top-notch.key` and its password in a password manager, with a backup,
-and never commit them: if either is lost, installed copies can no longer
-update; if they leak, anyone could publish an update. The public key
-(`top-notch.key.pub`) goes in `src-tauri/tauri.conf.json` under
-`plugins.updater.pubkey`.
-
-For each release:
-
-1. Set the version in `package.json`, `src-tauri/Cargo.toml`,
-   `src-tauri/tauri.conf.json` (and `Cargo.lock`, via a build), commit
-   "Release x.y.z", tag `vx.y.z` and push both.
-2. Write the release notes, then run:
-
-   ```powershell
-   pnpm release -Notes notes.md -Summary "One line for the update prompt" -Publish
-   ```
-
-   It asks for the key's password, builds, and uploads the installer, the
-   portable zip, `SHA256SUMS.txt` and `latest.json`. Installed apps read
-   `latest.json` from the latest release, so publishing is what makes the
-   update available.
+See **[RELEASING.md](RELEASING.md)**: a step-by-step checklist, the signing key
+rules, and what to do when something goes wrong. In short: set the version,
+commit and tag, then `pnpm release -Notes <notes.md> -Summary "…" -Publish`.
 
 ## Architecture
 
