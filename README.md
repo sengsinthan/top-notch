@@ -18,6 +18,7 @@ and Zustand.
 | Previous / next | Buttons (disabled when the player doesn't support them) |
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
+| Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Settings | Gear button, or tray icon → Settings… (style, distance from top, artwork tint, auto-collapse, expand on hover, show song on track change, hide when nothing is playing, launch at startup) |
@@ -44,6 +45,14 @@ To see exactly what Windows reports for the current media sessions:
 cd src-tauri && cargo run --example media_probe 5
 ```
 
+To list the audio sessions (and per-app volumes) the volume control can see,
+or read the volume for one media session's app ID:
+
+```sh
+cd src-tauri && cargo run --example volume_probe
+cd src-tauri && cargo run --example volume_probe "Spotify.exe"
+```
+
 ## Architecture
 
 ```
@@ -57,6 +66,7 @@ src-tauri/src/
   media/session.rs           GSMTC worker thread: discovery, subscriptions, state building
   media/controls.rs          play / pause / toggle / next / previous / seek
   media/models.rs            serialisable state shared with the UI
+  media/volume.rs            per-app volume (Core Audio sessions matched to the player)
   window.rs                  top-centre placement, click-through hit-testing, display-change handling
   visibility.rs              when the notch is shown: user hide, full-screen detection
   lib.rs                     plugins, tray, commands, shutdown
@@ -83,6 +93,16 @@ API (via the `windows` crate) — the same source the Windows volume flyout uses
   worker. Missing metadata and unsupported controls are reported as such and
   the matching buttons are disabled.
 * Event handlers are unregistered when sessions change and on exit.
+
+### Volume
+
+The media session only names the app (its AppUserModelID); the volume lives
+on its Core Audio sessions. A session matches when its identifier contains the
+app ID, or its process is named after it (`Spotify.exe`, `MSEdge`,
+`…!Spotify`). Otherwise the app's window is looked up by its app ID and its
+process name is used, which covers web apps installed from a browser. Players
+that are paused often have no audio session at all: the notch then says
+"No audio from …".
 
 ### Visibility
 

@@ -116,6 +116,7 @@ pub struct MediaSnapshot {
 pub fn friendly_app_name(aumid: &str) -> String {
     let lower = aumid.to_ascii_lowercase();
     let known: &[(&str, &str)] = &[
+        ("music.youtube.com", "YouTube Music"),
         ("spotify", "Spotify"),
         ("msedge", "Edge"),
         ("chrome", "Chrome"),
@@ -135,6 +136,7 @@ pub fn friendly_app_name(aumid: &str) -> String {
         ("musicbee", "MusicBee"),
         ("vlc", "VLC"),
         ("youtube music", "YouTube Music"),
+        ("soundcloud", "SoundCloud"),
     ];
     if let Some((_, name)) = known.iter().find(|(k, _)| lower.contains(k)) {
         return (*name).to_string();
@@ -142,6 +144,14 @@ pub fn friendly_app_name(aumid: &str) -> String {
     // Packaged apps: "Publisher.AppName_hash!App" -> "AppName"
     let base = aumid.split('!').next().unwrap_or(aumid);
     let base = base.split('_').next().unwrap_or(base);
+    // Installed web apps: "site.example.com-1A2B3C4D_hash!App" -> "site.example.com"
+    if let Some((site, tag)) = base.rsplit_once('-')
+        && site.contains('.')
+        && tag.len() == 8
+        && tag.chars().all(|c| c.is_ascii_hexdigit())
+    {
+        return site.trim_start_matches("www.").to_string();
+    }
     let base = base.rsplit(['\\', '/']).next().unwrap_or(base);
     let base = base.strip_suffix(".exe").or_else(|| base.strip_suffix(".EXE")).unwrap_or(base);
     let base = base.rsplit('.').next().filter(|s| !s.is_empty()).unwrap_or(base);
@@ -164,6 +174,8 @@ mod tests {
         );
         assert_eq!(friendly_app_name("SomeVendor.CoolPlayer_abc123!App"), "CoolPlayer");
         assert_eq!(friendly_app_name("C:\\Apps\\player.exe"), "player");
+        assert_eq!(friendly_app_name("music.youtube.com-5929F88E_vezhnr0wkvrcy!App"), "YouTube Music");
+        assert_eq!(friendly_app_name("www.example.org-0A1B2C3D_abc!App"), "example.org");
         assert_eq!(friendly_app_name(""), "Media");
     }
 

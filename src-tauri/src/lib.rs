@@ -81,6 +81,7 @@ pub fn run() {
             media::media_snapshot,
             media::media_command,
             media::media_select_session,
+            media::media_volume,
             window::set_notch_size,
             window::set_hit_rect,
             visibility::notch_ready,

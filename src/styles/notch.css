@@ -313,3 +313,51 @@
     animation: none !important;
   }
 }
+
+/* --- Volume (scroll over the notch) ---------------------------------- */
+.volume-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  background: var(--color-notch);
+  font-size: 12px;
+  pointer-events: none;
+}
+.volume-hud--full {
+  top: 0;
+  bottom: 0;
+}
+.volume-hud--strip {
+  bottom: 0;
+  height: 52px;
+  padding: 0 24px;
+}
+.volume-track {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--color-notch-track);
+}
+.volume-fill {
+  height: 100%;
+  background: var(--color-notch-accent);
+  transform-origin: left;
+  transition: transform 90ms linear;
+}
+.volume-pct {
+  width: 32px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-notch-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .volume-fill {
+    transition: none;
+  }
+}

@@ -6,6 +6,8 @@ export interface MediaBackend {
   snapshot(): Promise<MediaSnapshot>;
   command(command: MediaCommand): Promise<boolean>;
   selectSession(sessionId: string | null): Promise<void>;
+  /** Reads, or with `level` sets, the session app's volume (0–1); null when it has no audio. */
+  volume(sessionId: string, level?: number): Promise<number | null>;
   onState(cb: (state: MediaState) => void): Promise<UnlistenFn>;
   onArtwork(cb: (artwork: Artwork) => void): Promise<UnlistenFn>;
 }
@@ -14,6 +16,7 @@ const tauriBackend: MediaBackend = {
   snapshot: () => invoke<MediaSnapshot>("media_snapshot"),
   command: (command) => invoke<boolean>("media_command", { command }),
   selectSession: (sessionId) => invoke("media_select_session", { sessionId }),
+  volume: (sessionId, level) => invoke<number | null>("media_volume", { sessionId, level: level ?? null }),
   onState: (cb) => listen<MediaState>("media://state", (e) => cb(e.payload)),
   onArtwork: (cb) => listen<Artwork>("media://artwork", (e) => cb(e.payload)),
 };

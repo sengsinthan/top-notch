@@ -57,6 +57,8 @@ function setPos(ms: number) {
   capturedAt = Date.now();
 }
 
+let volume = 0.6;
+
 export const mockBackend: MediaBackend = {
   snapshot: async () => ({ state: state(), artwork: artwork() }),
   async command(c) {
@@ -84,6 +86,10 @@ export const mockBackend: MediaBackend = {
     return true;
   },
   selectSession: async () => {},
+  async volume(_sessionId, level) {
+    if (level !== undefined) volume = level;
+    return volume;
+  },
   async onState(cb) {
     stateListeners.add(cb);
     return () => stateListeners.delete(cb);

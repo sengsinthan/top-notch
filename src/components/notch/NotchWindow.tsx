@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from "react";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { useMediaSession } from "../../hooks/useMediaSession";
 import { useTrackPeek } from "../../hooks/useTrackPeek";
@@ -13,6 +13,7 @@ import {
   setWindowSize,
 } from "../../services/windowService";
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
+import { STEP, useVolumeStore, wheelStep } from "../../stores/volumeStore";
 import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
 import { ExpandedView } from "./ExpandedView";
@@ -20,6 +21,7 @@ import { IdleView } from "./IdleView";
 import { PeekView } from "./PeekView";
 import { EASE_OUT, hitRect, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
 import { SettingsView } from "./SettingsView";
+import { VolumeHud } from "./VolumeHud";
 
 const AUTO_COLLAPSE_MS = 2500;
 const HOVER_EXPAND_MS = 350;
@@ -40,6 +42,8 @@ export function NotchWindow() {
   const accent = useArtworkColor(artwork, settings.tintFromArtwork);
   const hovered = useUiStore((s) => s.hovered);
   const loaded = useMediaStore((s) => s.loaded);
+  const sessionId = useMediaStore((s) => s.state.sessionId);
+  const nudgeVolume = useVolumeStore((s) => s.nudge);
 
   const gap = topGap(settings.style, settings.topOffset);
   const size = pillSize(view, hasMedia);
@@ -132,6 +136,14 @@ export function NotchWindow() {
     else if (view === "expanded") setView("compact");
   };
 
+  // Scroll over the notch: the player's own volume (not the system volume).
+  const canVolume = hasMedia && sessionId !== null && view !== "settings" && !idleHidden;
+  const onWheel = (e: WheelEvent) => {
+    if (!canVolume || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const delta = wheelStep(e.deltaY, e.deltaMode);
+    if (delta !== 0) nudgeVolume(sessionId, delta);
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
     const onControl = (e.target as HTMLElement).closest("button, input, [role=slider]");
     if (e.key === "Escape") {
@@ -141,6 +153,9 @@ export function NotchWindow() {
       e.preventDefault();
       if (view === "compact" || view === "peek") setView("expanded");
       else if (view === "expanded" && hasMedia) send({ type: "toggle" });
+    } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !onControl && canVolume) {
+      e.preventDefault();
+      nudgeVolume(sessionId, e.key === "ArrowUp" ? STEP : -STEP);
     } else if (e.key.toLowerCase() === "k" && hasMedia && view !== "settings") {
       send({ type: "toggle" });
     }
@@ -179,6 +194,7 @@ export function NotchWindow() {
         onAnimationComplete={onSettled}
         onClick={onClick}
         onKeyDown={onKeyDown}
+        onWheel={onWheel}
       >
         <AnimatePresence initial={false}>
           <motion.div
@@ -203,6 +219,7 @@ export function NotchWindow() {
             )}
           </motion.div>
         </AnimatePresence>
+        {canVolume && <VolumeHud full={compact} accent={accent} />}
       </motion.div>
     </div>
   );

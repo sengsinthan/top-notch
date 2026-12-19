@@ -4,6 +4,7 @@
 pub mod controls;
 pub mod models;
 pub mod session;
+pub mod volume;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -51,4 +52,13 @@ pub async fn media_command(app: AppHandle, command: Command) -> Result<bool, Str
 #[tauri::command]
 pub fn media_select_session(media: State<'_, MediaHandle>, session_id: Option<String>) {
     media.select(session_id);
+}
+
+/// Reads (and with `level`, first sets) the volume of a media session's app.
+/// `None` when no audio session of that app can be found.
+#[tauri::command]
+pub async fn media_volume(session_id: String, level: Option<f32>) -> Result<Option<f32>, String> {
+    tauri::async_runtime::spawn_blocking(move || volume::volume(&session_id, level))
+        .await
+        .map_err(|e| e.to_string())
 }

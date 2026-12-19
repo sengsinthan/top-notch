@@ -54,3 +54,20 @@ export const AlertIcon = (p: P) => (
     <path d="M12 7.5v5.5M12 16.5v.01" />
   </Svg>
 );
+
+/** Speaker with 0–2 waves for the level; crossed out at 0. */
+export const VolumeIcon = ({ level, ...p }: P & { level: number }) => (
+  <Svg {...p}>
+    <path d="M4 9.2v5.6c0 .6.4 1 1 1h2.6l4.6 3.9c.6.5 1.6.1 1.6-.8V5.1c0-.9-1-1.3-1.6-.8L7.6 8.2H5c-.6 0-1 .4-1 1Z" />
+    {level <= 0 ? (
+      <path d="m17 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+    ) : (
+      <>
+        <path d="M16.6 9.2a4 4 0 0 1 0 5.6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+        {level > 0.5 && (
+          <path d="M19.2 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+        )}
+      </>
+    )}
+  </Svg>
+);
