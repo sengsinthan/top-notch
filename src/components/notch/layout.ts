@@ -28,8 +28,28 @@ export function topGap(style: NotchStyle, topOffset: number): number {
   return style === "notch" ? 0 : topOffset;
 }
 
+/** The largest pill; the native window is sized for it once and never resized while animating. */
+export const MAX_PILL: Size = {
+  w: Math.max(...Object.values(SIZES).map((s) => s.w)),
+  h: Math.max(...Object.values(SIZES).map((s) => s.h)),
+};
+
 export function windowSize(pill: Size, gap: number): Size {
   return { w: pill.w + MARGIN_X * 2, h: gap + pill.h + MARGIN_BOTTOM };
+}
+
+/** Extra hit area around the pill, covering the hover scale-up. */
+export const HIT_PADDING = 6;
+
+/** Pill rectangle (plus padding) in window coordinates; the pill is centred horizontally. */
+export function hitRect(pill: Size, gap: number) {
+  const win = windowSize(MAX_PILL, gap);
+  return {
+    x: (win.w - pill.w) / 2 - HIT_PADDING,
+    y: Math.max(0, gap - HIT_PADDING),
+    w: pill.w + HIT_PADDING * 2,
+    h: pill.h + Math.min(gap, HIT_PADDING) + HIT_PADDING,
+  };
 }
 
 export function radii(view: View, size: Size, style: NotchStyle) {
@@ -43,6 +63,6 @@ export function radii(view: View, size: Size, style: NotchStyle) {
   };
 }
 
-/** Dynamic Island-like spring: quick, settled, no visible bounce. */
-export const PILL_SPRING = { type: "spring", stiffness: 380, damping: 34, mass: 0.9 } as const;
+/** Dynamic Island-like spring: fluid, with only a hint of overshoot. */
+export const PILL_SPRING = { type: "spring", visualDuration: 0.42, bounce: 0.16 } as const;
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;

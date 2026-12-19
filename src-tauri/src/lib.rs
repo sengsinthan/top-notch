@@ -59,7 +59,8 @@ pub fn run() {
             let handle = app.handle().clone();
             build_tray(&handle)?;
             media::init(&handle);
-            window::watch_display(handle);
+            window::watch_display(handle.clone());
+            window::watch_cursor(handle);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -74,6 +75,7 @@ pub fn run() {
             media::media_command,
             media::media_select_session,
             window::set_notch_size,
+            window::set_hit_rect,
             window::notch_ready,
             window::hide_notch,
             window::quit_app,

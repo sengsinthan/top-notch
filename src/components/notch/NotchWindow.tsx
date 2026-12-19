@@ -1,24 +1,25 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { useMediaSession } from "../../hooks/useMediaSession";
-import { notifyReady, onFocusChanged, onOpenSettings, setWindowSize } from "../../services/windowService";
+import {
+  notifyReady,
+  onFocusChanged,
+  onHover,
+  onOpenSettings,
+  setHitRect,
+  setWindowSize,
+} from "../../services/windowService";
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
-import { useUiStore, type View } from "../../stores/uiStore";
+import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
 import { ExpandedView } from "./ExpandedView";
 import { IdleView } from "./IdleView";
-import { EASE_OUT, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
+import { EASE_OUT, hitRect, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
 import { SettingsView } from "./SettingsView";
 
 const AUTO_COLLAPSE_MS = 2500;
 const HOVER_EXPAND_MS = 350;
-
-interface Shown {
-  view: View;
-  hasMedia: boolean;
-  size: Size;
-}
 
 export function NotchWindow() {
   useMediaSession();
@@ -31,44 +32,39 @@ export function NotchWindow() {
   const send = useMediaStore((s) => s.send);
   const artwork = useCurrentArtwork();
   const accent = useArtworkColor(artwork, settings.tintFromArtwork);
+  const [hovered, setHovered] = useState(false);
 
   const gap = topGap(settings.style, settings.topOffset);
-  const target = pillSize(view, hasMedia);
+  const size = pillSize(view, hasMedia);
 
-  // What is rendered lags `target` until the native window is big enough for it.
-  const [shown, setShown] = useState<Shown>({ view, hasMedia, size: target });
-  const ready = useRef(false);
-
-  // Phase 1 of a transition: grow the window to fit both the old and new pill,
-  // then render the new pill (which animates). Phase 2 (after the animation):
-  // shrink the window to the new pill exactly. See onAnimationComplete.
+  // The native window has one fixed size (fits the largest state), so nothing
+  // native happens during an animation: it starts on the very next frame.
+  const shownOnce = useRef(false);
   useEffect(() => {
-    let cancelled = false;
-    const union = { w: Math.max(shown.size.w, target.w), h: Math.max(shown.size.h, target.h) };
-    setWindowSize(windowSize(union, gap).w, windowSize(union, gap).h).then(() => {
-      if (!cancelled) setShown({ view, hasMedia, size: target });
+    const ws = windowSize(MAX_PILL, gap);
+    setWindowSize(ws.w, ws.h).then(() => {
+      if (shownOnce.current) return;
+      shownOnce.current = true;
+      requestAnimationFrame(() => notifyReady());
     });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, hasMedia, target.w, target.h, gap]);
+  }, [gap]);
 
-  const fitWindow = useCallback(() => {
-    const ws = windowSize(shown.size, gap);
-    setWindowSize(ws.w, ws.h);
-  }, [shown.size, gap]);
-
-  // First frame: size the window, then reveal it (avoids any flash).
+  // Click-through outside the pill: while animating, the hit area covers both
+  // the old and the new size; once settled, exactly the new size.
+  const settled = useRef<Size>(size);
   useEffect(() => {
-    if (ready.current) return;
-    ready.current = true;
-    const ws = windowSize(shown.size, gap);
-    setWindowSize(ws.w, ws.h).then(() => requestAnimationFrame(() => notifyReady()));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const prev = settled.current;
+    const union = { w: Math.max(prev.w, size.w), h: Math.max(prev.h, size.h) };
+    const r = hitRect(union, gap);
+    setHitRect(r.x, r.y, r.w, r.h);
+  }, [size.w, size.h, gap]);
+  const onSettled = () => {
+    settled.current = size;
+    const r = hitRect(size, gap);
+    setHitRect(r.x, r.y, r.w, r.h);
+  };
 
-  // Collapse when the user clicks anywhere outside the notch.
+  // Collapse when the user clicks anywhere outside the notch; tray → Settings.
   useEffect(() => {
     const off = onFocusChanged((focused) => {
       if (!focused) useUiStore.getState().setView("compact");
@@ -80,22 +76,27 @@ export function NotchWindow() {
     };
   }, []);
 
-  // Pointer-driven auto collapse / hover expand.
+  // Hover comes from the native cursor watcher (DOM hover is unreliable while
+  // the window is click-through).
   const timer = useRef<number | undefined>(undefined);
-  const clearTimer = () => window.clearTimeout(timer.current);
-  useEffect(() => clearTimer, []);
-  const onPointerEnter = () => {
-    clearTimer();
-    if (view === "compact" && settings.expandOnHover) {
-      timer.current = window.setTimeout(() => setView("expanded"), HOVER_EXPAND_MS);
-    }
-  };
-  const onPointerLeave = () => {
-    clearTimer();
-    if (view === "expanded" && settings.autoCollapse) {
-      timer.current = window.setTimeout(() => setView("compact"), AUTO_COLLAPSE_MS);
-    }
-  };
+  useEffect(() => {
+    const off = onHover((inside) => {
+      window.clearTimeout(timer.current);
+      setHovered(inside);
+      const { view: v, settings: s, setView: set } = useUiStore.getState();
+      if (inside && v === "compact" && s.expandOnHover) {
+        timer.current = window.setTimeout(() => set("expanded"), HOVER_EXPAND_MS);
+      } else if (!inside && v === "expanded" && s.autoCollapse) {
+        timer.current = window.setTimeout(() => set("compact"), AUTO_COLLAPSE_MS);
+      }
+    });
+    return () => {
+      window.clearTimeout(timer.current);
+      off.then((f) => f());
+    };
+  }, []);
+  // A view change (e.g. via click) cancels any pending hover timer.
+  useEffect(() => window.clearTimeout(timer.current), [view]);
 
   const onClick = (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest("button, input, [role=slider]")) return;
@@ -117,46 +118,48 @@ export function NotchWindow() {
     }
   };
 
-  const contentKey = `${shown.view}-${shown.view === "settings" ? "" : shown.hasMedia}`;
-  const label =
-    shown.view === "compact"
-      ? `Top Notch${hasMedia ? (isPlaying ? ", playing" : ", paused") : ""}. Press Enter to expand.`
-      : "Top Notch";
+  const compact = view === "compact";
+  const contentKey = `${view}-${view === "settings" ? "" : hasMedia}`;
+  const label = compact
+    ? `Top Notch${hasMedia ? (isPlaying ? ", playing" : ", paused") : ""}. Press Enter to expand.`
+    : "Top Notch";
 
   return (
     <div className="notch-root" style={{ paddingTop: gap }}>
       <motion.div
         className="notch-pill"
-        role={shown.view === "compact" ? "button" : "group"}
+        role={compact ? "button" : "group"}
         tabIndex={0}
         aria-label={label}
-        aria-expanded={shown.view !== "compact"}
+        aria-expanded={!compact}
         initial={false}
-        animate={{ width: shown.size.w, height: shown.size.h, ...radii(shown.view, shown.size, settings.style) }}
-        transition={PILL_SPRING}
-        whileHover={shown.view === "compact" ? { scale: 1.035 } : undefined}
-        whileTap={shown.view === "compact" ? { scale: 0.97 } : undefined}
-        onAnimationComplete={fitWindow}
+        animate={{
+          width: size.w,
+          height: size.h,
+          scale: compact && hovered ? 1.035 : 1,
+          ...radii(view, size, settings.style),
+        }}
+        transition={{ default: PILL_SPRING, scale: { type: "spring", stiffness: 500, damping: 32 } }}
+        whileTap={compact ? { scale: 0.97 } : undefined}
+        onAnimationComplete={onSettled}
         onClick={onClick}
         onKeyDown={onKeyDown}
-        onPointerEnter={onPointerEnter}
-        onPointerLeave={onPointerLeave}
       >
         <AnimatePresence initial={false}>
           <motion.div
             key={contentKey}
             className="notch-content"
-            style={{ width: shown.size.w, height: shown.size.h, x: "-50%" }}
-            initial={{ opacity: 0, scale: 0.94, filter: "blur(6px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, scale: 0.97, filter: "blur(4px)", transition: { duration: 0.12 } }}
-            transition={{ duration: 0.3, delay: 0.05, ease: EASE_OUT }}
+            style={{ width: size.w, height: size.h, x: "-50%" }}
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12, ease: "easeOut" } }}
+            transition={{ duration: 0.32, delay: 0.06, ease: EASE_OUT }}
           >
-            {shown.view === "settings" ? (
+            {view === "settings" ? (
               <SettingsView />
-            ) : !shown.hasMedia ? (
-              <IdleView expanded={shown.view === "expanded"} />
-            ) : shown.view === "expanded" ? (
+            ) : !hasMedia ? (
+              <IdleView expanded={view === "expanded"} />
+            ) : view === "expanded" ? (
               <ExpandedView artwork={artwork} accent={accent} />
             ) : (
               <CompactView artwork={artwork} accent={accent} />

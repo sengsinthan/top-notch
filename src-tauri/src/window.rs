@@ -1,22 +1,30 @@
-//! Notch window placement.
+//! Notch window placement and hit-testing.
 //!
-//! The window is only ever as large as the visible pill (plus a small margin for
-//! shadows and hover growth), so the transparent area never blocks clicks on the
-//! desktop. The frontend asks for a new size before expanding and after collapsing;
-//! size and position are applied in one `SetWindowPos` call so the pill never jumps.
+//! The window has a fixed size (large enough for the biggest pill state) so it
+//! never moves or resizes while the pill animates; resizing a transparent
+//! WebView2 window mid-animation makes the content jump for a frame.
+//!
+//! So that the transparent part of the window never blocks the desktop, the UI
+//! reports the pill's rectangle and a light cursor watcher makes the window
+//! click-through (`set_ignore_cursor_events`) whenever the pointer is outside it.
 
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
+use windows::Win32::Foundation::POINT;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    GetCursorPos, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
 };
 
 pub const MAIN: &str = "main";
+pub const HOVER_EVENT: &str = "notch://hover";
 const DISPLAY_CHECK: Duration = Duration::from_secs(2);
+/// Cursor sampling interval (~30 Hz): responsive, and negligible CPU.
+const CURSOR_POLL: Duration = Duration::from_millis(33);
 
-/// Last requested logical size and the display geometry it was placed on.
+/// Window geometry shared between commands and the watcher threads.
 #[derive(Default)]
 pub struct Placement {
     inner: Mutex<PlacementInner>,
@@ -26,6 +34,22 @@ pub struct Placement {
 struct PlacementInner {
     logical: (f64, f64),
     display: Option<(i32, i32, u32, f64)>, // work-area x, y, width, scale
+    origin: Option<(i32, i32)>,            // window top-left, physical px
+    hit: Option<HitRect>,                  // pill rectangle, logical px relative to the window
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub(crate) struct HitRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl HitRect {
+    pub(crate) fn contains(&self, x: f64, y: f64) -> bool {
+        x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -44,26 +68,43 @@ pub(crate) fn top_center(area_x: i32, area_y: i32, area_w: u32, scale: f64, logi
     Rect { x, y: area_y, w, h }
 }
 
-fn apply<R: Runtime>(window: &WebviewWindow<R>, logical: (f64, f64)) -> tauri::Result<()> {
+/// Cursor position (physical screen px) → logical px relative to the window.
+pub(crate) fn to_window_logical(cursor: (i32, i32), origin: (i32, i32), scale: f64) -> (f64, f64) {
+    ((cursor.0 - origin.0) as f64 / scale, (cursor.1 - origin.1) as f64 / scale)
+}
+
+fn state<R: Runtime>(app: &AppHandle<R>) -> Option<PlacementInner> {
+    app.try_state::<Placement>()
+        .map(|p| *p.inner.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+fn update<R: Runtime>(app: &AppHandle<R>, f: impl FnOnce(&mut PlacementInner)) {
+    if let Some(p) = app.try_state::<Placement>() {
+        f(&mut p.inner.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+}
+
+fn apply<R: Runtime>(window: &WebviewWindow<R>, logical: (f64, f64)) -> Result<(), String> {
     let monitor = window
-        .primary_monitor()?
-        .or(window.current_monitor()?)
-        .ok_or_else(|| tauri::Error::InvalidWindowHandle)?;
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten())
+        .ok_or("no monitor found")?;
     let area = monitor.work_area();
     let scale = monitor.scale_factor();
     let r = top_center(area.position.x, area.position.y, area.size.width, scale, logical);
 
-    let hwnd = window.hwnd()?;
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
     unsafe {
-        SetWindowPos(hwnd, Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE)
-            .map_err(|e| tauri::Error::Anyhow(e.into()))?;
+        SetWindowPos(hwnd, Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE).map_err(|e| e.message())?;
     }
 
-    if let Some(p) = window.app_handle().try_state::<Placement>()
-        && let Ok(mut inner) = p.inner.lock() {
-            inner.logical = logical;
-            inner.display = Some((area.position.x, area.position.y, area.size.width, scale));
-        }
+    update(window.app_handle(), |p| {
+        p.logical = logical;
+        p.display = Some((area.position.x, area.position.y, area.size.width, scale));
+        p.origin = Some((r.x, r.y));
+    });
     Ok(())
 }
 
@@ -83,8 +124,7 @@ pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
             if !window.is_visible().unwrap_or(false) {
                 continue;
             }
-            let Some(placement) = app.try_state::<Placement>() else { continue };
-            let current = *placement.inner.lock().unwrap_or_else(|p| p.into_inner());
+            let Some(current) = state(&app) else { continue };
             let Ok(Some(monitor)) = window.primary_monitor() else { continue };
             let area = monitor.work_area();
             let now = (area.position.x, area.position.y, area.size.width, monitor.scale_factor());
@@ -93,19 +133,48 @@ pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
                 let _ = apply(&window, current.logical);
             } else if let Ok(hwnd) = window.hwnd() {
                 unsafe {
-                    let _ = SetWindowPos(
-                        hwnd,
-                        Some(HWND_TOPMOST),
-                        0,
-                        0,
-                        0,
-                        0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                    );
+                    let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                 }
             }
         })
         .expect("failed to spawn display watcher");
+}
+
+/// Makes the window click-through outside the pill and tells the UI when the
+/// pointer enters or leaves it (the webview can't see the pointer while
+/// click-through, so this replaces DOM hover events).
+pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
+    std::thread::Builder::new()
+        .name("cursor-watch".into())
+        .spawn(move || {
+            let mut inside_last: Option<bool> = None;
+            loop {
+                std::thread::sleep(CURSOR_POLL);
+                let Some(window) = main_window(&app) else { break };
+                let Some(p) = state(&app) else { continue };
+                let (Some(origin), Some((_, _, _, scale)), Some(hit)) = (p.origin, p.display, p.hit) else {
+                    continue;
+                };
+                let mut pt = POINT::default();
+                if unsafe { GetCursorPos(&mut pt) }.is_err() {
+                    continue;
+                }
+                let (x, y) = to_window_logical((pt.x, pt.y), origin, scale);
+                let mut inside = hit.contains(x, y);
+                // Keep receiving input while a drag that started on the pill continues
+                // (e.g. scrubbing the progress bar past its end).
+                let button_down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000) != 0;
+                if !inside && button_down && inside_last == Some(true) {
+                    inside = true;
+                }
+                if inside_last != Some(inside) {
+                    inside_last = Some(inside);
+                    let _ = window.set_ignore_cursor_events(!inside);
+                    let _ = app.emit(HOVER_EVENT, inside);
+                }
+            }
+        })
+        .expect("failed to spawn cursor watcher");
 }
 
 pub fn show<R: Runtime>(app: &AppHandle<R>) {
@@ -124,13 +193,23 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Resizes the notch window (logical px) keeping it at the top centre.
+/// Sets the (fixed) notch window size in logical px, kept at the top centre.
 #[tauri::command]
 pub fn set_notch_size(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
-    if !(width.is_finite() && height.is_finite() && width >= 40.0 && height >= 20.0 && width <= 1200.0 && height <= 800.0) {
+    if !(width.is_finite() && height.is_finite() && (40.0..=1200.0).contains(&width) && (20.0..=800.0).contains(&height)) {
         return Err("invalid notch size".into());
     }
-    apply(&window, (width, height)).map_err(|e| e.to_string())
+    apply(&window, (width, height))
+}
+
+/// The interactive (pill) rectangle in logical px relative to the window.
+#[tauri::command]
+pub fn set_hit_rect(app: AppHandle, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+    if ![x, y, width, height].iter().all(|v| v.is_finite()) || width < 0.0 || height < 0.0 {
+        return Err("invalid hit rect".into());
+    }
+    update(&app, |p| p.hit = Some(HitRect { x, y, w: width, h: height }));
+    Ok(())
 }
 
 /// Called once the UI has rendered its first frame, so the window never shows
@@ -164,5 +243,17 @@ mod tests {
         // 150% scaling on a 2560 px wide monitor that sits right of the primary.
         let r = top_center(1920, 40, 2560, 1.5, (300.0, 60.0));
         assert_eq!(r, Rect { x: 1920 + (2560 - 450) / 2, y: 40, w: 450, h: 90 });
+    }
+
+    #[test]
+    fn hit_testing_in_logical_space() {
+        let hit = HitRect { x: 94.0, y: 8.0, w: 264.0, h: 36.0 };
+        // Window at physical (734, 0) on a 150% display.
+        let (x, y) = to_window_logical((734 + 150, 30), (734, 0), 1.5);
+        assert_eq!((x, y), (100.0, 20.0));
+        assert!(hit.contains(x, y));
+        assert!(!hit.contains(93.9, 20.0));
+        assert!(!hit.contains(200.0, 44.0));
+        assert!(!hit.contains(200.0, 7.0));
     }
 }

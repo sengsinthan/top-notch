@@ -83,11 +83,14 @@ API (via the `windows` crate) — the same source the Windows volume flyout uses
 
 ### Window behaviour
 
-The native window is always exactly the pill's size plus a small margin for
-the shadow, so the transparent area never blocks clicks on the desktop. When
-the notch grows, the window is enlarged first and the pill then animates; when
-it shrinks, the pill animates first and the window is trimmed afterwards. Size
-and position are applied in a single `SetWindowPos` call, centred on the
-primary monitor's work area and scaled by its DPI. A light background check
-(every 2 s) re-centres the window after resolution/scaling changes and
-re-asserts always-on-top.
+The native window has one fixed size (large enough for the biggest state) and
+never moves or resizes while the pill animates — resizing a transparent
+WebView2 window mid-animation makes its content jump for a frame. The UI
+reports the pill's rectangle to Rust, and a cursor watcher (~30 Hz,
+`GetCursorPos`) makes the window click-through whenever the pointer is outside
+it, so the transparent area never blocks the desktop. The same watcher drives
+hover (expand on hover, collapse when the pointer leaves), since the webview
+can't see the pointer while click-through. The window is centred on the
+primary monitor's work area and scaled by its DPI; a light background check
+(every 2 s) re-centres it after resolution/scaling changes and re-asserts
+always-on-top.

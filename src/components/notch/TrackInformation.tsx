@@ -17,9 +17,9 @@ export function TrackInformation({ track, appName, active }: Props) {
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div
           key={`${title}\u0000${subtitle}`}
-          initial={{ opacity: 0, y: 8, filter: "blur(3px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, y: -8, filter: "blur(3px)" }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.32, ease: EASE_OUT }}
         >
           <Marquee text={title} active={active} className="text-[15px] font-semibold leading-5 text-notch-fg" />

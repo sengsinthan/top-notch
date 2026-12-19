@@ -29,6 +29,27 @@ export function setWindowSize(width: number, height: number): Promise<void> {
   return p;
 }
 
+let lastHit = "";
+
+/** Tells Rust where the pill is (logical px, relative to the window) for click-through hit-testing. */
+export function setHitRect(x: number, y: number, width: number, height: number): void {
+  if (!inTauri) return;
+  const r = [x, y, width, height].map((v) => Math.round(v * 10) / 10);
+  const key = r.join(",");
+  if (key === lastHit) return;
+  lastHit = key;
+  invoke("set_hit_rect", { x: r[0], y: r[1], width: r[2], height: r[3] }).catch((e) => {
+    lastHit = "";
+    console.error("set_hit_rect failed", e);
+  });
+}
+
+/** Pointer entered/left the pill (native; DOM hover is unreliable while click-through). */
+export async function onHover(cb: (inside: boolean) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<boolean>("notch://hover", (e) => cb(e.payload));
+}
+
 export async function notifyReady(): Promise<void> {
   if (inTauri) await invoke("notch_ready");
 }

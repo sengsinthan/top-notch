@@ -30,8 +30,8 @@ export function AlbumArtwork({ src, size, radius, dimmed = false, loading = fals
             alt=""
             draggable={false}
             className="absolute inset-0 h-full w-full object-cover"
-            initial={{ opacity: 0, scale: 1.08, filter: "blur(6px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            initial={{ opacity: 0, scale: 1.08 }}
+            animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.25 } }}
             transition={{ duration: 0.45, ease: EASE_OUT }}
           />
