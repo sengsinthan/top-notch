@@ -21,7 +21,8 @@ and Zustand.
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
-| Settings | Gear button, or tray icon → Settings… (style, distance from top, artwork tint, auto-collapse, expand on hover, show song on track change, hide when nothing is playing, launch at startup) |
+| Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
+| Settings | Gear button, or tray icon → Settings… (style, display, distance from top, artwork tint, auto-collapse, expand on hover, show song on track change, hide when nothing is playing, launch at startup) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → Hide / Quit |
 
 ## Development
@@ -120,8 +121,9 @@ that are paused often have no audio session at all: the notch then says
 native hide: showing a hidden window again through Tauri activates it (steals
 focus), and hiding it behind Tauri's back desyncs its state. A watcher checks
 the foreground window ~3 times a second; a window without a title bar that
-covers the whole primary monitor (judged by its top-level owner, so popups
-over a video count) is treated as full screen.
+covers the whole of the notch's monitor (judged by its top-level owner, so
+popups over a video count) is treated as full screen. Full-screen apps on
+other monitors are ignored.
 
 With *Hide when nothing is playing*, the pill animates away after playback has
 been stopped or paused for 30 s (immediately when no player is open) and the
@@ -136,7 +138,13 @@ reports the pill's rectangle to Rust, and a cursor watcher (~30 Hz,
 `GetCursorPos`) makes the window click-through whenever the pointer is outside
 it, so the transparent area never blocks the desktop. The same watcher drives
 hover (expand on hover, collapse when the pointer leaves), since the webview
-can't see the pointer while click-through. The window is centred on the
-primary monitor's work area and scaled by its DPI; a light background check
-(every 2 s) re-centres it after resolution/scaling changes and re-asserts
-always-on-top.
+can't see the pointer while click-through. The window is centred on its
+monitor's work area and scaled by that monitor's DPI; a light background check
+(every 2 s) re-centres it after resolution/scaling changes, monitors being
+plugged in or out, or anything else moving it, and re-asserts always-on-top.
+
+The monitor is the primary one, a chosen one, or, in *Follow mouse* mode, the
+one the pointer has stayed on for 350 ms (checked by the same cursor watcher;
+not while a mouse button is held, so a drag never drags the notch along).
+Moving between monitors with different scaling triggers a DPI change while the
+window moves, so the position is set a second time afterwards.

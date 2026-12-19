@@ -11,8 +11,8 @@
 > - **Added beyond the brief:** per-app volume by scrolling over the notch,
 >   a short banner showing the new song on track change, hiding while a
 >   full-screen app is in front, hiding when nothing is playing, a tray menu,
->   and an island/notch style setting.
-> - **Still open:** multiple monitors (the notch uses the primary monitor only).
+>   an island/notch style setting, and multiple monitors (main, follow mouse,
+>   or a chosen monitor).
 
 You are a senior Windows desktop application engineer specializing in Tauri 2, Rust, React, TypeScript, and Windows native APIs.
 

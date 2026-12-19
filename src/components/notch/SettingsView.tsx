@@ -1,5 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { getAutostart, hideNotch, quitApp, setAutostart } from "../../services/windowService";
+import {
+  getAutostart,
+  hideNotch,
+  listDisplays,
+  quitApp,
+  setAutostart,
+  type DisplayInfo,
+} from "../../services/windowService";
 import { useUiStore, type NotchStyle } from "../../stores/uiStore";
 
 export function SettingsView() {
@@ -40,6 +47,9 @@ export function SettingsView() {
           ]}
           onChange={(style) => update({ style })}
         />
+      </Row>
+      <Row label="Display">
+        <DisplayPicker value={settings.display} onChange={(display) => update({ display })} />
       </Row>
       <Row label="Distance from top" disabled={settings.style === "notch"}>
         <input
@@ -92,6 +102,41 @@ export function SettingsView() {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Options in click order: main display, follow mouse, then the other monitors. */
+export function displayOptions(displays: DisplayInfo[], current: string): Array<[string, string]> {
+  const options: Array<[string, string]> = [
+    ["primary", "Main display"],
+    ["cursor", "Follow mouse"],
+    ...displays.filter((d) => !d.primary).map((d): [string, string] => [d.id, d.label]),
+  ];
+  // A chosen monitor that is unplugged: the notch falls back to the main display meanwhile.
+  if (!options.some(([id]) => id === current)) options.push([current, "Display not connected"]);
+  return options;
+}
+
+/** Cycles through the options on click, like the player switcher. */
+function DisplayPicker({ value, onChange }: { value: string; onChange(v: string): void }) {
+  const [displays, setDisplays] = useState<DisplayInfo[]>([]);
+  useEffect(() => {
+    listDisplays().then(setDisplays, (e) => console.error("list_displays failed", e));
+  }, []);
+
+  const options = displayOptions(displays, value);
+  const index = options.findIndex(([id]) => id === value);
+  const next = options[(index + 1) % options.length];
+  return (
+    <button
+      type="button"
+      className="pill-button"
+      aria-label={`Display: ${options[index][1]}. Click for ${next[1]}`}
+      title="Click to change"
+      onClick={() => onChange(next[0])}
+    >
+      {options[index][1]}
+    </button>
   );
 }
 

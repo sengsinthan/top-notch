@@ -20,6 +20,8 @@ export interface Settings {
   peekOnTrackChange: boolean;
   /** Hide the pill entirely while nothing is playing. */
   hideWhenIdle: boolean;
+  /** Monitor: "primary", "cursor" (follow the mouse) or a monitor id from `listDisplays`. */
+  display: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   expandOnHover: false,
   peekOnTrackChange: true,
   hideWhenIdle: false,
+  display: "primary",
 };
 
 interface UiStore {

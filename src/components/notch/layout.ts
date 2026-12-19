@@ -12,7 +12,7 @@ export const SIZES = {
   peek: { w: 340, h: 64 },
   expanded: { w: 420, h: 172 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 352 },
+  settings: { w: 420, h: 382 },
 } satisfies Record<string, Size>;
 
 /** Transparent margin around the pill for its shadow and hover growth. */

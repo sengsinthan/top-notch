@@ -29,6 +29,38 @@ export function setWindowSize(width: number, height: number): Promise<void> {
   return p;
 }
 
+/**
+ * Chooses the notch's monitor: "primary", "cursor" (follow the mouse) or an id
+ * from `listDisplays`. Queued with `setWindowSize` so the monitor is known
+ * before the window is first placed.
+ */
+export function setDisplay(choice: string): Promise<void> {
+  const run = async () => {
+    if (!inTauri) return;
+    try {
+      await invoke("set_notch_display", { choice });
+    } catch (e) {
+      console.error("set_notch_display failed", e);
+    }
+  };
+  const p = queue.then(run, run);
+  queue = p;
+  return p;
+}
+
+export interface DisplayInfo {
+  id: string;
+  /** e.g. "Display 2 · 2560×1440". */
+  label: string;
+  primary: boolean;
+}
+
+/** Connected monitors, left to right. */
+export async function listDisplays(): Promise<DisplayInfo[]> {
+  if (!inTauri) return [];
+  return invoke<DisplayInfo[]>("list_displays");
+}
+
 let lastHit = "";
 
 /** Tells Rust where the pill is (logical px, relative to the window) for click-through hit-testing. */

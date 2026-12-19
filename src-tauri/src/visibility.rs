@@ -86,7 +86,7 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
     if current(app).visible() { hide(app) } else { show(app) }
 }
 
-/// Watches for full-screen apps in the foreground on the primary monitor.
+/// Watches for full-screen apps in the foreground on the notch's monitor.
 pub fn watch_fullscreen<R: Runtime>(app: AppHandle<R>) {
     std::thread::Builder::new()
         .name("fullscreen-watch".into())
@@ -96,7 +96,7 @@ pub fn watch_fullscreen<R: Runtime>(app: AppHandle<R>) {
                 std::thread::sleep(FULLSCREEN_POLL);
                 let Some(window) = main_window(&app) else { break };
                 let Ok(own) = window.hwnd() else { continue };
-                let fullscreen = foreground_is_fullscreen(own);
+                let fullscreen = foreground_is_fullscreen(own, window::notch_monitor(&app));
                 if fullscreen != last {
                     last = fullscreen;
                     log::info!("full-screen app {}", if fullscreen { "detected, hiding notch" } else { "gone, showing notch" });
@@ -115,7 +115,8 @@ pub fn watch_fullscreen<R: Runtime>(app: AppHandle<R>) {
 
 const SHELL_CLASSES: &[&str] = &["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
 
-fn foreground_is_fullscreen(own: HWND) -> bool {
+/// `notch_monitor`: the notch's monitor rectangle; the primary monitor when not yet known.
+fn foreground_is_fullscreen(own: HWND, notch_monitor: Option<window::MonRect>) -> bool {
     unsafe {
         // Judge the top-level owner, not a popup/toast it shows on top
         // (e.g. a browser notification over a full-screen video).
@@ -147,12 +148,16 @@ fn foreground_is_fullscreen(own: HWND) -> bool {
         if !GetMonitorInfoW(monitor, &mut info).as_bool() {
             return false;
         }
-        let primary = info.dwFlags & MONITORINFOF_PRIMARY != 0;
+        let mon = rect_tuple(info.rcMonitor);
+        let on_notch_monitor = match notch_monitor {
+            Some(m) => m == mon,
+            None => info.dwFlags & MONITORINFOF_PRIMARY != 0,
+        };
         let mut rect = RECT::default();
         if GetWindowRect(fg, &mut rect).is_err() {
             return false;
         }
-        is_fullscreen(primary, has_caption, rect_tuple(rect), rect_tuple(info.rcMonitor))
+        is_fullscreen(on_notch_monitor, has_caption, rect_tuple(rect), mon)
     }
 }
 
@@ -160,10 +165,10 @@ fn rect_tuple(r: RECT) -> (i32, i32, i32, i32) {
     (r.left, r.top, r.right, r.bottom)
 }
 
-/// A window is full screen on the notch's (primary) monitor when it has no
-/// title bar and covers the entire monitor.
-pub(crate) fn is_fullscreen(primary: bool, has_caption: bool, win: (i32, i32, i32, i32), mon: (i32, i32, i32, i32)) -> bool {
-    primary && !has_caption && win.0 <= mon.0 && win.1 <= mon.1 && win.2 >= mon.2 && win.3 >= mon.3
+/// A window is full screen on the notch's monitor when it has no title bar
+/// and covers the entire monitor.
+pub(crate) fn is_fullscreen(on_notch_monitor: bool, has_caption: bool, win: (i32, i32, i32, i32), mon: (i32, i32, i32, i32)) -> bool {
+    on_notch_monitor && !has_caption && win.0 <= mon.0 && win.1 <= mon.1 && win.2 >= mon.2 && win.3 >= mon.3
 }
 
 /// Called once the UI has rendered its first frame, so the window never shows
@@ -195,7 +200,7 @@ mod tests {
     #[test]
     fn ignores_normal_secondary_and_partial_windows() {
         assert!(!is_fullscreen(true, true, MON, MON), "maximized window with title bar");
-        assert!(!is_fullscreen(false, false, MON, MON), "full screen on another monitor");
+        assert!(!is_fullscreen(false, false, MON, MON), "full screen on a monitor without the notch");
         assert!(!is_fullscreen(true, false, (0, 0, 1920, 1152), MON), "covers only the work area");
     }
 

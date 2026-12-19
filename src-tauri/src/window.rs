@@ -7,15 +7,20 @@
 //! So that the transparent part of the window never blocks the desktop, the UI
 //! reports the pill's rectangle and a light cursor watcher makes the window
 //! click-through (`set_ignore_cursor_events`) whenever the pointer is outside it.
+//!
+//! The notch sits on one monitor: the primary one, a chosen one, or (in
+//! "follow mouse" mode) the one the pointer has rested on for a moment.
 
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
-use windows::Win32::Foundation::POINT;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, Monitor, Runtime, WebviewWindow};
+use windows::Win32::Foundation::{POINT, RECT};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    GetCursorPos, GetWindowRect, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
 };
 
 pub const MAIN: &str = "main";
@@ -25,6 +30,40 @@ const DISPLAY_CHECK: Duration = Duration::from_secs(2);
 const PARKED: i32 = -32000;
 /// Cursor sampling interval (~30 Hz): responsive, and negligible CPU.
 const CURSOR_POLL: Duration = Duration::from_millis(33);
+/// In follow-mouse mode, how long the pointer must stay on another monitor
+/// before the notch moves there (so sweeping across a monitor doesn't drag it along).
+const FOLLOW_DELAY: Duration = Duration::from_millis(350);
+
+/// Which monitor the notch is on.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(crate) enum DisplayChoice {
+    #[default]
+    Primary,
+    FollowCursor,
+    /// A monitor by its system name (e.g. `\\.\DISPLAY2`); primary when it isn't connected.
+    Named(String),
+}
+
+impl DisplayChoice {
+    pub(crate) fn parse(s: &str) -> Self {
+        match s {
+            "" | "primary" => Self::Primary,
+            "cursor" => Self::FollowCursor,
+            name => Self::Named(name.to_string()),
+        }
+    }
+}
+
+/// Monitor rectangle in physical px: left, top, right, bottom.
+pub(crate) type MonRect = (i32, i32, i32, i32);
+
+/// The monitor the notch is placed on (physical px).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Display {
+    work: (i32, i32, u32), // work-area x, y, width
+    monitor: MonRect,      // the whole monitor
+    scale: f64,
+}
 
 /// Window geometry shared between commands and the watcher threads.
 #[derive(Default)]
@@ -32,12 +71,13 @@ pub struct Placement {
     inner: Mutex<PlacementInner>,
 }
 
-#[derive(Default, Clone, Copy, PartialEq)]
+#[derive(Default, Clone, PartialEq)]
 struct PlacementInner {
     logical: (f64, f64),
-    display: Option<(i32, i32, u32, f64)>, // work-area x, y, width, scale
-    origin: Option<(i32, i32)>,            // window top-left, physical px
-    hit: Option<HitRect>,                  // pill rectangle, logical px relative to the window
+    choice: DisplayChoice,
+    display: Option<Display>,
+    origin: Option<(i32, i32)>, // window top-left, physical px
+    hit: Option<HitRect>,       // pill rectangle, logical px relative to the window
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -70,6 +110,13 @@ pub(crate) fn top_center(area_x: i32, area_y: i32, area_w: u32, scale: f64, logi
     Rect { x, y: area_y, w, h }
 }
 
+/// Index of the monitor that contains `point` (physical px), if any.
+pub(crate) fn monitor_at(monitors: &[MonRect], point: (i32, i32)) -> Option<usize> {
+    monitors
+        .iter()
+        .position(|m| point.0 >= m.0 && point.0 < m.2 && point.1 >= m.1 && point.1 < m.3)
+}
+
 /// Cursor position (physical screen px) → logical px relative to the window.
 pub(crate) fn to_window_logical(cursor: (i32, i32), origin: (i32, i32), scale: f64) -> (f64, f64) {
     ((cursor.0 - origin.0) as f64 / scale, (cursor.1 - origin.1) as f64 / scale)
@@ -77,7 +124,7 @@ pub(crate) fn to_window_logical(cursor: (i32, i32), origin: (i32, i32), scale: f
 
 fn state<R: Runtime>(app: &AppHandle<R>) -> Option<PlacementInner> {
     app.try_state::<Placement>()
-        .map(|p| *p.inner.lock().unwrap_or_else(|e| e.into_inner()))
+        .map(|p| p.inner.lock().unwrap_or_else(|e| e.into_inner()).clone())
 }
 
 fn update<R: Runtime>(app: &AppHandle<R>, f: impl FnOnce(&mut PlacementInner)) {
@@ -86,16 +133,50 @@ fn update<R: Runtime>(app: &AppHandle<R>, f: impl FnOnce(&mut PlacementInner)) {
     }
 }
 
-fn apply<R: Runtime>(window: &WebviewWindow<R>, logical: (f64, f64)) -> Result<(), String> {
-    let monitor = window
-        .primary_monitor()
-        .ok()
-        .flatten()
+fn mon_rect(m: &Monitor) -> MonRect {
+    let (p, s) = (m.position(), m.size());
+    (p.x, p.y, p.x + s.width as i32, p.y + s.height as i32)
+}
+
+fn cursor_pos() -> Option<(i32, i32)> {
+    let mut pt = POINT::default();
+    unsafe { GetCursorPos(&mut pt) }.ok().map(|_| (pt.x, pt.y))
+}
+
+/// The monitor the notch should be on for `choice`; the primary one as a fallback.
+fn target_monitor<R: Runtime>(window: &WebviewWindow<R>, choice: &DisplayChoice) -> Option<Monitor> {
+    let picked = match choice {
+        DisplayChoice::Primary => None,
+        DisplayChoice::FollowCursor => {
+            let monitors = window.available_monitors().unwrap_or_default();
+            let rects: Vec<MonRect> = monitors.iter().map(mon_rect).collect();
+            cursor_pos().and_then(|pt| monitor_at(&rects, pt)).map(|i| monitors[i].clone())
+        }
+        DisplayChoice::Named(name) => window
+            .available_monitors()
+            .unwrap_or_default()
+            .into_iter()
+            .find(|m| m.name() == Some(name)),
+    };
+    picked
+        .or_else(|| window.primary_monitor().ok().flatten())
         .or_else(|| window.current_monitor().ok().flatten())
-        .ok_or("no monitor found")?;
-    let area = monitor.work_area();
-    let scale = monitor.scale_factor();
-    let r = top_center(area.position.x, area.position.y, area.size.width, scale, logical);
+}
+
+fn display_of(m: &Monitor) -> Display {
+    let area = m.work_area();
+    Display {
+        work: (area.position.x, area.position.y, area.size.width),
+        monitor: mon_rect(m),
+        scale: m.scale_factor(),
+    }
+}
+
+fn apply<R: Runtime>(window: &WebviewWindow<R>, logical: (f64, f64)) -> Result<(), String> {
+    let previous = state(window.app_handle()).unwrap_or_default();
+    let display = display_of(&target_monitor(window, &previous.choice).ok_or("no monitor found")?);
+    let (ax, ay, aw) = display.work;
+    let r = top_center(ax, ay, aw, display.scale, logical);
 
     // While hidden the window stays parked off-screen; only remember the size.
     let visible = crate::visibility::is_visible(window.app_handle());
@@ -103,15 +184,37 @@ fn apply<R: Runtime>(window: &WebviewWindow<R>, logical: (f64, f64)) -> Result<(
         let hwnd = window.hwnd().map_err(|e| e.to_string())?;
         unsafe {
             SetWindowPos(hwnd, Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE).map_err(|e| e.message())?;
+            // Moving onto a monitor with another scale makes Windows resize the
+            // window for the new DPI (WM_DPICHANGED) during the call: set it again.
+            if previous.display.map(|d| d.scale) != Some(display.scale) {
+                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE);
+            }
         }
     }
 
     update(window.app_handle(), |p| {
         p.logical = logical;
-        p.display = Some((area.position.x, area.position.y, area.size.width, scale));
+        p.display = Some(display);
         p.origin = visible.then_some((r.x, r.y));
     });
     Ok(())
+}
+
+/// Whether the visible window is no longer where `apply` put it.
+fn misplaced<R: Runtime>(window: &WebviewWindow<R>, p: &PlacementInner) -> bool {
+    let (Some((x, y)), Some(d), Ok(hwnd)) = (p.origin, p.display, window.hwnd()) else { return false };
+    let want = top_center(d.work.0, d.work.1, d.work.2, d.scale, p.logical);
+    let mut rect = RECT::default();
+    if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+        return false;
+    }
+    (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top) != (x, y, want.w, want.h)
+}
+
+/// The whole rectangle of the monitor the notch is on (physical px), used to
+/// decide whether a full-screen app covers it.
+pub fn notch_monitor<R: Runtime>(app: &AppHandle<R>) -> Option<MonRect> {
+    state(app).and_then(|p| p.display).map(|d| d.monitor)
 }
 
 /// Puts the window back at the top centre (no activation, so no focus stealing).
@@ -142,9 +245,10 @@ pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
     app.get_webview_window(MAIN)
 }
 
-/// Re-places the window when the primary display's resolution, work area or
-/// scale changes, and re-asserts topmost (Windows can drop it when the taskbar
-/// or a full-screen app is activated).
+/// Re-places the window when its monitor's resolution, work area or scale
+/// changes, when the chosen monitor is (dis)connected, or when something else
+/// moved the window, and re-asserts topmost (Windows can drop it when the
+/// taskbar or a full-screen app is activated).
 pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
     std::thread::Builder::new()
         .name("display-watch".into())
@@ -155,10 +259,11 @@ pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
                 continue;
             }
             let Some(current) = state(&app) else { continue };
-            let Ok(Some(monitor)) = window.primary_monitor() else { continue };
-            let area = monitor.work_area();
-            let now = (area.position.x, area.position.y, area.size.width, monitor.scale_factor());
-            if current.display != Some(now) && current.logical.0 > 0.0 {
+            if current.logical.0 <= 0.0 {
+                continue;
+            }
+            let Some(monitor) = target_monitor(&window, &current.choice) else { continue };
+            if current.display != Some(display_of(&monitor)) || misplaced(&window, &current) {
                 log::info!("display changed, repositioning notch");
                 let _ = apply(&window, current.logical);
             } else if let Ok(hwnd) = window.hwnd() {
@@ -170,6 +275,18 @@ pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
         .expect("failed to spawn display watcher");
 }
 
+/// Whole rectangle of the monitor under `pt` (cheap: no Tauri round trip).
+fn monitor_under(pt: (i32, i32)) -> Option<MonRect> {
+    unsafe {
+        let m = MonitorFromPoint(POINT { x: pt.0, y: pt.1 }, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        GetMonitorInfoW(m, &mut info).as_bool().then(|| {
+            let r = info.rcMonitor;
+            (r.left, r.top, r.right, r.bottom)
+        })
+    }
+}
+
 /// Makes the window click-through outside the pill and tells the UI when the
 /// pointer enters or leaves it (the webview can't see the pointer while
 /// click-through, so this replaces DOM hover events).
@@ -178,22 +295,39 @@ pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
         .name("cursor-watch".into())
         .spawn(move || {
             let mut inside_last: Option<bool> = None;
+            // Follow mouse: since when the pointer has been on another monitor.
+            let mut away_since: Option<Instant> = None;
             loop {
                 std::thread::sleep(CURSOR_POLL);
                 let Some(window) = main_window(&app) else { break };
                 let Some(p) = state(&app) else { continue };
-                let (Some(origin), Some((_, _, _, scale)), Some(hit)) = (p.origin, p.display, p.hit) else {
+                let Some(pt) = cursor_pos() else { continue };
+                let button_down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000) != 0;
+
+                if p.choice == DisplayChoice::FollowCursor && p.logical.0 > 0.0 {
+                    let current = p.display.map(|d| d.monitor);
+                    // Not while a button is held: a drag that started on the pill keeps it put.
+                    let away = !button_down && monitor_under(pt).is_some_and(|m| Some(m) != current);
+                    match away_since {
+                        _ if !away => away_since = None,
+                        None => away_since = Some(Instant::now()),
+                        Some(t) if t.elapsed() >= FOLLOW_DELAY => {
+                            away_since = None;
+                            log::info!("pointer rests on another monitor, moving notch");
+                            let _ = apply(&window, p.logical);
+                            continue;
+                        }
+                        Some(_) => {}
+                    }
+                }
+
+                let (Some(origin), Some(display), Some(hit)) = (p.origin, p.display, p.hit) else {
                     continue;
                 };
-                let mut pt = POINT::default();
-                if unsafe { GetCursorPos(&mut pt) }.is_err() {
-                    continue;
-                }
-                let (x, y) = to_window_logical((pt.x, pt.y), origin, scale);
+                let (x, y) = to_window_logical(pt, origin, display.scale);
                 let mut inside = hit.contains(x, y);
                 // Keep receiving input while a drag that started on the pill continues
                 // (e.g. scrubbing the progress bar past its end).
-                let button_down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000) != 0;
                 if !inside && button_down && inside_last == Some(true) {
                     inside = true;
                 }
@@ -226,6 +360,58 @@ pub fn set_hit_rect(app: AppHandle, x: f64, y: f64, width: f64, height: f64) -> 
     Ok(())
 }
 
+/// Chooses the notch's monitor: `primary`, `cursor` (follow mouse) or a
+/// monitor id from `list_displays`.
+#[tauri::command]
+pub fn set_notch_display(app: AppHandle, choice: String) {
+    let choice = DisplayChoice::parse(&choice);
+    let changed = state(&app).is_some_and(|p| p.choice != choice);
+    if changed {
+        log::info!("notch display: {choice:?}");
+        update(&app, |p| p.choice = choice);
+        place(&app);
+    }
+}
+
+#[derive(Serialize)]
+pub struct DisplayInfo {
+    /// Pass to `set_notch_display`.
+    id: String,
+    /// e.g. "Display 2 · 2560×1440".
+    label: String,
+    primary: bool,
+}
+
+/// Connected monitors, left to right.
+#[tauri::command]
+pub fn list_displays(window: WebviewWindow) -> Vec<DisplayInfo> {
+    let primary = window.primary_monitor().ok().flatten().and_then(|m| m.name().cloned());
+    let mut monitors = window.available_monitors().unwrap_or_default();
+    monitors.sort_by_key(|m| (m.position().x, m.position().y));
+    monitors
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| {
+            let id = m.name()?.clone();
+            let size = m.size();
+            Some(DisplayInfo {
+                label: format!("{} · {}×{}", display_label(&id, i), size.width, size.height),
+                primary: primary.as_ref() == Some(&id),
+                id,
+            })
+        })
+        .collect()
+}
+
+/// "Display N" from a system name like `\\.\DISPLAY2`, or from its position.
+pub(crate) fn display_label(name: &str, index: usize) -> String {
+    let start = name.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    match &name[start..] {
+        "" => format!("Display {}", index + 1),
+        n => format!("Display {n}"),
+    }
+}
+
 #[tauri::command]
 pub fn quit_app(app: AppHandle) {
     app.exit(0);
@@ -245,6 +431,32 @@ mod tests {
         // 150% scaling on a 2560 px wide monitor that sits right of the primary.
         let r = top_center(1920, 40, 2560, 1.5, (300.0, 60.0));
         assert_eq!(r, Rect { x: 1920 + (2560 - 450) / 2, y: 40, w: 450, h: 90 });
+    }
+
+    #[test]
+    fn finds_monitor_under_point() {
+        // Primary 1920×1080 at the origin, one monitor to its left, one above.
+        let mons = [(0, 0, 1920, 1080), (-2560, -360, 0, 1080), (0, -1440, 2560, 0)];
+        assert_eq!(monitor_at(&mons, (100, 100)), Some(0));
+        assert_eq!(monitor_at(&mons, (-1, 500)), Some(1));
+        assert_eq!(monitor_at(&mons, (1919, 1079)), Some(0));
+        assert_eq!(monitor_at(&mons, (1920, 500)), None, "right edge is exclusive");
+        assert_eq!(monitor_at(&mons, (10, -1)), Some(2));
+    }
+
+    #[test]
+    fn parses_display_choice() {
+        assert_eq!(DisplayChoice::parse("primary"), DisplayChoice::Primary);
+        assert_eq!(DisplayChoice::parse(""), DisplayChoice::Primary);
+        assert_eq!(DisplayChoice::parse("cursor"), DisplayChoice::FollowCursor);
+        assert_eq!(DisplayChoice::parse(r"\\.\DISPLAY2"), DisplayChoice::Named(r"\\.\DISPLAY2".into()));
+    }
+
+    #[test]
+    fn labels_displays() {
+        assert_eq!(display_label(r"\\.\DISPLAY2", 0), "Display 2");
+        assert_eq!(display_label(r"\\.\DISPLAY12", 0), "Display 12");
+        assert_eq!(display_label("Generic", 1), "Display 2");
     }
 
     #[test]

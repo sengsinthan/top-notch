@@ -84,6 +84,8 @@ pub fn run() {
             media::media_volume,
             window::set_notch_size,
             window::set_hit_rect,
+            window::set_notch_display,
+            window::list_displays,
             visibility::notch_ready,
             visibility::hide_notch,
             window::quit_app,

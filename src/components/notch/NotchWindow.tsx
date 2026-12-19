@@ -9,6 +9,7 @@ import {
   onFullscreen,
   onHover,
   onOpenSettings,
+  setDisplay,
   setHitRect,
   setWindowSize,
 } from "../../services/windowService";
@@ -60,6 +61,11 @@ export function NotchWindow() {
     return () => window.clearTimeout(t);
   }, [notPlaying, hasMedia]);
   const idleHidden = settings.hideWhenIdle && idleLong && (view === "compact" || view === "peek");
+
+  // Declared before the size effect so the monitor is set before the first placement.
+  useEffect(() => {
+    setDisplay(settings.display);
+  }, [settings.display]);
 
   // The native window has one fixed size (fits the largest state), so nothing
   // native happens during an animation: it starts on the very next frame.
