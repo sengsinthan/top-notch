@@ -1,0 +1,56 @@
+import type { SVGProps } from "react";
+
+type P = SVGProps<SVGSVGElement> & { size?: number };
+
+function Svg({ size = 20, children, ...rest }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...rest}>
+      {children}
+    </svg>
+  );
+}
+
+export const PlayIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1l11.2-7.2a1.2 1.2 0 0 0 0-2L8.8 3.8C8 3.3 7 3.9 7 4.8Z" />
+  </Svg>
+);
+
+export const PauseIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="5.5" y="4" width="4.6" height="16" rx="1.4" />
+    <rect x="13.9" y="4" width="4.6" height="16" rx="1.4" />
+  </Svg>
+);
+
+export const NextIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M2.5 6.6v10.8c0 .8.9 1.3 1.6.8L12 13v4.4c0 .8.9 1.3 1.6.8l8-5.4a1 1 0 0 0 0-1.6l-8-5.4c-.7-.5-1.6 0-1.6.8V11L4.1 5.8c-.7-.5-1.6 0-1.6.8Z" />
+  </Svg>
+);
+
+export const PreviousIcon = (p: P) => (
+  <Svg {...p} style={{ transform: "scaleX(-1)", ...p.style }}>
+    <path d="M2.5 6.6v10.8c0 .8.9 1.3 1.6.8L12 13v4.4c0 .8.9 1.3 1.6.8l8-5.4a1 1 0 0 0 0-1.6l-8-5.4c-.7-.5-1.6 0-1.6.8V11L4.1 5.8c-.7-.5-1.6 0-1.6.8Z" />
+  </Svg>
+);
+
+export const MusicIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M19 3.2v11.3a3 3 0 1 1-1.8-2.8V7.4l-8 1.7v7.6a3 3 0 1 1-1.8-2.8V5.6c0-.5.3-.9.8-1l9.6-2.2c.6-.1 1.2.3 1.2.8Z" />
+  </Svg>
+);
+
+export const GearIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+  </Svg>
+);
+
+export const AlertIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5v5.5M12 16.5v.01" />
+  </Svg>
+);

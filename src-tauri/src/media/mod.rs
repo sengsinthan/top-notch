@@ -1,0 +1,54 @@
+//! Windows media integration through the Global System Media Transport
+//! Controls (GSMTC) WinRT API: the same source the Windows volume flyout uses.
+
+pub mod controls;
+pub mod models;
+pub mod session;
+
+use tauri::{AppHandle, Emitter, Manager, State};
+
+pub use controls::Command;
+pub use models::MediaSnapshot;
+pub use session::MediaHandle;
+
+pub const STATE_EVENT: &str = "media://state";
+pub const ARTWORK_EVENT: &str = "media://artwork";
+
+/// Starts the media worker and registers its handle as managed state.
+pub fn init(app: &AppHandle) {
+    let emitter = app.clone();
+    let handle = session::spawn(move |e| {
+        let result = match e {
+            session::Emit::State(s) => emitter.emit(STATE_EVENT, s),
+            session::Emit::Artwork(a) => emitter.emit(ARTWORK_EVENT, a),
+        };
+        if let Err(err) = result {
+            log::warn!("failed to emit media event: {err}");
+        }
+    });
+    app.manage(handle);
+}
+
+pub fn shutdown(app: &AppHandle) {
+    if let Some(h) = app.try_state::<MediaHandle>() {
+        h.shutdown();
+    }
+}
+
+#[tauri::command]
+pub fn media_snapshot(media: State<'_, MediaHandle>) -> MediaSnapshot {
+    media.snapshot()
+}
+
+#[tauri::command]
+pub async fn media_command(app: AppHandle, command: Command) -> Result<bool, String> {
+    // The worker blocks while the target app answers: keep that off the async runtime.
+    tauri::async_runtime::spawn_blocking(move || app.state::<MediaHandle>().command(command))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn media_select_session(media: State<'_, MediaHandle>, session_id: Option<String>) {
+    media.select(session_id);
+}

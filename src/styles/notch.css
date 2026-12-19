@@ -1,0 +1,322 @@
+/* Window root: fully transparent, the pill hangs from the top centre. */
+.notch-root {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+}
+
+.notch-pill {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--color-notch);
+  color: var(--color-notch-fg);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.38), 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: default;
+  outline: none;
+  will-change: width, height;
+  /* Keeps the rounded clip on the GPU layer during transforms. */
+  isolation: isolate;
+}
+.notch-pill[role="button"] {
+  cursor: pointer;
+}
+.notch-pill:focus-visible {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55), 0 6px 16px rgb(0 0 0 / 0.38);
+}
+
+.notch-content {
+  position: absolute;
+  top: 0;
+  left: 50%;
+}
+
+/* --- Waveform -------------------------------------------------------- */
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+/* Bars are driven by Waveform.tsx at ~10 fps while playing (no CSS loop,
+   which would repaint the window every frame). */
+.waveform span {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.5);
+  transform-origin: center;
+}
+.waveform[data-playing="false"] span {
+  transform: scaleY(0.22);
+  opacity: 0.6;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+/* --- Marquee --------------------------------------------------------- */
+.marquee {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.marquee[data-overflow="true"] {
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent);
+}
+.marquee-inner {
+  display: inline-block;
+}
+.marquee-inner.scrolling {
+  animation: marquee var(--marquee-duration) ease-in-out 1.5s infinite alternate;
+}
+@keyframes marquee {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--marquee-distance)); }
+}
+
+/* --- Progress -------------------------------------------------------- */
+.progress {
+  display: flex;
+  align-items: center;
+  cursor: default;
+  touch-action: none;
+  outline: none;
+}
+.progress[data-seekable="true"] {
+  cursor: pointer;
+}
+.progress-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-notch-track);
+  transition: height 0.18s ease;
+}
+.progress[data-seekable="true"]:hover .progress-track,
+.progress[data-dragging="true"] .progress-track,
+.progress:focus-visible .progress-track {
+  height: 6px;
+}
+.progress-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  border-radius: inherit;
+  transition: transform 0.25s linear, background-color 0.6s ease;
+}
+.progress-thumb {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+.progress:hover .progress-thumb,
+.progress[data-dragging="true"] .progress-thumb,
+.progress:focus-visible .progress-thumb {
+  opacity: 1;
+  transform: scale(1);
+}
+.progress:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.5);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Stepped once per second on purpose: a 1 s linear transition would repaint
+   continuously. At this width a step is about one pixel. */
+.compact-progress {
+  transition: none;
+}
+
+/* --- Buttons --------------------------------------------------------- */
+.control-button,
+.icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--color-notch-fg);
+  background: transparent;
+  border: 0;
+  outline: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.2s ease;
+}
+.control-button:hover:not(:disabled),
+.icon-button:hover {
+  background: rgb(255 255 255 / 0.09);
+}
+.control-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.icon-button {
+  width: 30px;
+  height: 30px;
+  color: var(--color-notch-muted);
+}
+.icon-button:hover {
+  color: var(--color-notch-fg);
+}
+.control-button:focus-visible,
+.icon-button:focus-visible,
+.session-chip:focus-visible,
+.pill-button:focus-visible,
+.switch:focus-visible,
+.segmented button:focus-visible {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+}
+
+.session-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-notch-2);
+  color: var(--color-notch-muted);
+  font-size: 11px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.session-chip:hover:not(:disabled) {
+  color: var(--color-notch-fg);
+  background: #222;
+}
+.session-chip:disabled {
+  cursor: default;
+}
+.session-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.25);
+}
+.session-dot[data-active="true"] {
+  background: #fff;
+}
+
+.pill-button {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-notch-2);
+  color: var(--color-notch-fg);
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+}
+.pill-button:hover {
+  background: #262626;
+}
+.pill-button.danger {
+  color: #fca5a5;
+}
+
+/* --- Settings controls ----------------------------------------------- */
+.switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-notch-track);
+  outline: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.switch[aria-checked="true"] {
+  background: #fff;
+}
+.switch:disabled {
+  opacity: 0.4;
+}
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+.switch[aria-checked="true"] .switch-knob {
+  transform: translateX(14px);
+  background: var(--color-notch);
+}
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--color-notch-2);
+}
+.segmented button {
+  height: 22px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-notch-muted);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.segmented button[aria-checked="true"] {
+  background: #2e2e2e;
+  color: var(--color-notch-fg);
+}
+
+.range {
+  width: 110px;
+  accent-color: #fff;
+}
+
+/* --- Loading ---------------------------------------------------------- */
+.loading-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-notch-muted);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.artwork-shimmer {
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.12) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-inner.scrolling,
+  .artwork-shimmer,
+  .loading-dot {
+    animation: none !important;
+  }
+}

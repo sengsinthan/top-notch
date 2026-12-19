@@ -1,0 +1,93 @@
+# Top Notch
+
+A Dynamic Island–style music controller for Windows 10/11. A small black pill
+floats at the top centre of the screen, shows whatever is playing (Spotify,
+browsers, Media Player and any other app that publishes Windows media
+sessions) and expands into a compact player with artwork, progress and
+transport controls.
+
+Built with Tauri 2, Rust, React 19, TypeScript, Tailwind CSS v4, Framer Motion
+and Zustand.
+
+## Using it
+
+| Action | How |
+| --- | --- |
+| Expand / collapse | Click the pill, or focus it and press Enter. Esc collapses. Clicking anywhere else collapses. |
+| Play / pause | Play button, or Space / K while the notch is focused |
+| Previous / next | Buttons (disabled when the player doesn't support them) |
+| Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
+| Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
+| Settings | Gear button, or tray icon → Settings… (style, distance from top, artwork tint, auto-collapse, expand on hover, launch at startup) |
+| Hide / quit | Tray icon (left click toggles the notch), or Settings → Hide / Quit |
+
+## Development
+
+Prerequisites: Node.js, pnpm, Rust (MSVC toolchain), Visual Studio C++ build
+tools with the Windows SDK, and WebView2 (preinstalled on Windows 11).
+
+```sh
+pnpm install
+pnpm app:dev        # run the desktop app with hot reload
+pnpm dev            # UI only in a browser, using a dev-only mock player
+pnpm test           # frontend unit tests (Vitest)
+pnpm test:rust      # Rust unit tests
+pnpm typecheck
+pnpm app:build      # release build + NSIS installer in src-tauri/target/release/bundle/nsis
+```
+
+To see exactly what Windows reports for the current media sessions:
+
+```sh
+cd src-tauri && cargo run --example media_probe 5
+```
+
+## Architecture
+
+```
+src/                         React UI
+  components/notch/          NotchWindow (orchestrator), Compact/Expanded/Idle/Settings views,
+                             AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, ...
+  hooks/                     useMediaSession (event wiring), usePlayback (live position), useArtworkColor
+  stores/                    mediaStore (media state, optimistic commands), uiStore (view + persisted settings)
+  services/                  mediaService (Tauri commands/events), windowService (native window)
+src-tauri/src/
+  media/session.rs           GSMTC worker thread: discovery, subscriptions, state building
+  media/controls.rs          play / pause / toggle / next / previous / seek
+  media/models.rs            serialisable state shared with the UI
+  window.rs                  top-centre placement, sizing, display-change handling
+  lib.rs                     plugins, tray, commands, shutdown
+```
+
+### Windows media integration
+
+The backend uses the WinRT `GlobalSystemMediaTransportControlsSessionManager`
+API (via the `windows` crate) — the same source the Windows volume flyout uses.
+
+* One dedicated worker thread (multithreaded apartment) owns every WinRT object.
+* It subscribes to `SessionsChanged`, `CurrentSessionChanged` and, for every
+  session, `MediaPropertiesChanged`, `PlaybackInfoChanged` and
+  `TimelinePropertiesChanged`. Handlers only post a message; the worker
+  coalesces bursts, rebuilds state once, and emits `media://state` to the UI
+  only when something visible changed.
+* Playback position is sent as *position + capture time*; the UI extrapolates
+  locally, so there is no per-second IPC. A 5 s fallback refresh catches apps
+  that don't raise timeline events, and the corrected position is only pushed
+  when it drifts by more than 1.5 s.
+* Artwork is read once per track, base64-encoded and sent separately
+  (`media://artwork`) so state updates stay small.
+* All async WinRT calls have a 3 s timeout so a hung player can't freeze the
+  worker. Missing metadata and unsupported controls are reported as such and
+  the matching buttons are disabled.
+* Event handlers are unregistered when sessions change and on exit.
+
+### Window behaviour
+
+The native window is always exactly the pill's size plus a small margin for
+the shadow, so the transparent area never blocks clicks on the desktop. When
+the notch grows, the window is enlarged first and the pill then animates; when
+it shrinks, the pill animates first and the window is trimmed afterwards. Size
+and position are applied in a single `SetWindowPos` call, centred on the
+primary monitor's work area and scaled by its DPI. A light background check
+(every 2 s) re-centres the window after resolution/scaling changes and
+re-asserts always-on-top.

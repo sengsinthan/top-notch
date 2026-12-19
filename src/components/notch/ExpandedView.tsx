@@ -1,0 +1,138 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { usePlayback } from "../../hooks/usePlayback";
+import { useMediaStore } from "../../stores/mediaStore";
+import { useUiStore } from "../../stores/uiStore";
+import { AlbumArtwork } from "./AlbumArtwork";
+import { GearIcon } from "./icons";
+import { PlaybackControls } from "./PlaybackControls";
+import { ProgressBar } from "./ProgressBar";
+import { TrackInformation } from "./TrackInformation";
+import { Waveform } from "./Waveform";
+
+interface Props {
+  artwork: string | null;
+  accent: string | null;
+}
+
+export function ExpandedView({ artwork, accent }: Props) {
+  const state = useMediaStore((s) => s.state);
+  const send = useMediaStore((s) => s.send);
+  const commandError = useMediaStore((s) => s.commandError);
+  const setView = useUiStore((s) => s.setView);
+  const { positionMs, durationMs, hasTimeline, isPlaying } = usePlayback(true, 250);
+
+  const label = state.track ? `${state.track.title} by ${state.track.artist}` : "Album artwork";
+
+  return (
+    <div className="flex h-full w-full flex-col px-[18px] pb-3 pt-4">
+      <div className="flex h-16 items-center gap-3.5">
+        <AlbumArtwork
+          src={artwork}
+          size={64}
+          radius={14}
+          dimmed={!isPlaying}
+          loading={state.status === "changing"}
+          label={label}
+        />
+        <TrackInformation track={state.track} appName={state.appName} active />
+        <div className="flex w-7 shrink-0 justify-end self-start pt-1.5">
+          <Waveform playing={isPlaying} color={accent} height={16} />
+        </div>
+      </div>
+
+      <div className="mt-3.5">
+        <ProgressBar
+          positionMs={positionMs}
+          durationMs={durationMs}
+          hasTimeline={hasTimeline}
+          seekable={state.controls.seek}
+          accent={accent}
+          onSeek={(ms) => send({ type: "seek", positionMs: ms })}
+        />
+      </div>
+
+      <div className="relative mt-1.5 flex flex-1 items-center justify-center">
+        <div className="absolute left-0 flex items-center">
+          <SessionChip />
+        </div>
+        <PlaybackControls playing={isPlaying} controls={state.controls} onCommand={send} />
+        <motion.button
+          type="button"
+          className="icon-button absolute right-0"
+          aria-label="Settings"
+          title="Settings"
+          whileTap={{ scale: 0.88, rotate: 30 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setView("settings");
+          }}
+        >
+          <GearIcon size={16} />
+        </motion.button>
+      </div>
+
+      <AnimatePresence>
+        {commandError && (
+          <motion.div
+            className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-[10px] text-notch-muted"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            role="status"
+          >
+            {commandError}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * Shows the player's name. With several players, clicking cycles through them
+ * (pinning one); after the last it returns to following Windows' current session.
+ */
+function SessionChip() {
+  const appName = useMediaStore((s) => s.state.appName);
+  const sessions = useMediaStore((s) => s.state.sessions);
+  const sessionId = useMediaStore((s) => s.state.sessionId);
+  const pinned = useMediaStore((s) => s.state.pinned);
+  const selectSession = useMediaStore((s) => s.selectSession);
+  const multiple = sessions.length > 1;
+
+  const cycle = () => {
+    const i = sessions.findIndex((s) => s.id === sessionId);
+    if (!pinned) {
+      // Start pinning from the session after the current one.
+      selectSession(sessions[(i + 1) % sessions.length].id);
+    } else if (i === sessions.length - 1) {
+      selectSession(null);
+    } else {
+      selectSession(sessions[i + 1].id);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className="session-chip"
+      disabled={!multiple}
+      aria-label={multiple ? `Playing from ${appName}. Switch player (${sessions.length} available)` : `Playing from ${appName}`}
+      title={multiple ? "Switch player" : appName ?? undefined}
+      onClick={(e) => {
+        e.stopPropagation();
+        cycle();
+      }}
+    >
+      <span className="max-w-[80px] truncate">{appName}</span>
+      {multiple && (
+        <span className="flex gap-[3px]" aria-hidden="true">
+          {sessions.map((s) => (
+            <span key={s.id} className="session-dot" data-active={s.id === sessionId} />
+          ))}
+        </span>
+      )}
+      {pinned && <span className="sr-only">(pinned)</span>}
+    </button>
+  );
+}

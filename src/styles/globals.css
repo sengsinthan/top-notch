@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@import "./notch.css";
+
+/* Design tokens from the spec (section 3). Exposed as Tailwind colors:
+   bg-notch, bg-notch-2, text-notch-fg, text-notch-muted, bg-notch-track. */
+@theme {
+  --color-notch: #090909;
+  --color-notch-2: #171717;
+  --color-notch-fg: #ffffff;
+  --color-notch-muted: #a1a1aa;
+  --color-notch-accent: #ffffff;
+  --color-notch-track: #333333;
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, sans-serif;
+}
+
+/* The native window is transparent: only the pill is ever painted. */
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font: inherit;
+}
