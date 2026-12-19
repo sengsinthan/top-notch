@@ -1,7 +1,6 @@
-import { motion } from "framer-motion";
 import { useMediaStore } from "../../stores/mediaStore";
-import { useUiStore } from "../../stores/uiStore";
-import { AlertIcon, GearIcon, MusicIcon } from "./icons";
+import { AlertIcon, MusicIcon } from "./icons";
+import { SettingsButton } from "./SettingsButton";
 
 interface Props {
   expanded: boolean;
@@ -12,7 +11,6 @@ export function IdleView({ expanded }: Props) {
   const loaded = useMediaStore((s) => s.loaded);
   const available = useMediaStore((s) => s.state.available);
   const error = useMediaStore((s) => s.state.error);
-  const setView = useUiStore((s) => s.setView);
 
   const Icon = available ? MusicIcon : AlertIcon;
   const title = !loaded ? "Loading…" : available ? "Nothing playing" : "Media unavailable";
@@ -41,19 +39,7 @@ export function IdleView({ expanded }: Props) {
         <div className="text-[15px] font-semibold text-notch-fg">{title}</div>
         <div className="mt-0.5 text-[12px] leading-4 text-notch-muted">{detail}</div>
       </div>
-      <motion.button
-        type="button"
-        className="icon-button absolute right-4 top-3.5"
-        aria-label="Settings"
-        title="Settings"
-        whileTap={{ scale: 0.88, rotate: 30 }}
-        onClick={(e) => {
-          e.stopPropagation();
-          setView("settings");
-        }}
-      >
-        <GearIcon size={16} />
-      </motion.button>
+      <SettingsButton className="absolute right-4 top-3.5" />
     </div>
   );
 }

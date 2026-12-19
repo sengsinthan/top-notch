@@ -9,6 +9,7 @@ import {
   type DisplayInfo,
 } from "../../services/windowService";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
+import { useUpdateStore, type UpdateStore } from "../../stores/updateStore";
 
 const TABS: Array<[SettingsTab, string]> = [
   ["general", "General"],
@@ -80,6 +81,10 @@ function GeneralSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
   const [autostart, setAutostartState] = useState<boolean | null>(null);
+  const version = useUpdateStore((s) => s.currentVersion);
+  const loadVersion = useUpdateStore((s) => s.loadVersion);
+
+  useEffect(() => loadVersion(), [loadVersion]);
 
   useEffect(() => {
     getAutostart().then(setAutostartState, () => setAutostartState(false));
@@ -136,9 +141,11 @@ function GeneralSection() {
             label="Launch at startup"
           />
         </Row>
+        <UpdateRow />
       </Card>
 
-      <div className="mt-auto flex items-center justify-end gap-4 px-1 pt-2 text-[12px]">
+      <div className="mt-auto flex items-center gap-4 px-1 pt-2 text-[12px]">
+        <span className="mr-auto text-notch-muted">{version ? `Top Notch ${version}` : "Top Notch"}</span>
         <button type="button" className="text-link" onClick={() => hideNotch()}>
           Hide notch
         </button>
@@ -164,6 +171,13 @@ function BehaviourSection() {
       <Row label="Hide when nothing is playing" hint="After 30 s paused, or when no player is open">
         <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
       </Row>
+      <Row label="Check for updates automatically" hint="At startup and once a day, from GitHub">
+        <Switch
+          checked={settings.checkForUpdates}
+          onChange={(v) => update({ checkForUpdates: v })}
+          label="Check for updates automatically"
+        />
+      </Row>
     </Card>
   );
 }
@@ -188,6 +202,52 @@ function AlertsSection() {
         />
       </Row>
     </Card>
+  );
+}
+
+/** What the Updates row says for each state. */
+export function updateHint(s: Pick<UpdateStore, "status" | "version" | "progress" | "error" | "lastChecked">): string {
+  switch (s.status) {
+    case "checking":
+      return "Checking…";
+    case "upToDate":
+      return "You’re up to date";
+    case "available":
+      return `Version ${s.version} is ready to install`;
+    case "downloading":
+      return s.progress === null ? "Downloading…" : `Downloading… ${Math.round(s.progress * 100)}%`;
+    case "installing":
+      return "Installing. Top Notch will restart";
+    case "error":
+      return s.error ?? "Something went wrong";
+    default:
+      return s.lastChecked === null ? "Not checked yet" : "You’re up to date";
+  }
+}
+
+function UpdateRow() {
+  const state = useUpdateStore();
+  const busy = state.status === "checking" || state.status === "downloading" || state.status === "installing";
+  return (
+    <Row label="Updates" hint={updateHint(state)} warn={state.status === "error"}>
+      {state.status === "available" ? (
+        <button type="button" className="update-button" onClick={() => void state.install()}>
+          Update
+        </button>
+      ) : busy ? (
+        state.status === "downloading" && state.progress !== null ? (
+          <span className="update-progress" aria-hidden="true">
+            <span style={{ transform: `scaleX(${state.progress})` }} />
+          </span>
+        ) : (
+          <span className="spinner" aria-hidden="true" />
+        )
+      ) : (
+        <button type="button" className="value-button" onClick={() => void state.check(true)}>
+          Check now
+        </button>
+      )}
+    </Row>
   );
 }
 

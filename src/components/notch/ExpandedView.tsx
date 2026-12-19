@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { usePlayback } from "../../hooks/usePlayback";
 import { useMediaStore } from "../../stores/mediaStore";
-import { useUiStore } from "../../stores/uiStore";
 import { AlbumArtwork } from "./AlbumArtwork";
-import { GearIcon } from "./icons";
+
+import { SettingsButton } from "./SettingsButton";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
 import { TrackInformation } from "./TrackInformation";
@@ -18,7 +18,6 @@ export function ExpandedView({ artwork, accent }: Props) {
   const state = useMediaStore((s) => s.state);
   const send = useMediaStore((s) => s.send);
   const commandError = useMediaStore((s) => s.commandError);
-  const setView = useUiStore((s) => s.setView);
   const { positionMs, durationMs, hasTimeline, isPlaying } = usePlayback(true, 250);
 
   const label = state.track ? `${state.track.title} by ${state.track.artist}` : "Album artwork";
@@ -56,19 +55,7 @@ export function ExpandedView({ artwork, accent }: Props) {
           <SessionChip />
         </div>
         <PlaybackControls playing={isPlaying} controls={state.controls} onCommand={send} />
-        <motion.button
-          type="button"
-          className="icon-button absolute right-0"
-          aria-label="Settings"
-          title="Settings"
-          whileTap={{ scale: 0.88, rotate: 30 }}
-          onClick={(e) => {
-            e.stopPropagation();
-            setView("settings");
-          }}
-        >
-          <GearIcon size={16} />
-        </motion.button>
+        <SettingsButton className="absolute right-0" />
       </div>
 
       <AnimatePresence>

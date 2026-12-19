@@ -492,3 +492,67 @@
     transition: none;
   }
 }
+
+/* --- Updates ----------------------------------------------------------- */
+/* Dot on the gear when an update is ready (the gear is always absolutely positioned). */
+.update-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3b82f6;
+  box-shadow: 0 0 0 2px var(--color-notch);
+}
+.update-button {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #3b82f6;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+.update-button:hover {
+  background: #2563eb;
+}
+.update-button:focus-visible {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+}
+.update-progress {
+  display: block;
+  width: 64px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--color-notch-track);
+}
+.update-progress > span {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(255 255 255 / 0.18);
+  border-top-color: rgb(255 255 255 / 0.8);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}

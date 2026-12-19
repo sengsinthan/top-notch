@@ -27,6 +27,8 @@ export interface Settings {
   globalHotkeys: boolean;
   /** Show the system volume in the notch when it changes. */
   showSystemVolume: boolean;
+  /** Look for a new release on GitHub at startup and about once a day. */
+  checkForUpdates: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   display: "primary",
   globalHotkeys: true,
   showSystemVolume: true,
+  checkForUpdates: true,
 };
 
 interface UiStore {

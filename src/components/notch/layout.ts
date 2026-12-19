@@ -12,13 +12,13 @@ export const SIZES = {
   peek: { w: 340, h: 64 },
   expanded: { w: 420, h: 172 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 324 },
+  settings: { w: 420, h: 378 },
 } satisfies Record<string, Size>;
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
-  general: 324,
-  behaviour: 234,
+  general: 378,
+  behaviour: 287,
   alerts: 180,
   shortcuts: 303,
 };

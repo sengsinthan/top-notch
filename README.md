@@ -25,7 +25,8 @@ and Zustand.
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Settings | Gear button, or tray icon → Settings…, in four tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing), **Alerts** (new song, system volume) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
-| Hide / quit | Tray icon (left click toggles the notch), or Settings → Hide / Quit |
+| Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
+| Updates | Top Notch checks GitHub for a new version at startup and once a day (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch |
 
 ## Development
 
@@ -39,7 +40,8 @@ pnpm dev            # UI only in a browser, using a dev-only mock player
 pnpm test           # frontend unit tests (Vitest)
 pnpm test:rust      # Rust unit tests
 pnpm typecheck
-pnpm app:build      # release build + NSIS installer in src-tauri/target/release/bundle/nsis
+pnpm app:build      # signed release build + NSIS installer (needs the signing key, see Releasing)
+pnpm release        # build, sign and package a release in release/<version>/ (see Releasing)
 ```
 
 To see exactly what Windows reports for the current media sessions:
@@ -56,6 +58,40 @@ cd src-tauri && cargo run --example volume_probe
 cd src-tauri && cargo run --example volume_probe "Spotify.exe"
 ```
 
+## Releasing
+
+Installed copies update themselves from GitHub Releases, so every release must
+be signed with the project's updater key (a Tauri signing key, separate from
+Windows code signing). The app only installs updates signed with it.
+
+One-time setup, in your own terminal (it asks for a password):
+
+```powershell
+pnpm tauri signer generate -w "$env:USERPROFILE\.tauri\top-notch.key"
+```
+
+Keep `top-notch.key` and its password in a password manager, with a backup,
+and never commit them: if either is lost, installed copies can no longer
+update; if they leak, anyone could publish an update. The public key
+(`top-notch.key.pub`) goes in `src-tauri/tauri.conf.json` under
+`plugins.updater.pubkey`.
+
+For each release:
+
+1. Set the version in `package.json`, `src-tauri/Cargo.toml`,
+   `src-tauri/tauri.conf.json` (and `Cargo.lock`, via a build), commit
+   "Release x.y.z", tag `vx.y.z` and push both.
+2. Write the release notes, then run:
+
+   ```powershell
+   pnpm release -Notes notes.md -Summary "One line for the update prompt" -Publish
+   ```
+
+   It asks for the key's password, builds, and uploads the installer, the
+   portable zip, `SHA256SUMS.txt` and `latest.json`. Installed apps read
+   `latest.json` from the latest release, so publishing is what makes the
+   update available.
+
 ## Architecture
 
 ```
@@ -67,12 +103,12 @@ src/                         React UI
     VolumeHud.tsx            volume display while scrolling over the notch
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
-  hooks/                     useMediaSession (event wiring), usePlayback (live position),
+  hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
                              useArtworkColor (tint), useTrackPeek (show song on track change),
                              useGlobalHotkeys (system-wide shortcuts, system volume events)
   stores/                    mediaStore (media state, optimistic commands),
                              uiStore (view + persisted settings), volumeStore (per-app volume),
-                             systemVolumeStore (system volume display)
+                             systemVolumeStore (system volume display), updateStore (update state)
   services/                  mediaService (Tauri commands/events), windowService (native window),
                              mockMedia (dev-only mock player for `pnpm dev`)
   utils/                     formatTime, timeline (position extrapolation)

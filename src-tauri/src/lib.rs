@@ -61,6 +61,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(hotkeys::plugin())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(window::Placement::default())
         .manage(visibility::Visibility::default())
         .setup(|app| {

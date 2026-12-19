@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from "react";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
+import { useAutoUpdate } from "../../hooks/useAutoUpdate";
 import { useGlobalHotkeys } from "../../hooks/useGlobalHotkeys";
 import { useMediaSession } from "../../hooks/useMediaSession";
 import { useTrackPeek } from "../../hooks/useTrackPeek";
@@ -35,6 +36,7 @@ export function NotchWindow() {
   useMediaSession();
   useTrackPeek();
   useGlobalHotkeys();
+  useAutoUpdate();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
