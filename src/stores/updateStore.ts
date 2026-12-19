@@ -3,6 +3,11 @@ import { getUpdateBackend, type AvailableUpdate, type UpdateBackend } from "../s
 
 export type UpdateStatus = "idle" | "checking" | "upToDate" | "available" | "downloading" | "installing" | "error";
 
+/** Settings shows the Updates row only while there is a new version to install (or installing it). */
+export function showsUpdateRow(status: UpdateStatus): boolean {
+  return status === "available" || status === "downloading" || status === "installing";
+}
+
 export interface UpdateStore {
   status: UpdateStatus;
   /** The running version, once known. */
@@ -11,6 +16,7 @@ export interface UpdateStore {
   version: string | null;
   /** Download progress 0–1, null when the size is unknown. */
   progress: number | null;
+  /** A failed check (status "error") or a failed install (status back to "available"). */
   error: string | null;
   /** When the last successful check finished (ms since epoch). */
   lastChecked: number | null;
@@ -23,10 +29,13 @@ export interface UpdateStore {
   install(): Promise<void>;
   /** Reads the running version (for Settings). */
   loadVersion(): void;
+  /** A quiet check the first time Settings opens after launch; later opens do nothing. */
+  checkOnFirstOpen(): void;
 }
 
 export function createUpdateStore(backend: UpdateBackend, now: () => number = Date.now) {
   let pending: AvailableUpdate | null = null;
+  let openedOnce = false;
 
   return create<UpdateStore>((set, get) => ({
     status: "idle",
@@ -56,6 +65,12 @@ export function createUpdateStore(backend: UpdateBackend, now: () => number = Da
       }
     },
 
+    checkOnFirstOpen() {
+      if (openedOnce) return;
+      openedOnce = true;
+      void get().check(false);
+    },
+
     loadVersion() {
       if (get().currentVersion !== null) return;
       backend.currentVersion().then((v) => set({ currentVersion: v }), () => undefined);
@@ -72,7 +87,8 @@ export function createUpdateStore(backend: UpdateBackend, now: () => number = Da
         set({ status: "installing", progress: 1 });
       } catch (e) {
         console.error("update install failed", e);
-        set({ status: "error", error: "Update failed. Try again later." });
+        // Keep the update on offer, so Update can be tried again.
+        set({ status: "available", progress: null, error: "Update failed. Try again later." });
       }
     },
   }));

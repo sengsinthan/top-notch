@@ -17,6 +17,7 @@ import {
 } from "../../services/windowService";
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
 import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
+import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
 import { STEP, useVolumeStore, wheelStep } from "../../stores/volumeStore";
 import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
@@ -58,7 +59,8 @@ export function NotchWindow() {
 
   const gap = topGap(settings.style, settings.topOffset);
   const settingsTab = useUiStore((s) => s.settingsTab);
-  const size = pillSize(view, hasMedia, settingsTab);
+  const updateRow = useUpdateStore((s) => showsUpdateRow(s.status));
+  const size = pillSize(view, hasMedia, settingsTab, updateRow);
   // "Hide when nothing is playing": after playback has been stopped or paused for
   // a while (immediately when no player is open), the pill animates away and the
   // whole window becomes click-through. It returns as soon as playback starts;

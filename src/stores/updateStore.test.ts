@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CHECK_EVERY_MS, isCheckDue } from "../hooks/useAutoUpdate";
 import { updateHint } from "../components/notch/SettingsView";
 import type { AvailableUpdate, UpdateBackend } from "../services/updateService";
-import { createUpdateStore } from "./updateStore";
+import { createUpdateStore, showsUpdateRow } from "./updateStore";
 
 function backend(result: AvailableUpdate | null | Error): UpdateBackend {
   return {
@@ -61,11 +61,21 @@ describe("update store", () => {
     expect(store.getState().status).toBe("installing");
   });
 
+  it("checks only the first time Settings opens", async () => {
+    const check = vi.fn(async () => null);
+    const store = createUpdateStore({ currentVersion: async () => "1.3.0", check });
+    store.getState().checkOnFirstOpen();
+    await vi.waitFor(() => expect(store.getState().status).toBe("upToDate"));
+    store.getState().checkOnFirstOpen();
+    store.getState().checkOnFirstOpen();
+    expect(check).toHaveBeenCalledOnce();
+  });
+
   it("reports a failed install", async () => {
     const store = createUpdateStore(backend(update(async () => Promise.reject(new Error("bad signature")))));
     await store.getState().check(false);
     await store.getState().install();
-    expect(store.getState()).toMatchObject({ status: "error", error: "Update failed. Try again later." });
+    expect(store.getState()).toMatchObject({ status: "available", error: "Update failed. Try again later." });
   });
 });
 
@@ -77,11 +87,21 @@ describe("automatic checks", () => {
   });
 });
 
-describe("updateHint", () => {
+describe("update display", () => {
+  it("shows the Updates row only when there is something to install", () => {
+    expect(showsUpdateRow("idle")).toBe(false);
+    expect(showsUpdateRow("upToDate")).toBe(false);
+    expect(showsUpdateRow("error")).toBe(false);
+    expect(showsUpdateRow("available")).toBe(true);
+    expect(showsUpdateRow("installing")).toBe(true);
+  });
+
   const base = { version: null, progress: null, error: null, lastChecked: null };
   it("describes each state", () => {
-    expect(updateHint({ ...base, status: "idle" })).toBe("Not checked yet");
     expect(updateHint({ ...base, status: "available", version: "1.3.1" })).toBe("Version 1.3.1 is ready to install");
+    expect(updateHint({ ...base, status: "available", version: "1.3.1", error: "Update failed. Try again later." })).toBe(
+      "Update failed. Try again later.",
+    );
     expect(updateHint({ ...base, status: "downloading", progress: 0.42 })).toBe("Downloading… 42%");
     expect(updateHint({ ...base, status: "downloading" })).toBe("Downloading…");
   });

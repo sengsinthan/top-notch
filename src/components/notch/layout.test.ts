@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PILL, pillSize, SETTINGS_HEIGHT, SIZES } from "./layout";
+import { MAX_PILL, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
 
 describe("settings size", () => {
   it("fits each tab", () => {
@@ -7,11 +7,16 @@ describe("settings size", () => {
     expect(pillSize("settings", false)).toEqual({ w: SIZES.settings.w, h: SETTINGS_HEIGHT.general });
   });
 
+  it("General grows only while an update is ready", () => {
+    expect(pillSize("settings", true, "general", true).h).toBe(SETTINGS_HEIGHT.general + UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "alerts", true).h).toBe(SETTINGS_HEIGHT.alerts);
+  });
+
   it("other views ignore the tab", () => {
     expect(pillSize("expanded", true, "shortcuts")).toEqual(SIZES.expanded);
   });
 
   it("the native window is tall enough for every tab", () => {
-    expect(MAX_PILL.h).toBeGreaterThanOrEqual(Math.max(...Object.values(SETTINGS_HEIGHT)));
+    expect(MAX_PILL.h).toBeGreaterThanOrEqual(Math.max(...Object.values(SETTINGS_HEIGHT), SETTINGS_HEIGHT.general + UPDATE_ROW_HEIGHT));
   });
 });

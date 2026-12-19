@@ -17,18 +17,24 @@ export const SIZES = {
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
-  general: 378,
+  general: 324,
   behaviour: 287,
   alerts: 180,
   shortcuts: 303,
 };
 
+/** Extra height on General while the Updates row shows (an update is ready). */
+export const UPDATE_ROW_HEIGHT = 54;
+
 /** Transparent margin around the pill for its shadow and hover growth. */
 export const MARGIN_X = 16;
 export const MARGIN_BOTTOM = 22;
 
-export function pillSize(view: View, hasMedia: boolean, settingsTab: SettingsTab = "general"): Size {
-  if (view === "settings") return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] };
+export function pillSize(view: View, hasMedia: boolean, settingsTab: SettingsTab = "general", updateRow = false): Size {
+  if (view === "settings") {
+    const extra = settingsTab === "general" && updateRow ? UPDATE_ROW_HEIGHT : 0;
+    return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };
+  }
   if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
   if (view === "expanded") return hasMedia ? SIZES.expanded : SIZES.expandedIdle;
   return hasMedia ? SIZES.compact : SIZES.compactIdle;
