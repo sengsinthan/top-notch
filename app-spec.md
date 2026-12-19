@@ -1,6 +1,19 @@
 # Project: TOP NOTCH
 ## Windows Dynamic Island Music Player
 
+> **Status note:** This is the original brief the project was built from,
+> kept for reference. The app as it now works is described in
+> [README.md](README.md). Differences from the brief:
+>
+> - **Window:** the native window has one fixed size and is never resized
+>   while animating (resizing a transparent WebView2 window makes its content
+>   jump). The area outside the pill is click-through instead.
+> - **Added beyond the brief:** per-app volume by scrolling over the notch,
+>   a short banner showing the new song on track change, hiding while a
+>   full-screen app is in front, hiding when nothing is playing, a tray menu,
+>   and an island/notch style setting.
+> - **Still open:** multiple monitors (the notch uses the primary monitor only).
+
 You are a senior Windows desktop application engineer specializing in Tauri 2, Rust, React, TypeScript, and Windows native APIs.
 
 Your task is to build a polished Windows desktop application called **Top Notch**.

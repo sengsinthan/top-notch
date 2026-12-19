@@ -57,11 +57,21 @@ cd src-tauri && cargo run --example volume_probe "Spotify.exe"
 
 ```
 src/                         React UI
-  components/notch/          NotchWindow (orchestrator), Compact/Expanded/Idle/Settings views,
-                             AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, ...
-  hooks/                     useMediaSession (event wiring), usePlayback (live position), useArtworkColor
-  stores/                    mediaStore (media state, optimistic commands), uiStore (view + persisted settings)
-  services/                  mediaService (Tauri commands/events), windowService (native window)
+  components/notch/
+    NotchWindow.tsx          orchestrator: view switching, hover, keyboard, scroll-to-volume
+    CompactView / ExpandedView / IdleView / PeekView / SettingsView
+                             the pill's states (PeekView = short banner on track change)
+    VolumeHud.tsx            volume display while scrolling over the notch
+    AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
+    layout.ts                pill sizes, window size, hit-test rectangle, spring settings
+  hooks/                     useMediaSession (event wiring), usePlayback (live position),
+                             useArtworkColor (tint), useTrackPeek (show song on track change)
+  stores/                    mediaStore (media state, optimistic commands),
+                             uiStore (view + persisted settings), volumeStore (per-app volume)
+  services/                  mediaService (Tauri commands/events), windowService (native window),
+                             mockMedia (dev-only mock player for `pnpm dev`)
+  utils/                     formatTime, timeline (position extrapolation)
+src-tauri/examples/          media_probe, volume_probe (diagnostics, see above)
 src-tauri/src/
   media/session.rs           GSMTC worker thread: discovery, subscriptions, state building
   media/controls.rs          play / pause / toggle / next / previous / seek
