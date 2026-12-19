@@ -24,11 +24,11 @@
         "shadow": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "visible": false,
+        "visible": true,
         "focus": false,
         "center": false,
-        "x": 0,
-        "y": 0,
+        "x": -20000,
+        "y": -20000,
         "dragDropEnabled": false
       }
     ],

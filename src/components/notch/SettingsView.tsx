@@ -64,6 +64,16 @@ export function SettingsView() {
       <Row label="Expand on hover">
         <Switch checked={settings.expandOnHover} onChange={(v) => update({ expandOnHover: v })} label="Expand on hover" />
       </Row>
+      <Row label="Show song when the track changes">
+        <Switch
+          checked={settings.peekOnTrackChange}
+          onChange={(v) => update({ peekOnTrackChange: v })}
+          label="Show song when the track changes"
+        />
+      </Row>
+      <Row label="Hide when nothing is playing">
+        <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
+      </Row>
       <Row label="Launch at startup">
         <Switch
           checked={autostart ?? false}

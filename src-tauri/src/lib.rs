@@ -1,9 +1,10 @@
 pub mod media;
+mod visibility;
 mod window;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, RunEvent, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 /// Asks the UI to open its settings panel (tray menu → Settings).
 const OPEN_SETTINGS_EVENT: &str = "notch://open-settings";
@@ -20,9 +21,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "toggle" => window::toggle_visibility(app),
+            "toggle" => {
+                log::info!("tray menu: toggle");
+                visibility::toggle(app)
+            }
             "settings" => {
-                window::show(app);
+                visibility::show(app);
                 let _ = app.emit(OPEN_SETTINGS_EVENT, ());
             }
             "quit" => app.exit(0),
@@ -30,7 +34,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                window::toggle_visibility(tray.app_handle());
+                log::info!("tray icon click: toggle");
+                visibility::toggle(tray.app_handle());
             }
         });
     if let Some(icon) = app.default_window_icon() {
@@ -44,30 +49,32 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 pub fn run() {
     let app = tauri::Builder::default()
         // Must be first: a second launch just reveals the running notch.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| visibility::show(app)))
         .plugin(
+            // Default targets: stdout + a file in the app log directory.
             tauri_plugin_log::Builder::new()
                 .level(log::LevelFilter::Info)
-                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout))
-                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir { file_name: None }))
                 .max_file_size(512 * 1024)
                 .build(),
         )
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(window::Placement::default())
+        .manage(visibility::Visibility::default())
         .setup(|app| {
             let handle = app.handle().clone();
             build_tray(&handle)?;
             media::init(&handle);
             window::watch_display(handle.clone());
-            window::watch_cursor(handle);
+            window::watch_cursor(handle.clone());
+            visibility::watch_fullscreen(handle);
             Ok(())
         })
         .on_window_event(|window, event| {
             // Alt+F4 hides the notch; quitting goes through the tray or settings.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.hide();
+                log::info!("close requested (Alt+F4): hiding");
+                visibility::hide(window.app_handle());
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -76,8 +83,8 @@ pub fn run() {
             media::media_select_session,
             window::set_notch_size,
             window::set_hit_rect,
-            window::notch_ready,
-            window::hide_notch,
+            visibility::notch_ready,
+            visibility::hide_notch,
             window::quit_app,
         ])
         .build(tauri::generate_context!())

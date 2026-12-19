@@ -50,6 +50,12 @@ export async function onHover(cb: (inside: boolean) => void): Promise<UnlistenFn
   return listen<boolean>("notch://hover", (e) => cb(e.payload));
 }
 
+/** A full-screen app came to the front / went away (the native side hides the window). */
+export async function onFullscreen(cb: (fullscreen: boolean) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<boolean>("notch://fullscreen", (e) => cb(e.payload));
+}
+
 export async function notifyReady(): Promise<void> {
   if (inTauri) await invoke("notch_ready");
 }

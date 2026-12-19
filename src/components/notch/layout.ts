@@ -9,9 +9,10 @@ export interface Size {
 export const SIZES = {
   compact: { w: 264, h: 36 },
   compactIdle: { w: 176, h: 36 },
+  peek: { w: 340, h: 64 },
   expanded: { w: 420, h: 172 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 292 },
+  settings: { w: 420, h: 352 },
 } satisfies Record<string, Size>;
 
 /** Transparent margin around the pill for its shadow and hover growth. */
@@ -20,6 +21,7 @@ export const MARGIN_BOTTOM = 22;
 
 export function pillSize(view: View, hasMedia: boolean): Size {
   if (view === "settings") return SIZES.settings;
+  if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
   if (view === "expanded") return hasMedia ? SIZES.expanded : SIZES.expandedIdle;
   return hasMedia ? SIZES.compact : SIZES.compactIdle;
 }
@@ -53,7 +55,7 @@ export function hitRect(pill: Size, gap: number) {
 }
 
 export function radii(view: View, size: Size, style: NotchStyle) {
-  const r = view === "compact" ? size.h / 2 : 32;
+  const r = view === "compact" || view === "peek" ? size.h / 2 : 32;
   const top = style === "notch" ? 0 : r;
   return {
     borderTopLeftRadius: top,

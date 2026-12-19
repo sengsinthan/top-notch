@@ -21,6 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 pub const MAIN: &str = "main";
 pub const HOVER_EVENT: &str = "notch://hover";
 const DISPLAY_CHECK: Duration = Duration::from_secs(2);
+/// Off-screen position used while the notch is hidden (physical px).
+const PARKED: i32 = -32000;
 /// Cursor sampling interval (~30 Hz): responsive, and negligible CPU.
 const CURSOR_POLL: Duration = Duration::from_millis(33);
 
@@ -95,17 +97,45 @@ fn apply<R: Runtime>(window: &WebviewWindow<R>, logical: (f64, f64)) -> Result<(
     let scale = monitor.scale_factor();
     let r = top_center(area.position.x, area.position.y, area.size.width, scale, logical);
 
-    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
-    unsafe {
-        SetWindowPos(hwnd, Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE).map_err(|e| e.message())?;
+    // While hidden the window stays parked off-screen; only remember the size.
+    let visible = crate::visibility::is_visible(window.app_handle());
+    if visible {
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+        unsafe {
+            SetWindowPos(hwnd, Some(HWND_TOPMOST), r.x, r.y, r.w, r.h, SWP_NOACTIVATE).map_err(|e| e.message())?;
+        }
     }
 
     update(window.app_handle(), |p| {
         p.logical = logical;
         p.display = Some((area.position.x, area.position.y, area.size.width, scale));
-        p.origin = Some((r.x, r.y));
+        p.origin = visible.then_some((r.x, r.y));
     });
     Ok(())
+}
+
+/// Puts the window back at the top centre (no activation, so no focus stealing).
+pub fn place<R: Runtime>(app: &AppHandle<R>) {
+    let (Some(window), Some(p)) = (main_window(app), state(app)) else { return };
+    if p.logical.0 > 0.0
+        && let Err(e) = apply(&window, p.logical)
+    {
+        log::warn!("could not place notch: {e}");
+    }
+}
+
+/// "Hides" the notch by parking it off-screen. Hiding the native window instead
+/// would desync tao's visibility state, and showing it again through tao
+/// activates it (steals focus).
+pub fn park<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(window) = main_window(app)
+        && let Ok(hwnd) = window.hwnd()
+    {
+        unsafe {
+            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), PARKED, PARKED, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+    update(app, |p| p.origin = None);
 }
 
 pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
@@ -121,7 +151,7 @@ pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
         .spawn(move || loop {
             std::thread::sleep(DISPLAY_CHECK);
             let Some(window) = main_window(&app) else { break };
-            if !window.is_visible().unwrap_or(false) {
+            if !crate::visibility::is_visible(&app) {
                 continue;
             }
             let Some(current) = state(&app) else { continue };
@@ -177,22 +207,6 @@ pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
         .expect("failed to spawn cursor watcher");
 }
 
-pub fn show<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(w) = main_window(app) {
-        let _ = w.show();
-    }
-}
-
-pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(w) = main_window(app) {
-        if w.is_visible().unwrap_or(false) {
-            let _ = w.hide();
-        } else {
-            let _ = w.show();
-        }
-    }
-}
-
 /// Sets the (fixed) notch window size in logical px, kept at the top centre.
 #[tauri::command]
 pub fn set_notch_size(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
@@ -210,18 +224,6 @@ pub fn set_hit_rect(app: AppHandle, x: f64, y: f64, width: f64, height: f64) -> 
     }
     update(&app, |p| p.hit = Some(HitRect { x, y, w: width, h: height }));
     Ok(())
-}
-
-/// Called once the UI has rendered its first frame, so the window never shows
-/// an unstyled or white frame.
-#[tauri::command]
-pub fn notch_ready(window: WebviewWindow) -> Result<(), String> {
-    window.show().map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn hide_notch(window: WebviewWindow) -> Result<(), String> {
-    window.hide().map_err(|e| e.to_string())
 }
 
 #[tauri::command]

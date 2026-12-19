@@ -2,9 +2,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { useMediaSession } from "../../hooks/useMediaSession";
+import { useTrackPeek } from "../../hooks/useTrackPeek";
 import {
   notifyReady,
   onFocusChanged,
+  onFullscreen,
   onHover,
   onOpenSettings,
   setHitRect,
@@ -15,14 +17,18 @@ import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
 import { ExpandedView } from "./ExpandedView";
 import { IdleView } from "./IdleView";
+import { PeekView } from "./PeekView";
 import { EASE_OUT, hitRect, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
 import { SettingsView } from "./SettingsView";
 
 const AUTO_COLLAPSE_MS = 2500;
 const HOVER_EXPAND_MS = 350;
+/** With "hide when nothing is playing", how long playback must be stopped/paused first. */
+const IDLE_HIDE_MS = 30_000;
 
 export function NotchWindow() {
   useMediaSession();
+  useTrackPeek();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -32,10 +38,24 @@ export function NotchWindow() {
   const send = useMediaStore((s) => s.send);
   const artwork = useCurrentArtwork();
   const accent = useArtworkColor(artwork, settings.tintFromArtwork);
-  const [hovered, setHovered] = useState(false);
+  const hovered = useUiStore((s) => s.hovered);
+  const loaded = useMediaStore((s) => s.loaded);
 
   const gap = topGap(settings.style, settings.topOffset);
   const size = pillSize(view, hasMedia);
+  // "Hide when nothing is playing": after playback has been stopped or paused for
+  // a while (immediately when no player is open), the pill animates away and the
+  // whole window becomes click-through. It returns as soon as playback starts;
+  // tray → Settings still opens it.
+  const notPlaying = loaded && (!hasMedia || !isPlaying);
+  const [idleLong, setIdleLong] = useState(false);
+  useEffect(() => {
+    if (!notPlaying) return setIdleLong(false);
+    if (!hasMedia) return setIdleLong(true);
+    const t = window.setTimeout(() => setIdleLong(true), IDLE_HIDE_MS);
+    return () => window.clearTimeout(t);
+  }, [notPlaying, hasMedia]);
+  const idleHidden = settings.hideWhenIdle && idleLong && (view === "compact" || view === "peek");
 
   // The native window has one fixed size (fits the largest state), so nothing
   // native happens during an animation: it starts on the very next frame.
@@ -53,13 +73,15 @@ export function NotchWindow() {
   // the old and the new size; once settled, exactly the new size.
   const settled = useRef<Size>(size);
   useEffect(() => {
+    if (idleHidden) return setHitRect(0, 0, 0, 0);
     const prev = settled.current;
     const union = { w: Math.max(prev.w, size.w), h: Math.max(prev.h, size.h) };
     const r = hitRect(union, gap);
     setHitRect(r.x, r.y, r.w, r.h);
-  }, [size.w, size.h, gap]);
+  }, [size.w, size.h, gap, idleHidden]);
   const onSettled = () => {
     settled.current = size;
+    if (idleHidden) return;
     const r = hitRect(size, gap);
     setHitRect(r.x, r.y, r.w, r.h);
   };
@@ -70,9 +92,15 @@ export function NotchWindow() {
       if (!focused) useUiStore.getState().setView("compact");
     });
     const off2 = onOpenSettings(() => useUiStore.getState().setView("settings"));
+    const off3 = onFullscreen((fullscreen) => {
+      const ui = useUiStore.getState();
+      ui.setFullscreen(fullscreen);
+      if (fullscreen) ui.setView("compact");
+    });
     return () => {
       off.then((f) => f());
       off2.then((f) => f());
+      off3.then((f) => f());
     };
   }, []);
 
@@ -82,8 +110,8 @@ export function NotchWindow() {
   useEffect(() => {
     const off = onHover((inside) => {
       window.clearTimeout(timer.current);
+      const { view: v, settings: s, setView: set, setHovered } = useUiStore.getState();
       setHovered(inside);
-      const { view: v, settings: s, setView: set } = useUiStore.getState();
       if (inside && v === "compact" && s.expandOnHover) {
         timer.current = window.setTimeout(() => set("expanded"), HOVER_EXPAND_MS);
       } else if (!inside && v === "expanded" && s.autoCollapse) {
@@ -100,7 +128,7 @@ export function NotchWindow() {
 
   const onClick = (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest("button, input, [role=slider]")) return;
-    if (view === "compact") setView("expanded");
+    if (view === "compact" || view === "peek") setView("expanded");
     else if (view === "expanded") setView("compact");
   };
 
@@ -111,14 +139,14 @@ export function NotchWindow() {
       setView(view === "settings" ? "expanded" : "compact");
     } else if ((e.key === "Enter" || e.key === " ") && !onControl) {
       e.preventDefault();
-      if (view === "compact") setView("expanded");
+      if (view === "compact" || view === "peek") setView("expanded");
       else if (view === "expanded" && hasMedia) send({ type: "toggle" });
     } else if (e.key.toLowerCase() === "k" && hasMedia && view !== "settings") {
       send({ type: "toggle" });
     }
   };
 
-  const compact = view === "compact";
+  const compact = view === "compact" || view === "peek";
   const contentKey = `${view}-${view === "settings" ? "" : hasMedia}`;
   const label = compact
     ? `Top Notch${hasMedia ? (isPlaying ? ", playing" : ", paused") : ""}. Press Enter to expand.`
@@ -132,14 +160,21 @@ export function NotchWindow() {
         tabIndex={0}
         aria-label={label}
         aria-expanded={!compact}
+        aria-hidden={idleHidden || undefined}
+        style={{ pointerEvents: idleHidden ? "none" : undefined }}
         initial={false}
         animate={{
           width: size.w,
           height: size.h,
-          scale: compact && hovered ? 1.035 : 1,
+          scale: idleHidden ? 0.6 : view === "compact" && hovered ? 1.035 : 1,
+          opacity: idleHidden ? 0 : 1,
           ...radii(view, size, settings.style),
         }}
-        transition={{ default: PILL_SPRING, scale: { type: "spring", stiffness: 500, damping: 32 } }}
+        transition={{
+          default: PILL_SPRING,
+          scale: { type: "spring", stiffness: 500, damping: 32 },
+          opacity: { duration: 0.25, ease: "easeOut" },
+        }}
         whileTap={compact ? { scale: 0.97 } : undefined}
         onAnimationComplete={onSettled}
         onClick={onClick}
@@ -161,6 +196,8 @@ export function NotchWindow() {
               <IdleView expanded={view === "expanded"} />
             ) : view === "expanded" ? (
               <ExpandedView artwork={artwork} accent={accent} />
+            ) : view === "peek" ? (
+              <PeekView artwork={artwork} accent={accent} />
             ) : (
               <CompactView artwork={artwork} accent={accent} />
             )}

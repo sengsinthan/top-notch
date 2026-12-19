@@ -18,7 +18,9 @@ and Zustand.
 | Previous / next | Buttons (disabled when the player doesn't support them) |
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
-| Settings | Gear button, or tray icon → Settings… (style, distance from top, artwork tint, auto-collapse, expand on hover, launch at startup) |
+| Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
+| Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
+| Settings | Gear button, or tray icon → Settings… (style, distance from top, artwork tint, auto-collapse, expand on hover, show song on track change, hide when nothing is playing, launch at startup) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → Hide / Quit |
 
 ## Development
@@ -55,7 +57,8 @@ src-tauri/src/
   media/session.rs           GSMTC worker thread: discovery, subscriptions, state building
   media/controls.rs          play / pause / toggle / next / previous / seek
   media/models.rs            serialisable state shared with the UI
-  window.rs                  top-centre placement, sizing, display-change handling
+  window.rs                  top-centre placement, click-through hit-testing, display-change handling
+  visibility.rs              when the notch is shown: user hide, full-screen detection
   lib.rs                     plugins, tray, commands, shutdown
 ```
 
@@ -80,6 +83,19 @@ API (via the `windows` crate) — the same source the Windows volume flyout uses
   worker. Missing metadata and unsupported controls are reported as such and
   the matching buttons are disabled.
 * Event handlers are unregistered when sessions change and on exit.
+
+### Visibility
+
+"Hidden" means parked off-screen with a no-activate `SetWindowPos`, never a
+native hide: showing a hidden window again through Tauri activates it (steals
+focus), and hiding it behind Tauri's back desyncs its state. A watcher checks
+the foreground window ~3 times a second; a window without a title bar that
+covers the whole primary monitor (judged by its top-level owner, so popups
+over a video count) is treated as full screen.
+
+With *Hide when nothing is playing*, the pill animates away after playback has
+been stopped or paused for 30 s (immediately when no player is open) and the
+whole window becomes click-through; it returns as soon as playback starts.
 
 ### Window behaviour
 

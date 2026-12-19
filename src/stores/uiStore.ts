@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type View = "compact" | "expanded" | "settings";
+/** `peek` is the short banner shown when the track changes while collapsed. */
+export type View = "compact" | "peek" | "expanded" | "settings";
 export type NotchStyle = "island" | "notch";
 
 export interface Settings {
@@ -15,6 +16,10 @@ export interface Settings {
   autoCollapse: boolean;
   /** Expand when hovering the compact pill. */
   expandOnHover: boolean;
+  /** Briefly show the new song when the track changes. */
+  peekOnTrackChange: boolean;
+  /** Hide the pill entirely while nothing is playing. */
+  hideWhenIdle: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,13 +28,20 @@ export const DEFAULT_SETTINGS: Settings = {
   tintFromArtwork: true,
   autoCollapse: true,
   expandOnHover: false,
+  peekOnTrackChange: true,
+  hideWhenIdle: false,
 };
 
 interface UiStore {
   view: View;
+  /** Pointer is over the pill (from the native cursor watcher). */
+  hovered: boolean;
+  /** A full-screen app is in front (the native window is hidden meanwhile). */
+  fullscreen: boolean;
   settings: Settings;
   setView(v: View): void;
-  toggleExpanded(): void;
+  setHovered(h: boolean): void;
+  setFullscreen(f: boolean): void;
   updateSettings(patch: Partial<Settings>): void;
 }
 
@@ -37,9 +49,12 @@ export const useUiStore = create<UiStore>()(
   persist(
     (set) => ({
       view: "compact",
+      hovered: false,
+      fullscreen: false,
       settings: DEFAULT_SETTINGS,
       setView: (view) => set({ view }),
-      toggleExpanded: () => set((s) => ({ view: s.view === "compact" ? "expanded" : "compact" })),
+      setHovered: (hovered) => set({ hovered }),
+      setFullscreen: (fullscreen) => set({ fullscreen }),
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
     }),
     {
