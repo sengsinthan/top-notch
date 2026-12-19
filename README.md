@@ -19,10 +19,12 @@ and Zustand.
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
+| Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch. Settings → Keyboard shortcuts turns them off; if another app already uses one, Settings says which |
+| System volume | When the Windows volume or mute changes (volume keys, the taskbar flyout, another app), the notch shows the new level for a moment. Settings → Show system volume changes |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
-| Settings | Gear button, or tray icon → Settings… (style, display, distance from top, artwork tint, auto-collapse, expand on hover, show song on track change, hide when nothing is playing, launch at startup) |
+| Settings | Gear button, or tray icon → Settings…, in four tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing), **Alerts** (new song, system volume) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → Hide / Quit |
 
 ## Development
@@ -66,9 +68,11 @@ src/                         React UI
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
   hooks/                     useMediaSession (event wiring), usePlayback (live position),
-                             useArtworkColor (tint), useTrackPeek (show song on track change)
+                             useArtworkColor (tint), useTrackPeek (show song on track change),
+                             useGlobalHotkeys (system-wide shortcuts, system volume events)
   stores/                    mediaStore (media state, optimistic commands),
-                             uiStore (view + persisted settings), volumeStore (per-app volume)
+                             uiStore (view + persisted settings), volumeStore (per-app volume),
+                             systemVolumeStore (system volume display)
   services/                  mediaService (Tauri commands/events), windowService (native window),
                              mockMedia (dev-only mock player for `pnpm dev`)
   utils/                     formatTime, timeline (position extrapolation)
@@ -80,6 +84,8 @@ src-tauri/src/
   media/volume.rs            per-app volume (Core Audio sessions matched to the player)
   window.rs                  top-centre placement, click-through hit-testing, display-change handling
   visibility.rs              when the notch is shown: user hide, full-screen detection
+  hotkeys.rs                 system-wide shortcuts (Ctrl+Alt+…), forwarded to the UI
+  system_volume.rs           default output device volume/mute watcher (Core Audio callbacks)
   lib.rs                     plugins, tray, commands, shutdown
 ```
 
@@ -104,6 +110,20 @@ API (via the `windows` crate) — the same source the Windows volume flyout uses
   worker. Missing metadata and unsupported controls are reported as such and
   the matching buttons are disabled.
 * Event handlers are unregistered when sessions change and on exit.
+
+### Shortcuts and system volume
+
+Global shortcuts are registered with `tauri-plugin-global-shortcut`; Rust only
+emits which action was pressed (`notch://hotkey`) and the UI carries it out,
+exactly like its own buttons. Ctrl+Alt+N also reveals a notch hidden from the
+tray or by a full-screen app.
+
+The system volume is watched through Core Audio callbacks
+(`IAudioEndpointVolumeCallback` on the default output device, and
+`IMMNotificationClient` to follow a change of default device), so nothing is
+polled. Only changes to the rounded percentage or mute state are sent
+(`system://volume`); balance-only changes and a new device's starting level are
+not shown.
 
 ### Volume
 

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from "react";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
+import { useGlobalHotkeys } from "../../hooks/useGlobalHotkeys";
 import { useMediaSession } from "../../hooks/useMediaSession";
 import { useTrackPeek } from "../../hooks/useTrackPeek";
 import {
@@ -14,6 +15,7 @@ import {
   setWindowSize,
 } from "../../services/windowService";
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
+import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { STEP, useVolumeStore, wheelStep } from "../../stores/volumeStore";
 import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
@@ -32,6 +34,7 @@ const IDLE_HIDE_MS = 30_000;
 export function NotchWindow() {
   useMediaSession();
   useTrackPeek();
+  useGlobalHotkeys();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -45,9 +48,15 @@ export function NotchWindow() {
   const loaded = useMediaStore((s) => s.loaded);
   const sessionId = useMediaStore((s) => s.state.sessionId);
   const nudgeVolume = useVolumeStore((s) => s.nudge);
+  // A volume display (system volume, or the player's from a shortcut) briefly
+  // brings back a pill hidden by "hide when nothing is playing".
+  const systemHud = useSystemVolumeStore((s) => s.visible);
+  const playerHud = useVolumeStore((s) => s.visible);
+  const hudShowing = systemHud || playerHud;
 
   const gap = topGap(settings.style, settings.topOffset);
-  const size = pillSize(view, hasMedia);
+  const settingsTab = useUiStore((s) => s.settingsTab);
+  const size = pillSize(view, hasMedia, settingsTab);
   // "Hide when nothing is playing": after playback has been stopped or paused for
   // a while (immediately when no player is open), the pill animates away and the
   // whole window becomes click-through. It returns as soon as playback starts;
@@ -60,7 +69,7 @@ export function NotchWindow() {
     const t = window.setTimeout(() => setIdleLong(true), IDLE_HIDE_MS);
     return () => window.clearTimeout(t);
   }, [notPlaying, hasMedia]);
-  const idleHidden = settings.hideWhenIdle && idleLong && (view === "compact" || view === "peek");
+  const idleHidden = settings.hideWhenIdle && idleLong && (view === "compact" || view === "peek") && !hudShowing;
 
   // Declared before the size effect so the monitor is set before the first placement.
   useEffect(() => {
@@ -225,7 +234,7 @@ export function NotchWindow() {
             )}
           </motion.div>
         </AnimatePresence>
-        {canVolume && <VolumeHud full={compact} accent={accent} />}
+        {view !== "settings" && !idleHidden && <VolumeHud full={compact} accent={accent} player={canVolume} />}
       </motion.div>
     </div>
   );

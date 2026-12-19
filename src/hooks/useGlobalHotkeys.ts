@@ -1,0 +1,67 @@
+import { useEffect } from "react";
+import { focusNotch, onHotkey, onSystemVolume, setHotkeys, type HotkeyAction } from "../services/windowService";
+import { useMediaStore } from "../stores/mediaStore";
+import { useSystemVolumeStore } from "../stores/systemVolumeStore";
+import { useUiStore } from "../stores/uiStore";
+import { STEP, useVolumeStore } from "../stores/volumeStore";
+
+/** Carries out a system-wide shortcut, the same way the notch's own controls do. */
+export function runHotkey(action: HotkeyAction, focus: () => void = () => void focusNotch()): void {
+  const media = useMediaStore.getState();
+  const { sessionId, controls } = media.state;
+  const hasMedia = media.loaded && sessionId !== null;
+  const ui = useUiStore.getState();
+
+  switch (action) {
+    case "toggle":
+    case "next":
+    case "previous":
+      if (hasMedia && controls[action]) void media.send({ type: action });
+      break;
+    case "volumeUp":
+    case "volumeDown":
+      if (hasMedia && ui.view !== "settings") {
+        useVolumeStore.getState().nudge(sessionId, action === "volumeUp" ? STEP : -STEP);
+      }
+      break;
+    case "notch":
+      if (ui.view === "compact" || ui.view === "peek") {
+        ui.setView("expanded");
+        focus();
+      } else {
+        ui.setView("compact");
+      }
+      break;
+  }
+}
+
+/**
+ * Registers the system-wide shortcuts while the setting is on, and listens for
+ * them and for system volume changes. Mount once at the root.
+ */
+export function useGlobalHotkeys(): void {
+  const enabled = useUiStore((s) => s.settings.globalHotkeys);
+  const setUnavailable = useUiStore((s) => s.setHotkeysInUse);
+
+  useEffect(() => {
+    let current = true;
+    setHotkeys(enabled).then(
+      (inUse) => current && setUnavailable(inUse),
+      (e) => console.error("set_hotkeys failed", e),
+    );
+    return () => {
+      current = false;
+    };
+  }, [enabled, setUnavailable]);
+
+  useEffect(() => {
+    const off = onHotkey((action) => runHotkey(action));
+    const off2 = onSystemVolume(({ level, muted }) => {
+      if (useUiStore.getState().settings.showSystemVolume) useSystemVolumeStore.getState().show(level, muted);
+    });
+    return () => {
+      off.then((f) => f());
+      off2.then((f) => f());
+    };
+  }, []);
+}

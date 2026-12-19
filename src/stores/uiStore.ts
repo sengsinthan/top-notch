@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 /** `peek` is the short banner shown when the track changes while collapsed. */
 export type View = "compact" | "peek" | "expanded" | "settings";
 export type NotchStyle = "island" | "notch";
+export type SettingsTab = "general" | "behaviour" | "alerts" | "shortcuts";
 
 export interface Settings {
   /** Floating capsule, or attached to the top edge like a hardware notch. */
@@ -22,6 +23,10 @@ export interface Settings {
   hideWhenIdle: boolean;
   /** Monitor: "primary", "cursor" (follow the mouse) or a monitor id from `listDisplays`. */
   display: string;
+  /** System-wide shortcuts (Ctrl+Alt+…), which work while another app has focus. */
+  globalHotkeys: boolean;
+  /** Show the system volume in the notch when it changes. */
+  showSystemVolume: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,6 +38,8 @@ export const DEFAULT_SETTINGS: Settings = {
   peekOnTrackChange: true,
   hideWhenIdle: false,
   display: "primary",
+  globalHotkeys: true,
+  showSystemVolume: true,
 };
 
 interface UiStore {
@@ -42,9 +49,15 @@ interface UiStore {
   /** A full-screen app is in front (the native window is hidden meanwhile). */
   fullscreen: boolean;
   settings: Settings;
+  /** Shortcuts another app already uses (not persisted). */
+  hotkeysInUse: string[];
+  /** The open settings section; back to "general" whenever the view changes. */
+  settingsTab: SettingsTab;
   setView(v: View): void;
+  setSettingsTab(t: SettingsTab): void;
   setHovered(h: boolean): void;
   setFullscreen(f: boolean): void;
+  setHotkeysInUse(keys: string[]): void;
   updateSettings(patch: Partial<Settings>): void;
 }
 
@@ -55,9 +68,13 @@ export const useUiStore = create<UiStore>()(
       hovered: false,
       fullscreen: false,
       settings: DEFAULT_SETTINGS,
-      setView: (view) => set({ view }),
+      hotkeysInUse: [],
+      settingsTab: "general",
+      setView: (view) => set({ view, settingsTab: "general" }),
+      setSettingsTab: (settingsTab) => set({ settingsTab }),
       setHovered: (hovered) => set({ hovered }),
       setFullscreen: (fullscreen) => set({ fullscreen }),
+      setHotkeysInUse: (hotkeysInUse) => set({ hotkeysInUse }),
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
     }),
     {

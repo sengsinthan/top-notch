@@ -1,4 +1,4 @@
-import type { NotchStyle, View } from "../../stores/uiStore";
+import type { NotchStyle, SettingsTab, View } from "../../stores/uiStore";
 
 export interface Size {
   w: number;
@@ -12,15 +12,23 @@ export const SIZES = {
   peek: { w: 340, h: 64 },
   expanded: { w: 420, h: 172 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 382 },
+  settings: { w: 420, h: 324 },
 } satisfies Record<string, Size>;
+
+/** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
+export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
+  general: 324,
+  behaviour: 234,
+  alerts: 180,
+  shortcuts: 303,
+};
 
 /** Transparent margin around the pill for its shadow and hover growth. */
 export const MARGIN_X = 16;
 export const MARGIN_BOTTOM = 22;
 
-export function pillSize(view: View, hasMedia: boolean): Size {
-  if (view === "settings") return SIZES.settings;
+export function pillSize(view: View, hasMedia: boolean, settingsTab: SettingsTab = "general"): Size {
+  if (view === "settings") return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] };
   if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
   if (view === "expanded") return hasMedia ? SIZES.expanded : SIZES.expandedIdle;
   return hasMedia ? SIZES.compact : SIZES.compactIdle;

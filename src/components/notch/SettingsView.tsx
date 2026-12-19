@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   getAutostart,
@@ -7,12 +8,77 @@ import {
   setAutostart,
   type DisplayInfo,
 } from "../../services/windowService";
-import { useUiStore, type NotchStyle } from "../../stores/uiStore";
+import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
 
+const TABS: Array<[SettingsTab, string]> = [
+  ["general", "General"],
+  ["behaviour", "Behaviour"],
+  ["alerts", "Alerts"],
+  ["shortcuts", "Shortcuts"],
+];
+
+/**
+ * Settings in sections, one tab at a time: tabs and Done share the header, and
+ * each section is one grouped card. The pill keeps one size for every tab.
+ */
 export function SettingsView() {
+  const tab = useUiStore((s) => s.settingsTab);
+  const setTab = useUiStore((s) => s.setSettingsTab);
+  const setView = useUiStore((s) => s.setView);
+
+  return (
+    <div className="flex h-full w-full flex-col px-4 pb-4 pt-4 text-[13px]" onClick={(e) => e.stopPropagation()}>
+      <div className="mb-3 flex items-center gap-2">
+        <div className="settings-tabs" role="tablist" aria-label="Settings">
+          {TABS.map(([id, text]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`settings-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls="settings-panel"
+              onClick={() => setTab(id)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="done-button" onClick={() => setView("expanded")}>
+          Done
+        </button>
+      </div>
+
+      <AnimatePresence initial={false} mode="wait">
+        <motion.div
+          key={tab}
+          id="settings-panel"
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${tab}`}
+          className="flex flex-1 flex-col"
+          initial={{ opacity: 0, y: 3 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          transition={{ duration: 0.16, ease: "easeOut" }}
+        >
+          {tab === "general" ? (
+            <GeneralSection />
+          ) : tab === "behaviour" ? (
+            <BehaviourSection />
+          ) : tab === "alerts" ? (
+            <AlertsSection />
+          ) : (
+            <ShortcutsSection />
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function GeneralSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
-  const setView = useUiStore((s) => s.setView);
   const [autostart, setAutostartState] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -30,78 +96,140 @@ export function SettingsView() {
   };
 
   return (
-    <div className="flex h-full w-full flex-col px-5 pb-4 pt-4 text-[13px]" onClick={(e) => e.stopPropagation()}>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold">Settings</h2>
-        <button type="button" className="pill-button" onClick={() => setView("expanded")}>
-          Done
+    <>
+      <Card>
+        <Row label="Style">
+          <Segmented<NotchStyle>
+            value={settings.style}
+            options={[
+              ["island", "Island"],
+              ["notch", "Notch"],
+            ]}
+            onChange={(style) => update({ style })}
+          />
+        </Row>
+        <Row label="Display">
+          <DisplayPicker value={settings.display} onChange={(display) => update({ display })} />
+        </Row>
+        <Row label="Distance from top" disabled={settings.style === "notch"}>
+          <input
+            type="range"
+            min={0}
+            max={32}
+            step={2}
+            value={settings.topOffset}
+            disabled={settings.style === "notch"}
+            aria-label="Distance from top"
+            className="range"
+            onChange={(e) => update({ topOffset: Number(e.target.value) })}
+          />
+          <span className="w-8 text-right text-[12px] tabular-nums text-notch-muted">{settings.topOffset}px</span>
+        </Row>
+        <Row label="Tint with artwork colour">
+          <Switch checked={settings.tintFromArtwork} onChange={(v) => update({ tintFromArtwork: v })} label="Tint with artwork colour" />
+        </Row>
+        <Row label="Launch at startup">
+          <Switch
+            checked={autostart ?? false}
+            disabled={autostart === null}
+            onChange={toggleAutostart}
+            label="Launch at startup"
+          />
+        </Row>
+      </Card>
+
+      <div className="mt-auto flex items-center justify-end gap-4 px-1 pt-2 text-[12px]">
+        <button type="button" className="text-link" onClick={() => hideNotch()}>
+          Hide notch
+        </button>
+        <button type="button" className="text-link danger" onClick={() => quitApp()}>
+          Quit
         </button>
       </div>
+    </>
+  );
+}
 
-      <Row label="Style">
-        <Segmented<NotchStyle>
-          value={settings.style}
-          options={[
-            ["island", "Island"],
-            ["notch", "Notch"],
-          ]}
-          onChange={(style) => update({ style })}
-        />
-      </Row>
-      <Row label="Display">
-        <DisplayPicker value={settings.display} onChange={(display) => update({ display })} />
-      </Row>
-      <Row label="Distance from top" disabled={settings.style === "notch"}>
-        <input
-          type="range"
-          min={0}
-          max={32}
-          step={2}
-          value={settings.topOffset}
-          disabled={settings.style === "notch"}
-          aria-label="Distance from top"
-          className="range"
-          onChange={(e) => update({ topOffset: Number(e.target.value) })}
-        />
-        <span className="w-8 text-right tabular-nums text-notch-muted">{settings.topOffset}px</span>
-      </Row>
-      <Row label="Tint with artwork colour">
-        <Switch checked={settings.tintFromArtwork} onChange={(v) => update({ tintFromArtwork: v })} label="Tint with artwork colour" />
-      </Row>
-      <Row label="Collapse when pointer leaves">
-        <Switch checked={settings.autoCollapse} onChange={(v) => update({ autoCollapse: v })} label="Collapse when pointer leaves" />
-      </Row>
-      <Row label="Expand on hover">
+function BehaviourSection() {
+  const settings = useUiStore((s) => s.settings);
+  const update = useUiStore((s) => s.updateSettings);
+  return (
+    <Card>
+      <Row label="Expand on hover" hint="Open the player when the pointer rests on the notch">
         <Switch checked={settings.expandOnHover} onChange={(v) => update({ expandOnHover: v })} label="Expand on hover" />
       </Row>
-      <Row label="Show song when the track changes">
+      <Row label="Collapse when pointer leaves" hint="Close the player shortly after the pointer moves away">
+        <Switch checked={settings.autoCollapse} onChange={(v) => update({ autoCollapse: v })} label="Collapse when pointer leaves" />
+      </Row>
+      <Row label="Hide when nothing is playing" hint="After 30 s paused, or when no player is open">
+        <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
+      </Row>
+    </Card>
+  );
+}
+
+function AlertsSection() {
+  const settings = useUiStore((s) => s.settings);
+  const update = useUiStore((s) => s.updateSettings);
+  return (
+    <Card>
+      <Row label="New song" hint="Briefly show the song when the track changes">
         <Switch
           checked={settings.peekOnTrackChange}
           onChange={(v) => update({ peekOnTrackChange: v })}
           label="Show song when the track changes"
         />
       </Row>
-      <Row label="Hide when nothing is playing">
-        <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
-      </Row>
-      <Row label="Launch at startup">
+      <Row label="System volume" hint="Changes from volume keys, the taskbar or other apps">
         <Switch
-          checked={autostart ?? false}
-          disabled={autostart === null}
-          onChange={toggleAutostart}
-          label="Launch at startup"
+          checked={settings.showSystemVolume}
+          onChange={(v) => update({ showSystemVolume: v })}
+          label="Show system volume changes"
         />
       </Row>
+    </Card>
+  );
+}
 
-      <div className="mt-auto flex justify-end gap-2 pt-2">
-        <button type="button" className="pill-button" onClick={() => hideNotch()}>
-          Hide
-        </button>
-        <button type="button" className="pill-button danger" onClick={() => quitApp()}>
-          Quit
-        </button>
-      </div>
-    </div>
+/** Ctrl+Alt plus these keys; names match what Rust reports when one is taken. */
+export const SHORTCUTS: Array<{ action: string; keys: string[] }> = [
+  { action: "Play / pause", keys: ["Space"] },
+  { action: "Previous / next track", keys: ["Left", "Right"] },
+  { action: "Player volume", keys: ["Up", "Down"] },
+  { action: "Open / close the notch", keys: ["N"] },
+];
+
+const KEY_GLYPHS: Record<string, string> = { Left: "←", Right: "→", Up: "↑", Down: "↓" };
+
+/** Whether another app already uses one of the shortcut's keys (e.g. "Ctrl+Alt+Left"). */
+export function shortcutInUse(keys: string[], inUse: string[]): boolean {
+  return keys.some((k) => inUse.includes(`Ctrl+Alt+${k}`));
+}
+
+function ShortcutsSection() {
+  const enabled = useUiStore((s) => s.settings.globalHotkeys);
+  const update = useUiStore((s) => s.updateSettings);
+  const inUse = useUiStore((s) => s.hotkeysInUse);
+  return (
+    <Card>
+      <Row label="Keyboard shortcuts" hint="Ctrl + Alt with a key, from any app">
+        <Switch checked={enabled} onChange={(v) => update({ globalHotkeys: v })} label="Keyboard shortcuts" />
+      </Row>
+      {SHORTCUTS.map(({ action, keys }) => {
+        const taken = enabled && shortcutInUse(keys, inUse);
+        return (
+          <Row key={action} label={action} hint={taken ? "In use by another app" : undefined} warn={taken} dim={!enabled}>
+            <span className="flex items-center gap-1">
+              {keys.map((k) => (
+                <kbd key={k} className="kbd">
+                  {KEY_GLYPHS[k] ?? k}
+                </kbd>
+              ))}
+            </span>
+          </Row>
+        );
+      })}
+    </Card>
   );
 }
 
@@ -130,21 +258,50 @@ function DisplayPicker({ value, onChange }: { value: string; onChange(v: string)
   return (
     <button
       type="button"
-      className="pill-button"
+      className="value-button"
       aria-label={`Display: ${options[index][1]}. Click for ${next[1]}`}
       title="Click to change"
       onClick={() => onChange(next[0])}
     >
       {options[index][1]}
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M2.5 4 5 1.5 7.5 4M2.5 6 5 8.5 7.5 6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </button>
   );
 }
 
-function Row({ label, disabled, children }: { label: string; disabled?: boolean; children: ReactNode }) {
+/** A group of rows on a slightly raised background, separated by hairlines. */
+function Card({ children }: { children: ReactNode }) {
+  return <div className="settings-card">{children}</div>;
+}
+
+function Row({
+  label,
+  hint,
+  warn,
+  disabled,
+  dim,
+  children,
+}: {
+  label: string;
+  /** A second, smaller line under the label. */
+  hint?: string;
+  /** Shows the hint as a warning. */
+  warn?: boolean;
+  /** Greyed out and not interactive. */
+  disabled?: boolean;
+  /** Greyed out only (e.g. a list that is switched off). */
+  dim?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex h-[30px] items-center justify-between gap-3" style={{ opacity: disabled ? 0.4 : 1 }}>
-      <span className="text-notch-fg/90">{label}</span>
-      <div className="flex items-center gap-2">{children}</div>
+    <div className="settings-row" style={{ opacity: disabled || dim ? 0.4 : 1 }}>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate">{label}</span>
+        {hint && <span className={`settings-hint ${warn ? "settings-hint--warn" : ""}`}>{hint}</span>}
+      </span>
+      <div className="flex shrink-0 items-center gap-2">{children}</div>
     </div>
   );
 }

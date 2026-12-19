@@ -1,4 +1,6 @@
+mod hotkeys;
 pub mod media;
+mod system_volume;
 mod visibility;
 mod window;
 
@@ -58,12 +60,14 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(hotkeys::plugin())
         .manage(window::Placement::default())
         .manage(visibility::Visibility::default())
         .setup(|app| {
             let handle = app.handle().clone();
             build_tray(&handle)?;
             media::init(&handle);
+            system_volume::watch(handle.clone());
             window::watch_display(handle.clone());
             window::watch_cursor(handle.clone());
             visibility::watch_fullscreen(handle);
@@ -88,6 +92,8 @@ pub fn run() {
             window::list_displays,
             visibility::notch_ready,
             visibility::hide_notch,
+            hotkeys::set_hotkeys,
+            hotkeys::focus_notch,
             window::quit_app,
         ])
         .build(tauri::generate_context!())

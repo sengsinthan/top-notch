@@ -121,3 +121,34 @@ export async function setAutostart(enabled: boolean): Promise<void> {
   const { enable, disable } = await import("@tauri-apps/plugin-autostart");
   await (enabled ? enable() : disable());
 }
+
+/** Registers or removes the system-wide shortcuts; returns those another app already uses. */
+export async function setHotkeys(enabled: boolean): Promise<string[]> {
+  if (!inTauri) return [];
+  return invoke<string[]>("set_hotkeys", { enabled });
+}
+
+export type HotkeyAction = "toggle" | "next" | "previous" | "volumeUp" | "volumeDown" | "notch";
+
+/** A system-wide shortcut was pressed (works while another app has focus). */
+export async function onHotkey(cb: (action: HotkeyAction) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<HotkeyAction>("notch://hotkey", (e) => cb(e.payload));
+}
+
+/** Gives the notch keyboard focus (so Esc works and clicking elsewhere collapses it). */
+export async function focusNotch(): Promise<void> {
+  if (inTauri) await invoke("focus_notch");
+}
+
+export interface SystemVolume {
+  /** 0–1 */
+  level: number;
+  muted: boolean;
+}
+
+/** The system (default output device) volume or mute changed. */
+export async function onSystemVolume(cb: (v: SystemVolume) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<SystemVolume>("system://volume", (e) => cb(e.payload));
+}
