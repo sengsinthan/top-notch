@@ -1,5 +1,6 @@
 import { useMediaStore } from "../../stores/mediaStore";
-import { AlertIcon, MusicIcon } from "./icons";
+import { useSystemStatusStore } from "../../stores/systemStatusStore";
+import { AlertIcon, MoonIcon, MusicIcon } from "./icons";
 import { SettingsButton } from "./SettingsButton";
 
 interface Props {
@@ -11,6 +12,7 @@ export function IdleView({ expanded }: Props) {
   const loaded = useMediaStore((s) => s.loaded);
   const available = useMediaStore((s) => s.state.available);
   const error = useMediaStore((s) => s.state.error);
+  const dnd = useSystemStatusStore((s) => s.dndActive);
 
   const Icon = available ? MusicIcon : AlertIcon;
   const title = !loaded ? "Loading…" : available ? "Nothing playing" : "Media unavailable";
@@ -22,7 +24,14 @@ export function IdleView({ expanded }: Props) {
       // room around it: at 15 px, nudged down 0.5 px, it lines up with the text.)
       <div className="relative flex h-full w-full items-center justify-center text-notch-muted">
         <span className="absolute left-[7px] flex h-[22px] w-[22px] items-center justify-center">
-          {loaded ? <Icon size={15} className="translate-y-[0.5px]" /> : <span className="loading-dot" />}
+          {!loaded ? (
+            <span className="loading-dot" />
+          ) : dnd && available ? (
+            // Do Not Disturb: the moon takes the note's place.
+            <MoonIcon size={13} className="dnd-moon" aria-label="Do Not Disturb is on" role="img" />
+          ) : (
+            <Icon size={15} className="translate-y-[0.5px]" />
+          )}
         </span>
         <span className="text-[12px] font-medium">{title}</span>
       </div>

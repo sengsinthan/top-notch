@@ -2,9 +2,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useMediaStore } from "../../stores/mediaStore";
 import type { ReactNode } from "react";
 import { lockKeyText, useLockKeyStore } from "../../stores/lockKeyStore";
+import { batteryText, useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { useVolumeStore } from "../../stores/volumeStore";
-import { LockKeyIcon, VolumeIcon } from "./icons";
+import { BatteryIcon, LockKeyIcon, VolumeIcon } from "./icons";
 
 interface Props {
   /** Covers the whole pill when collapsed; a strip along the bottom when expanded. */
@@ -16,9 +17,10 @@ interface Props {
 
 /**
  * Shown while the player's volume is being changed (scroll or shortcut), when
- * the system volume changes, and when Caps Lock / Num Lock is toggled. The
- * player's volume wins, as it is what the user is changing from the notch;
- * a lock key beats the system volume, as it only shows for a moment.
+ * the system volume changes, when Caps Lock / Num Lock is toggled, and for
+ * battery alerts. The player's volume wins, as it is what the user is changing
+ * from the notch; then the battery (a low battery matters most), a lock key,
+ * and the system volume.
  */
 export function VolumeHud({ full, accent, player }: Props) {
   const playerVisible = useVolumeStore((s) => s.visible) && player;
@@ -27,9 +29,17 @@ export function VolumeHud({ full, accent, player }: Props) {
   const appName = useMediaStore((s) => s.state.appName);
   const system = useSystemVolumeStore();
   const lock = useLockKeyStore();
+  const battery = useSystemStatusStore((s) => s.battery);
 
-  let content: { key: string; label: string; icon: ReactNode; bar: number | null; text: string; bright?: boolean } | null =
-    null;
+  let content: {
+    key: string;
+    label: string;
+    icon: ReactNode;
+    bar: number | null;
+    text: string;
+    bright?: boolean;
+    tone?: "warn" | "danger";
+  } | null = null;
   const volIcon = (level: number) => <VolumeIcon size={15} level={level} className="shrink-0 text-notch-fg/85" />;
   if (playerVisible) {
     const pct = level === null ? null : Math.round(level * 100);
@@ -43,6 +53,25 @@ export function VolumeHud({ full, accent, player }: Props) {
           bar: level ?? 0,
           text: pct === null ? "" : `${pct}%`,
         };
+  } else if (battery) {
+    const text = batteryText(battery);
+    const tone = battery.kind === "critical" ? "danger" : battery.kind === "low" ? "warn" : undefined;
+    content = {
+      key: `battery-${battery.kind}`,
+      label: text,
+      icon: (
+        <BatteryIcon
+          size={17}
+          level={battery.percent / 100}
+          charging={battery.pluggedIn && battery.kind !== "full"}
+          className={`shrink-0 ${tone ? `hud-${tone}` : "text-notch-fg/85"}`}
+        />
+      ),
+      bar: null,
+      text,
+      bright: true,
+      tone,
+    };
   } else if (lock.visible) {
     const text = lockKeyText(lock.key, lock.on);
     content = {
@@ -79,7 +108,9 @@ export function VolumeHud({ full, accent, player }: Props) {
         >
           {content.icon}
           {content.bar === null ? (
-            <span className={`truncate ${content.bright ? "text-notch-fg" : "text-notch-muted"}`}>{content.text}</span>
+            <span className={`truncate ${content.tone ? `hud-${content.tone}` : content.bright ? "text-notch-fg" : "text-notch-muted"}`}>
+              {content.text}
+            </span>
           ) : (
             <>
               <div className="volume-track">

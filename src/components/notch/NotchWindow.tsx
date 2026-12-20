@@ -20,6 +20,8 @@ import {
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
 import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { useLockKeyStore } from "../../stores/lockKeyStore";
+import { useSystemStatusStore } from "../../stores/systemStatusStore";
+import { useSystemStatus } from "../../hooks/useSystemStatus";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
 import { useWhatsNew, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 import { useAudioMeter } from "../../hooks/useAudioMeter";
@@ -47,6 +49,7 @@ export function NotchWindow() {
   useWhatsNew();
   useLyrics();
   usePlayers();
+  useSystemStatus();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -65,7 +68,8 @@ export function NotchWindow() {
   const systemHud = useSystemVolumeStore((s) => s.visible);
   const playerHud = useVolumeStore((s) => s.visible);
   const lockHud = useLockKeyStore((s) => s.visible);
-  const hudShowing = systemHud || playerHud || lockHud;
+  const batteryHud = useSystemStatusStore((s) => s.battery !== null);
+  const hudShowing = systemHud || playerHud || lockHud || batteryHud;
 
   const gap = topGap(settings.style, settings.topOffset);
   const settingsTab = useUiStore((s) => s.settingsTab);
@@ -73,9 +77,12 @@ export function NotchWindow() {
   const whatsNewRow = useWhatsNewVersion() !== null;
   const lyricsPanel = useLyricsPanelShown();
   const playerRows = usePlayerRows().length;
+  const hasBattery = useSystemStatusStore((s) => s.hasBattery);
+  const alertRows = Number(hasBattery) + Number(settings.dndMode === "scheduled");
   const size = pillSize(view, hasMedia, settingsTab, {
     extraRows: Number(updateRow) + Number(whatsNewRow),
     playerRows,
+    alertRows,
     lyrics: lyricsPanel,
   });
   // "Hide when nothing is playing": after playback has been stopped or paused for

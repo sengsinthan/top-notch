@@ -181,3 +181,37 @@ export async function onSystemVolume(cb: (v: SystemVolume) => void): Promise<Unl
   if (!inTauri) return () => {};
   return listen<SystemVolume>("system://volume", (e) => cb(e.payload));
 }
+
+export type BatteryKind = "pluggedIn" | "unplugged" | "low" | "critical" | "full";
+
+/** Mirrors src-tauri/src/system_status.rs. */
+export interface BatteryAlert {
+  kind: BatteryKind;
+  percent: number;
+  pluggedIn: boolean;
+}
+
+export interface SystemStatus {
+  /** null on a PC without a battery. */
+  battery: { percent: number; pluggedIn: boolean } | null;
+  /** Windows' Do Not Disturb; null when it can't be read. */
+  windowsDnd: boolean | null;
+}
+
+/** Battery and Windows Do Not Disturb right now. In a browser (`pnpm dev`): a made-up laptop. */
+export async function getSystemStatus(): Promise<SystemStatus> {
+  if (!inTauri) return { battery: { percent: 64, pluggedIn: false }, windowsDnd: false };
+  return invoke<SystemStatus>("system_status");
+}
+
+/** Plugged in, unplugged, low, very low or fully charged. */
+export async function onBattery(cb: (a: BatteryAlert) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<BatteryAlert>("system://battery", (e) => cb(e.payload));
+}
+
+/** Windows' Do Not Disturb was turned on or off. */
+export async function onWindowsDnd(cb: (on: boolean) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<boolean>("system://dnd", (e) => cb(e.payload));
+}

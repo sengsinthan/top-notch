@@ -2,10 +2,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useLyricLine } from "../../hooks/useLyrics";
 import { useSyncedLines } from "../../stores/lyricsStore";
 import { useMediaStore } from "../../stores/mediaStore";
+import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useUiStore } from "../../stores/uiStore";
 import { EASE_OUT } from "./layout";
 import { AlbumArtwork } from "./AlbumArtwork";
-import { PauseIcon } from "./icons";
+import { MoonIcon, PauseIcon } from "./icons";
 import { Waveform } from "./Waveform";
 
 interface Props {
@@ -19,6 +20,7 @@ export function CompactView({ artwork, accent }: Props) {
   const appName = useMediaStore((s) => s.state.appName);
   const status = useMediaStore((s) => s.state.status);
   const isPlaying = status === "playing";
+  const dnd = useSystemStatusStore((s) => s.dndActive);
   const inPill = useUiStore((s) => s.settings.lyrics && s.settings.lyricsInPill);
   const lines = useSyncedLines();
   const { index, current } = useLyricLine(inPill ? lines : null);
@@ -44,6 +46,7 @@ export function CompactView({ artwork, accent }: Props) {
           </motion.div>
         </AnimatePresence>
       </div>
+      {dnd && <MoonIcon size={11} className="dnd-moon -mr-1 shrink-0" aria-label="Do Not Disturb is on" role="img" />}
       <div className="flex w-[26px] justify-center pr-1.5">
         {isPlaying ? (
           <Waveform playing color={accent} height={14} bars={4} />

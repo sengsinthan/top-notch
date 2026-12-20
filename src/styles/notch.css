@@ -661,3 +661,35 @@
   scrollbar-width: thin;
   scrollbar-color: rgb(255 255 255 / 0.2) transparent;
 }
+
+/* Battery warnings in the notch (low, very low). */
+.hud-warn {
+  color: #fcd34d;
+}
+.hud-danger {
+  color: #f87171;
+}
+
+/* Do Not Disturb: a small moon on the collapsed pill. */
+.dnd-moon {
+  color: var(--color-notch-muted);
+  opacity: 0.85;
+}
+
+/* Quiet hours: compact dark time fields. */
+.time-input {
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--color-notch-fg);
+  color-scheme: dark;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.time-input:focus-visible {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+}

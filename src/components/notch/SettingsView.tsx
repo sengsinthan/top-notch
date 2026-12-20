@@ -13,6 +13,8 @@ import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiSt
 import { showsUpdateRow, useUpdateStore, type UpdateStore } from "../../stores/updateStore";
 import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
+import { useSystemStatusStore } from "../../stores/systemStatusStore";
+import type { DndMode } from "../../utils/dnd";
 
 const TABS: Array<[SettingsTab, string]> = [
   ["general", "General"],
@@ -281,7 +283,11 @@ function PlayerList({
 function AlertsSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
+  const hasBattery = useSystemStatusStore((s) => s.hasBattery);
+  const windowsDnd = useSystemStatusStore((s) => s.windowsDnd);
+  const active = useSystemStatusStore((s) => s.dndActive);
   return (
+    <>
     <Card>
       <Row label="New song" hint="Briefly show the song when the track changes">
         <Switch
@@ -304,8 +310,62 @@ function AlertsSection() {
           label="Show Caps Lock and Num Lock"
         />
       </Row>
+      {hasBattery && (
+        <Row label="Battery and charging" hint="Plugging in, unplugging, low and fully charged">
+          <Switch checked={settings.showBattery} onChange={(v) => update({ showBattery: v })} label="Show battery and charging" />
+        </Row>
+      )}
     </Card>
+    <div className="mt-3">
+      <Card>
+        <Row label="Do Not Disturb" hint={dndHint(settings.dndMode, windowsDnd, active)} warn={settings.dndMode === "windows" && windowsDnd === null}>
+          <Segmented<DndMode>
+            value={settings.dndMode}
+            options={[
+              ["off", "Off"],
+              ["windows", "Windows"],
+              ["scheduled", "Hours"],
+            ]}
+            onChange={(dndMode) => update({ dndMode })}
+          />
+        </Row>
+        {settings.dndMode === "scheduled" && (
+          <Row label="Quiet hours" hint="Every day">
+            <input
+              type="time"
+              className="time-input"
+              aria-label="Quiet hours start"
+              value={settings.dndStart}
+              step={300}
+              onChange={(e) => e.target.value && update({ dndStart: e.target.value })}
+            />
+            <span className="text-notch-muted">to</span>
+            <input
+              type="time"
+              className="time-input"
+              aria-label="Quiet hours end"
+              value={settings.dndEnd}
+              step={300}
+              onChange={(e) => e.target.value && update({ dndEnd: e.target.value })}
+            />
+          </Row>
+        )}
+      </Card>
+    </div>
+    </>
   );
+}
+
+/**
+ * What the Do Not Disturb row says under its name. Short: the three-way switch
+ * leaves little room. (Low-battery warnings always show; see the README.)
+ */
+export function dndHint(mode: DndMode, windowsDnd: boolean | null, active: boolean): string {
+  if (mode === "windows" && windowsDnd === null) return "Not readable on this PC";
+  if (active) return "On now · pop-ups paused";
+  if (mode === "windows") return "Follows Windows";
+  if (mode === "scheduled") return "Off until quiet hours";
+  return "Pause the notch's pop-ups";
 }
 
 /** What the Updates row says (it only shows while there is an update to install). */

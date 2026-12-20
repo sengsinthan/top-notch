@@ -121,3 +121,23 @@ export const LyricsIcon = (p: P) => (
     <path d="M8 9h8M8 12.5h5" />
   </Svg>
 );
+
+/** A battery filled to `level` (0–1), with a lightning bolt while charging. */
+export const BatteryIcon = ({ level, charging, ...p }: P & { level: number; charging?: boolean }) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round">
+    <rect x="2.5" y="7" width="17" height="10" rx="2.6" />
+    <path d="M21.5 10.5v3" strokeLinecap="round" strokeWidth={1.8} />
+    {charging ? (
+      <path d="M11.8 8.6 8.9 12.5h2.6l-.6 2.9 2.9-3.9h-2.6Z" fill="currentColor" stroke="none" />
+    ) : (
+      <rect x="4.5" y="9" width={Math.max(1, 13 * Math.min(1, Math.max(0, level)))} height="6" rx="1.2" fill="currentColor" stroke="none" />
+    )}
+  </Svg>
+);
+
+/** A crescent moon: Do Not Disturb. */
+export const MoonIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a.6.6 0 0 0-.8-.7 9.4 9.4 0 1 0 12.5 12.5.6.6 0 0 0-.7-.8Z" />
+  </Svg>
+);

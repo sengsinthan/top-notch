@@ -22,7 +22,7 @@ export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 324,
   behaviour: 287, // 4 rows; each row with a hint is UPDATE_ROW_HEIGHT
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
-  alerts: 234,
+  alerts: 298, // 3 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
   shortcuts: 303,
 };
 
@@ -43,6 +43,8 @@ export interface SizeOptions {
   extraRows?: number;
   /** Rows on Players (at least one: "No players yet"). */
   playerRows?: number;
+  /** Optional rows on Alerts (battery, quiet hours). */
+  alertRows?: number;
   /** The expanded player shows its lyrics panel. */
   lyrics?: boolean;
 }
@@ -51,11 +53,12 @@ export function pillSize(
   view: View,
   hasMedia: boolean,
   settingsTab: SettingsTab = "general",
-  { extraRows = 0, playerRows = 1, lyrics = false }: SizeOptions = {},
+  { extraRows = 0, playerRows = 1, alertRows = 0, lyrics = false }: SizeOptions = {},
 ): Size {
   if (view === "settings") {
     let extra = 0;
     if (settingsTab === "general") extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT;
+    if (settingsTab === "alerts") extra = Math.min(alertRows, 2) * UPDATE_ROW_HEIGHT;
     if (settingsTab === "players") extra = (Math.min(Math.max(playerRows, 1), MAX_PLAYER_ROWS) - 1) * UPDATE_ROW_HEIGHT;
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };
   }

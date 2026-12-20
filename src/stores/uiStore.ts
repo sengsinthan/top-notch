@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { DndMode } from "../utils/dnd";
 
 /** `peek` is the short banner shown when the track changes while collapsed. */
 export type View = "compact" | "peek" | "expanded" | "settings";
@@ -43,6 +44,13 @@ export interface Settings {
   ignoredPlayers: string[];
   /** Apps seen playing before, most recent first, so they can be hidden while closed. */
   knownPlayers: string[];
+  /** Show plugging in, unplugging, low and full battery. */
+  showBattery: boolean;
+  /** Do Not Disturb: off, follow Windows' own, or quiet hours. */
+  dndMode: DndMode;
+  /** Quiet hours, "HH:MM" (the end may be on the next day). */
+  dndStart: string;
+  dndEnd: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -64,6 +72,10 @@ export const DEFAULT_SETTINGS: Settings = {
   lyricsInPill: false,
   ignoredPlayers: [],
   knownPlayers: [],
+  showBattery: true,
+  dndMode: "off",
+  dndStart: "22:00",
+  dndEnd: "07:00",
 };
 
 /**
@@ -130,6 +142,9 @@ export const useUiStore = create<UiStore>()(
             lastSeenVersion: saved ? (saved.lastSeenVersion ?? "0.0.0") : null,
             knownPlayers: nameList(saved?.knownPlayers),
             ignoredPlayers: nameList(saved?.ignoredPlayers),
+            dndMode: (["off", "windows", "scheduled"] as const).includes(saved?.dndMode as DndMode)
+              ? (saved?.dndMode as DndMode)
+              : "off",
           },
         };
       },

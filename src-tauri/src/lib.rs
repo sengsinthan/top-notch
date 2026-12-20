@@ -3,6 +3,7 @@ mod lock_keys;
 mod lyrics;
 mod release_notes;
 pub mod media;
+mod system_status;
 mod system_volume;
 mod visibility;
 mod window;
@@ -74,6 +75,7 @@ pub fn run() {
             media::init(&handle);
             system_volume::watch(handle.clone());
             lock_keys::watch(handle.clone());
+            system_status::watch(handle.clone());
             window::watch_display(handle.clone());
             window::watch_cursor(handle.clone());
             visibility::watch_fullscreen(handle);
@@ -104,6 +106,7 @@ pub fn run() {
             hotkeys::set_hotkeys,
             hotkeys::focus_notch,
             release_notes::open_release_notes,
+            system_status::system_status,
             log_event,
             window::quit_app,
         ])

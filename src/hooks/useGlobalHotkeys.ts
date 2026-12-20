@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { focusNotch, onHotkey, onLockKey, onSystemVolume, setHotkeys, type HotkeyAction } from "../services/windowService";
 import { useLockKeyStore } from "../stores/lockKeyStore";
 import { useMediaStore } from "../stores/mediaStore";
+import { useSystemStatusStore } from "../stores/systemStatusStore";
 import { useSystemVolumeStore } from "../stores/systemVolumeStore";
 import { useUiStore } from "../stores/uiStore";
 import { STEP, useVolumeStore } from "../stores/volumeStore";
@@ -58,9 +59,12 @@ export function useGlobalHotkeys(): void {
   useEffect(() => {
     const off = onHotkey((action) => runHotkey(action));
     const off2 = onSystemVolume(({ level, muted }) => {
+      // Do Not Disturb silences the pop-ups (not the notch's own controls).
+      if (useSystemStatusStore.getState().dndActive) return;
       if (useUiStore.getState().settings.showSystemVolume) useSystemVolumeStore.getState().show(level, muted);
     });
     const off3 = onLockKey(({ key, on }) => {
+      if (useSystemStatusStore.getState().dndActive) return;
       if (useUiStore.getState().settings.showLockKeys) useLockKeyStore.getState().show(key, on);
     });
     return () => {

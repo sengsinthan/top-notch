@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useMediaStore } from "../stores/mediaStore";
+import { useSystemStatusStore } from "../stores/systemStatusStore";
 import { useUiStore } from "../stores/uiStore";
 import type { MediaState } from "../types/media";
 
@@ -28,7 +29,8 @@ export function watchTrackChanges(): () => void {
     }
     prev = key;
     const ui = useUiStore.getState();
-    if (key && ui.settings.peekOnTrackChange && !ui.fullscreen && ui.view === "compact") {
+    const dnd = useSystemStatusStore.getState().dndActive;
+    if (key && ui.settings.peekOnTrackChange && !dnd && !ui.fullscreen && ui.view === "compact") {
       ui.setView("peek");
     }
   });

@@ -23,6 +23,12 @@ describe("settings size", () => {
     expect(pillSize("compact", true, "general", { lyrics: true })).toEqual(SIZES.compact);
   });
 
+  it("Alerts grows for the battery and quiet-hours rows", () => {
+    expect(pillSize("settings", true, "alerts").h).toBe(SETTINGS_HEIGHT.alerts);
+    expect(pillSize("settings", true, "alerts", { alertRows: 2 }).h).toBe(SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "general", { alertRows: 2 }).h).toBe(SETTINGS_HEIGHT.general);
+  });
+
   it("Players grows a row per player, up to a limit", () => {
     expect(pillSize("settings", true, "players", { playerRows: 0 }).h).toBe(SETTINGS_HEIGHT.players);
     expect(pillSize("settings", true, "players", { playerRows: 3 }).h).toBe(SETTINGS_HEIGHT.players + 2 * UPDATE_ROW_HEIGHT);
@@ -37,6 +43,7 @@ describe("settings size", () => {
         ...Object.values(SETTINGS_HEIGHT),
         SETTINGS_HEIGHT.general + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.players + (MAX_PLAYER_ROWS - 1) * UPDATE_ROW_HEIGHT,
+        SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT,
       ),
     );
   });

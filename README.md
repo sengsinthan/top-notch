@@ -26,10 +26,12 @@ and Zustand.
 | Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch. Settings → Keyboard shortcuts turns them off; if another app already uses one, Settings says which |
 | System volume | When the Windows volume or mute changes (volume keys, the taskbar flyout, another app), the notch shows the new level for a moment. Settings → Alerts → System volume |
 | Caps Lock / Num Lock | Turning either on or off shows it in the notch for a moment. Settings → Alerts → Caps Lock and Num Lock |
+| Battery | On a laptop, the notch shows plugging in ("Charging · 64%"), unplugging, low battery (20%, amber), very low battery (10%, red) and "Fully charged". Each shows once until the situation changes; nothing is shown at startup. Settings → Alerts → Battery and charging (only on PCs with a battery) |
+| Do Not Disturb | Settings → Alerts → Do Not Disturb: *Off*, *Windows* (whenever Windows' own Do Not Disturb is on) or *Hours* (daily quiet hours, which may run past midnight). While it's on, the notch shows no pop-ups (new song, system volume, Caps Lock / Num Lock, battery); low and very low battery still show. A small moon on the collapsed notch shows it's on; the player itself works as usual |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
-| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
+| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
@@ -84,12 +86,14 @@ src/                         React UI
   hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
                              useArtworkColor (tint), useTrackPeek (show song on track change),
                              useGlobalHotkeys (system-wide shortcuts, system volume events),
+                             useSystemStatus (battery alerts, Do Not Disturb),
                              useLyrics (lookup on track change, current line),
                              usePlayers (ignored players to Rust, remembered players)
   stores/                    mediaStore (media state, optimistic commands),
                              uiStore (view + persisted settings), volumeStore (per-app volume),
                              systemVolumeStore (system volume display), updateStore (update state),
-                             lyricsStore (lyrics for the current track)
+                             lyricsStore (lyrics for the current track),
+                             systemStatusStore (battery alert, Do Not Disturb)
   services/                  mediaService (Tauri commands/events), windowService (native window),
                              mockMedia (dev-only mock player for `pnpm dev`)
   utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing)
@@ -103,6 +107,7 @@ src-tauri/src/
   visibility.rs              when the notch is shown: user hide, full-screen detection
   hotkeys.rs                 system-wide shortcuts (Ctrl+Alt+…), forwarded to the UI
   system_volume.rs           default output device volume/mute watcher (Core Audio callbacks)
+  system_status.rs           battery alerts and Windows' Do Not Disturb (read once a second)
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
   lib.rs                     plugins, tray, commands, shutdown
 ```
