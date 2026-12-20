@@ -8,6 +8,7 @@ import {
   quitApp,
   setAutostart,
   type DisplayInfo,
+  type HotkeyAction,
 } from "../../services/windowService";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
 import { showsUpdateRow, useUpdateStore, type UpdateStore } from "../../stores/updateStore";
@@ -15,6 +16,15 @@ import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
+import {
+  bindingText,
+  boundElsewhere,
+  comboFromEvent,
+  DEFAULT_BINDINGS,
+  isDefault,
+  keyCaps,
+  SHORTCUT_ACTIONS,
+} from "../../utils/shortcuts";
 
 const TABS: Array<[SettingsTab, string]> = [
   ["general", "General"],
@@ -424,45 +434,106 @@ function UpdateRow() {
   );
 }
 
-/** Ctrl+Alt plus these keys; names match what Rust reports when one is taken. */
-export const SHORTCUTS: Array<{ action: string; keys: string[] }> = [
-  { action: "Play / pause", keys: ["Space"] },
-  { action: "Previous / next track", keys: ["Left", "Right"] },
-  { action: "Player volume", keys: ["Up", "Down"] },
-  { action: "Open / close the notch", keys: ["N"] },
-];
-
-const KEY_GLYPHS: Record<string, string> = { Left: "←", Right: "→", Up: "↑", Down: "↓" };
-
-/** Whether another app already uses one of the shortcut's keys (e.g. "Ctrl+Alt+Left"). */
-export function shortcutInUse(keys: string[], inUse: string[]): boolean {
-  return keys.some((k) => inUse.includes(`Ctrl+Alt+${k}`));
+/** Whether another app already uses this binding (Rust reports them as written). */
+export function shortcutInUse(binding: string, inUse: string[]): boolean {
+  return binding !== "" && inUse.includes(binding);
 }
 
+/**
+ * Every action with its shortcut. Click a shortcut, then press the new keys:
+ * Ctrl, Alt or Win with a key. Esc cancels, Backspace clears it.
+ */
 function ShortcutsSection() {
   const enabled = useUiStore((s) => s.settings.globalHotkeys);
+  const bindings = useUiStore((s) => s.settings.shortcuts);
   const update = useUiStore((s) => s.updateSettings);
   const inUse = useUiStore((s) => s.hotkeysInUse);
+  const customized = !isDefault(bindings);
   return (
     <Card>
-      <Row label="Keyboard shortcuts" hint="Ctrl + Alt with a key, from any app">
+      <Row label="Keyboard shortcuts" hint="From any app · click one to change it">
+        {customized && (
+          <button type="button" className="text-link" onClick={() => update({ shortcuts: DEFAULT_BINDINGS })}>
+            Reset
+          </button>
+        )}
         <Switch checked={enabled} onChange={(v) => update({ globalHotkeys: v })} label="Keyboard shortcuts" />
       </Row>
-      {SHORTCUTS.map(({ action, keys }) => {
-        const taken = enabled && shortcutInUse(keys, inUse);
+      {SHORTCUT_ACTIONS.map(({ action, label }) => {
+        const taken = enabled && shortcutInUse(bindings[action], inUse);
         return (
-          <Row key={action} label={action} hint={taken ? "In use by another app" : undefined} warn={taken} dim={!enabled}>
-            <span className="flex items-center gap-1">
-              {keys.map((k) => (
-                <kbd key={k} className="kbd">
-                  {KEY_GLYPHS[k] ?? k}
-                </kbd>
-              ))}
-            </span>
+          <Row key={action} label={label} hint={taken ? "In use by another app" : undefined} warn={taken} dim={!enabled}>
+            <ShortcutButton action={action} label={label} disabled={!enabled} />
           </Row>
         );
       })}
     </Card>
+  );
+}
+
+/** Shows a shortcut as key caps; click to record a new one. */
+function ShortcutButton({ action, label, disabled }: { action: HotkeyAction; label: string; disabled: boolean }) {
+  const bindings = useUiStore((s) => s.settings.shortcuts);
+  const update = useUiStore((s) => s.updateSettings);
+  const setRecordingShortcut = useUiStore((s) => s.setRecordingShortcut);
+  const [recording, setRecording] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const binding = bindings[action];
+
+  // Pauses the global shortcuts while recording (so pressing one doesn't run it).
+  useEffect(() => {
+    if (!recording) return;
+    setRecordingShortcut(true);
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") return setRecording(false);
+      if ((e.key === "Backspace" || e.key === "Delete") && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        update({ shortcuts: { ...useUiStore.getState().settings.shortcuts, [action]: "" } });
+        return setRecording(false);
+      }
+      const combo = comboFromEvent(e);
+      if (combo === "wait") return;
+      if (combo === "invalid") return setMessage("Use Ctrl, Alt or Win with a key");
+      const current = useUiStore.getState().settings.shortcuts;
+      const other = boundElsewhere(current, action, combo);
+      if (other) return setMessage(`Already used for ${SHORTCUT_ACTIONS.find((a) => a.action === other)?.label.toLowerCase()}`);
+      update({ shortcuts: { ...current, [action]: combo } });
+      setRecording(false);
+    };
+    // Capture, so the notch's own keys (Esc collapses, Space plays) don't run.
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      setRecordingShortcut(false);
+      setMessage(null);
+    };
+  }, [recording, action, update, setRecordingShortcut]);
+
+  const caps = keyCaps(binding);
+  return (
+    <button
+      type="button"
+      className="shortcut-button"
+      data-recording={recording}
+      disabled={disabled}
+      aria-label={recording ? `${label}: press the new shortcut, Escape to cancel` : `${label}: ${bindingText(binding)}. Click to change`}
+      title={recording ? "Esc cancels · Backspace clears" : "Click to change"}
+      onClick={() => setRecording((r) => !r)}
+      onBlur={() => setRecording(false)}
+    >
+      {recording ? (
+        <span className="shortcut-prompt">{message ?? "Press keys…"}</span>
+      ) : caps.length === 0 ? (
+        <span className="shortcut-prompt">Not set</span>
+      ) : (
+        caps.map((k, i) => (
+          <kbd key={i} className="kbd">
+            {k}
+          </kbd>
+        ))
+      )}
+    </button>
   );
 }
 

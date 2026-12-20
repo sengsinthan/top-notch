@@ -141,3 +141,11 @@ export const MoonIcon = (p: P) => (
     <path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a.6.6 0 0 0-.8-.7 9.4 9.4 0 1 0 12.5 12.5.6.6 0 0 0-.7-.8Z" />
   </Svg>
 );
+
+/** A small "z z": the sleep timer. */
+export const SleepIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 10h6l-6 7h6" />
+    <path d="M14 4h6l-6 7h6" />
+  </Svg>
+);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayOptions, dndHint, playerHint, SHORTCUTS, shortcutInUse } from "./SettingsView";
+import { displayOptions, dndHint, playerHint, shortcutInUse } from "./SettingsView";
 
 const displays = [
   { id: "\\\\.\\DISPLAY1", label: "Display 1 · 1920×1080", primary: true },
@@ -26,15 +26,10 @@ describe("displayOptions", () => {
 });
 
 describe("shortcuts list", () => {
-  it("flags a shortcut when another app has taken any of its keys", () => {
-    expect(shortcutInUse(["Left", "Right"], ["Ctrl+Alt+Right"])).toBe(true);
-    expect(shortcutInUse(["Space"], ["Ctrl+Alt+Right"])).toBe(false);
-    expect(shortcutInUse(["N"], [])).toBe(false);
-  });
-
-  it("lists every key Rust registers", () => {
-    const keys = SHORTCUTS.flatMap((s) => s.keys).sort();
-    expect(keys).toEqual(["Down", "Left", "N", "Right", "Space", "Up"]);
+  it("flags a shortcut another app has taken", () => {
+    expect(shortcutInUse("Ctrl+Alt+ArrowRight", ["Ctrl+Alt+ArrowRight"])).toBe(true);
+    expect(shortcutInUse("Ctrl+Alt+Space", ["Ctrl+Alt+ArrowRight"])).toBe(false);
+    expect(shortcutInUse("", [""])).toBe(false);
   });
 });
 

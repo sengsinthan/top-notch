@@ -1,12 +1,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useLyricLine } from "../../hooks/useLyrics";
+import { useSleepLabel } from "../../hooks/useSleepTimer";
 import { useSyncedLines } from "../../stores/lyricsStore";
 import { useMediaStore } from "../../stores/mediaStore";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useUiStore } from "../../stores/uiStore";
 import { EASE_OUT } from "./layout";
 import { AlbumArtwork } from "./AlbumArtwork";
-import { MoonIcon, PauseIcon } from "./icons";
+import { MoonIcon, PauseIcon, SleepIcon } from "./icons";
 import { Waveform } from "./Waveform";
 
 interface Props {
@@ -21,6 +22,7 @@ export function CompactView({ artwork, accent }: Props) {
   const status = useMediaStore((s) => s.state.status);
   const isPlaying = status === "playing";
   const dnd = useSystemStatusStore((s) => s.dndActive);
+  const sleep = useSleepLabel();
   const inPill = useUiStore((s) => s.settings.lyrics && s.settings.lyricsInPill);
   const lines = useSyncedLines();
   const { index, current } = useLyricLine(inPill ? lines : null);
@@ -46,6 +48,12 @@ export function CompactView({ artwork, accent }: Props) {
           </motion.div>
         </AnimatePresence>
       </div>
+      {sleep && (
+        <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium tabular-nums text-notch-muted" aria-label={`Sleep timer: ${sleep}`}>
+          <SleepIcon size={11} />
+          {sleep === "End of song" ? null : sleep}
+        </span>
+      )}
       {dnd && <MoonIcon size={11} className="dnd-moon -mr-1 shrink-0" aria-label="Do Not Disturb is on" role="img" />}
       <div className="flex w-[26px] justify-center pr-1.5">
         {isPlaying ? (

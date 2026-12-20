@@ -14,7 +14,7 @@ export const SIZES = {
   /** With the lyrics panel (current and next line) under the track. */
   expandedLyrics: { w: 420, h: 224 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 432 }, // General with both optional rows (see MAX_EXTRA_ROWS)
+  settings: { w: 420, h: 451 }, // Shortcuts with every row flagged "in use" (see SHORTCUT_WARN_HEIGHT)
 } satisfies Record<string, Size>;
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
@@ -23,13 +23,16 @@ export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   behaviour: 287, // 4 rows; each row with a hint is UPDATE_ROW_HEIGHT
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
   alerts: 298, // 3 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
-  shortcuts: 303,
+  shortcuts: 397, // switch + 6 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
 };
 
 /** Height of one optional General row ("Update available", "Updated to …"). */
 export const UPDATE_ROW_HEIGHT = 54;
 /** At most this many optional rows show on General at once. */
 export const MAX_EXTRA_ROWS = 2;
+
+/** A shortcut row grows by this much when it says "In use by another app". */
+export const SHORTCUT_WARN_HEIGHT = 9;
 
 /** Players beyond this many scroll inside the card. */
 export const MAX_PLAYER_ROWS = 4;
@@ -45,6 +48,8 @@ export interface SizeOptions {
   playerRows?: number;
   /** Optional rows on Alerts (battery, quiet hours). */
   alertRows?: number;
+  /** Shortcuts flagged as used by another app. */
+  shortcutWarnRows?: number;
   /** The expanded player shows its lyrics panel. */
   lyrics?: boolean;
 }
@@ -53,11 +58,12 @@ export function pillSize(
   view: View,
   hasMedia: boolean,
   settingsTab: SettingsTab = "general",
-  { extraRows = 0, playerRows = 1, alertRows = 0, lyrics = false }: SizeOptions = {},
+  { extraRows = 0, playerRows = 1, alertRows = 0, shortcutWarnRows = 0, lyrics = false }: SizeOptions = {},
 ): Size {
   if (view === "settings") {
     let extra = 0;
     if (settingsTab === "general") extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT;
+    if (settingsTab === "shortcuts") extra = Math.min(shortcutWarnRows, 6) * SHORTCUT_WARN_HEIGHT;
     if (settingsTab === "alerts") extra = Math.min(alertRows, 2) * UPDATE_ROW_HEIGHT;
     if (settingsTab === "players") extra = (Math.min(Math.max(playerRows, 1), MAX_PLAYER_ROWS) - 1) * UPDATE_ROW_HEIGHT;
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };

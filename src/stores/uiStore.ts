@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { DndMode } from "../utils/dnd";
+import { cleanBindings, DEFAULT_BINDINGS, type Bindings } from "../utils/shortcuts";
 
 /** `peek` is the short banner shown when the track changes while collapsed. */
 export type View = "compact" | "peek" | "expanded" | "settings";
@@ -51,6 +52,8 @@ export interface Settings {
   /** Quiet hours, "HH:MM" (the end may be on the next day). */
   dndStart: string;
   dndEnd: string;
+  /** The system-wide shortcuts (Settings → Shortcuts). */
+  shortcuts: Bindings;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -76,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dndMode: "off",
   dndStart: "22:00",
   dndEnd: "07:00",
+  shortcuts: DEFAULT_BINDINGS,
 };
 
 /**
@@ -101,6 +105,9 @@ interface UiStore {
   settings: Settings;
   /** Shortcuts another app already uses (not persisted). */
   hotkeysInUse: string[];
+  /** A new shortcut is being recorded: the global ones are paused meanwhile (not persisted). */
+  recordingShortcut: boolean;
+  setRecordingShortcut(r: boolean): void;
   /** The open settings section; back to "general" whenever the view changes. */
   settingsTab: SettingsTab;
   setView(v: View): void;
@@ -119,6 +126,8 @@ export const useUiStore = create<UiStore>()(
       fullscreen: false,
       settings: DEFAULT_SETTINGS,
       hotkeysInUse: [],
+      recordingShortcut: false,
+      setRecordingShortcut: (recordingShortcut) => set({ recordingShortcut }),
       settingsTab: "general",
       setView: (view) => set({ view, settingsTab: "general" }),
       setSettingsTab: (settingsTab) => set({ settingsTab }),
@@ -142,6 +151,7 @@ export const useUiStore = create<UiStore>()(
             lastSeenVersion: saved ? (saved.lastSeenVersion ?? "0.0.0") : null,
             knownPlayers: nameList(saved?.knownPlayers),
             ignoredPlayers: nameList(saved?.ignoredPlayers),
+            shortcuts: cleanBindings(saved?.shortcuts),
             dndMode: (["off", "windows", "scheduled"] as const).includes(saved?.dndMode as DndMode)
               ? (saved?.dndMode as DndMode)
               : "off",

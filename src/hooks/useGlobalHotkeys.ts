@@ -42,19 +42,21 @@ export function runHotkey(action: HotkeyAction, focus: () => void = () => void f
  * them and for system volume changes. Mount once at the root.
  */
 export function useGlobalHotkeys(): void {
-  const enabled = useUiStore((s) => s.settings.globalHotkeys);
+  // Paused while a new shortcut is being recorded, so pressing it doesn't run it.
+  const enabled = useUiStore((s) => s.settings.globalHotkeys && !s.recordingShortcut);
+  const bindings = useUiStore((s) => s.settings.shortcuts);
   const setUnavailable = useUiStore((s) => s.setHotkeysInUse);
 
   useEffect(() => {
     let current = true;
-    setHotkeys(enabled).then(
+    setHotkeys(enabled, bindings).then(
       (inUse) => current && setUnavailable(inUse),
       (e) => console.error("set_hotkeys failed", e),
     );
     return () => {
       current = false;
     };
-  }, [enabled, setUnavailable]);
+  }, [enabled, bindings, setUnavailable]);
 
   useEffect(() => {
     const off = onHotkey((action) => runHotkey(action));

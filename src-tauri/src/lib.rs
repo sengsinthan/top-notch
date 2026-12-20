@@ -69,6 +69,7 @@ pub fn run() {
         .manage(window::Placement::default())
         .manage(visibility::Visibility::default())
         .manage(lyrics::LyricsState::default())
+        .manage(hotkeys::Hotkeys::default())
         .setup(|app| {
             let handle = app.handle().clone();
             build_tray(&handle)?;

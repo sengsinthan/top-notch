@@ -7,6 +7,7 @@ import { LyricsButton, LyricsPanel, useLyricsPanelShown } from "./Lyrics";
 
 import { RepeatButton, ShuffleButton } from "./ModeButtons";
 import { SettingsButton } from "./SettingsButton";
+import { SleepButton } from "./SleepButton";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
 import { TrackInformation } from "./TrackInformation";
@@ -40,8 +41,10 @@ export function ExpandedView({ artwork, accent }: Props) {
           label={label}
         />
         <TrackInformation track={state.track} appName={state.appName} active />
-        <div className="flex w-7 shrink-0 justify-end self-start pt-1.5">
+        {/* Waveform at the top, sleep timer at the bottom of the header's right edge. */}
+        <div className="flex h-16 min-w-7 shrink-0 flex-col items-end justify-between pb-0.5 pt-1.5">
           <Waveform playing={isPlaying} color={accent} height={16} />
+          <SleepButton />
         </div>
       </div>
 

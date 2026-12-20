@@ -123,9 +123,14 @@ export async function setAutostart(enabled: boolean): Promise<void> {
 }
 
 /** Registers or removes the system-wide shortcuts; returns those another app already uses. */
-export async function setHotkeys(enabled: boolean): Promise<string[]> {
+/**
+ * Registers the system-wide shortcuts (none when `enabled` is false). Returns the
+ * bindings that couldn't be registered, as written: another app already uses them.
+ */
+export async function setHotkeys(enabled: boolean, bindings: Record<HotkeyAction, string>): Promise<string[]> {
   if (!inTauri) return [];
-  return invoke<string[]>("set_hotkeys", { enabled });
+  const list = (Object.keys(bindings) as HotkeyAction[]).map((action) => ({ action, keys: bindings[action] }));
+  return invoke<string[]>("set_hotkeys", { enabled, bindings: list });
 }
 
 export type HotkeyAction = "toggle" | "next" | "previous" | "volumeUp" | "volumeDown" | "notch";

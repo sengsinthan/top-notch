@@ -22,6 +22,7 @@ import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { useLockKeyStore } from "../../stores/lockKeyStore";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useSystemStatus } from "../../hooks/useSystemStatus";
+import { useSleepTimer } from "../../hooks/useSleepTimer";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
 import { useWhatsNew, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 import { useAudioMeter } from "../../hooks/useAudioMeter";
@@ -50,6 +51,7 @@ export function NotchWindow() {
   useLyrics();
   usePlayers();
   useSystemStatus();
+  useSleepTimer();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -79,10 +81,15 @@ export function NotchWindow() {
   const playerRows = usePlayerRows().length;
   const hasBattery = useSystemStatusStore((s) => s.hasBattery);
   const alertRows = Number(hasBattery) + Number(settings.dndMode === "scheduled");
+  const hotkeysInUse = useUiStore((s) => s.hotkeysInUse);
+  const shortcutWarnRows = settings.globalHotkeys
+    ? Object.values(settings.shortcuts).filter((k) => k !== "" && hotkeysInUse.includes(k)).length
+    : 0;
   const size = pillSize(view, hasMedia, settingsTab, {
     extraRows: Number(updateRow) + Number(whatsNewRow),
     playerRows,
     alertRows,
+    shortcutWarnRows,
     lyrics: lyricsPanel,
   });
   // "Hide when nothing is playing": after playback has been stopped or paused for

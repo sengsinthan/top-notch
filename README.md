@@ -23,7 +23,8 @@ and Zustand.
 | Players | Settings → Players lists every app that is playing or has played before (most recent 12), under the lyrics settings. Turn one off to leave it out of the notch entirely: it is never shown, followed or controlled, and the notch follows another player instead. *Forget* removes a closed player from the list |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
-| Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch. Settings → Keyboard shortcuts turns them off; if another app already uses one, Settings says which |
+| Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch. Change any of them in Settings → Shortcuts: click one and press the new keys (Ctrl, Alt or Win with a key; Esc cancels, Backspace clears). If another app already uses one, Settings says which |
+| Sleep timer | The z z button in the expanded player: each click picks 15, 30 or 60 minutes, the end of this song, then off. The time left shows on the button and the collapsed notch; the player's volume fades out over the last 8 seconds, then it pauses and the volume goes back to where it was |
 | System volume | When the Windows volume or mute changes (volume keys, the taskbar flyout, another app), the notch shows the new level for a moment. Settings → Alerts → System volume |
 | Caps Lock / Num Lock | Turning either on or off shows it in the notch for a moment. Settings → Alerts → Caps Lock and Num Lock |
 | Battery | On a laptop, the notch shows plugging in ("Charging · 64%"), unplugging, low battery (20%, amber), very low battery (10%, red) and "Fully charged". Each shows once until the situation changes; nothing is shown at startup. Settings → Alerts → Battery and charging (only on PCs with a battery) |
@@ -31,7 +32,7 @@ and Zustand.
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
-| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
+| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
@@ -87,6 +88,7 @@ src/                         React UI
                              useArtworkColor (tint), useTrackPeek (show song on track change),
                              useGlobalHotkeys (system-wide shortcuts, system volume events),
                              useSystemStatus (battery alerts, Do Not Disturb),
+                             useSleepTimer (fade out and pause),
                              useLyrics (lookup on track change, current line),
                              usePlayers (ignored players to Rust, remembered players)
   stores/                    mediaStore (media state, optimistic commands),
@@ -105,7 +107,7 @@ src-tauri/src/
   media/volume.rs            per-app volume (Core Audio sessions matched to the player)
   window.rs                  top-centre placement, click-through hit-testing, display-change handling
   visibility.rs              when the notch is shown: user hide, full-screen detection
-  hotkeys.rs                 system-wide shortcuts (Ctrl+Alt+…), forwarded to the UI
+  hotkeys.rs                 system-wide shortcuts (bindings from the UI), forwarded to it
   system_volume.rs           default output device volume/mute watcher (Core Audio callbacks)
   system_status.rs           battery alerts and Windows' Do Not Disturb (read once a second)
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
@@ -136,10 +138,14 @@ API (via the `windows` crate) — the same source the Windows volume flyout uses
 
 ### Shortcuts and system volume
 
-Global shortcuts are registered with `tauri-plugin-global-shortcut`; Rust only
-emits which action was pressed (`notch://hotkey`) and the UI carries it out,
-exactly like its own buttons. Ctrl+Alt+N also reveals a notch hidden from the
-tray or by a full-screen app.
+Global shortcuts are registered with `tauri-plugin-global-shortcut`. The UI owns
+the bindings (saved with the settings, written like `Ctrl+Alt+KeyN`) and sends
+them with `set_hotkeys`, which registers them and reports any another app holds.
+Rust only emits which action was pressed (`notch://hotkey`) and the UI carries it
+out, exactly like its own buttons. The open/close shortcut also reveals a notch
+hidden from the tray or by a full-screen app. While a new shortcut is being
+recorded in Settings, the global ones are unregistered so pressing one doesn't
+run it.
 
 The system volume is watched through Core Audio callbacks
 (`IAudioEndpointVolumeCallback` on the default output device, and

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
+import { MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
 
 describe("settings size", () => {
   it("fits each tab", () => {
@@ -44,6 +44,7 @@ describe("settings size", () => {
         SETTINGS_HEIGHT.general + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.players + (MAX_PLAYER_ROWS - 1) * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT,
+        SETTINGS_HEIGHT.shortcuts + 6 * SHORTCUT_WARN_HEIGHT,
       ),
     );
   });
