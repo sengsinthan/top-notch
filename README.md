@@ -29,7 +29,7 @@ and Zustand.
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Settings | Gear button, or tray icon → Settings…, in four tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing), **Alerts** (new song, system volume) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
-| Updates | Top Notch checks GitHub for a new version at startup and once a day (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
+| Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
 ## Development
 

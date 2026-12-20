@@ -100,6 +100,7 @@ pub fn run() {
             hotkeys::set_hotkeys,
             hotkeys::focus_notch,
             release_notes::open_release_notes,
+            log_event,
             window::quit_app,
         ])
         .build(tauri::generate_context!())
@@ -110,4 +111,11 @@ pub fn run() {
             media::shutdown(app);
         }
     });
+}
+
+/// A line from the UI for the log file (update checks and the like).
+#[tauri::command]
+fn log_event(message: String) {
+    let message: String = message.chars().filter(|c| !c.is_control()).take(300).collect();
+    log::info!("ui: {message}");
 }

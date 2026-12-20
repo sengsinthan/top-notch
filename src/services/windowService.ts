@@ -152,6 +152,15 @@ export interface LockKeyChange {
   on: boolean;
 }
 
+/** Writes a line to the app's log file (%LOCALAPPDATA%\com.topnotch.player\logs). */
+export function appLog(message: string): void {
+  if (!inTauri) {
+    console.info("[app log]", message);
+    return;
+  }
+  invoke("log_event", { message }).catch(() => undefined);
+}
+
 /** Opens the GitHub release notes for a version in the browser. */
 export async function openReleaseNotes(version: string): Promise<void> {
   if (!inTauri) {

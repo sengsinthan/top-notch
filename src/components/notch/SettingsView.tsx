@@ -85,15 +85,15 @@ function GeneralSection() {
   const [autostart, setAutostartState] = useState<boolean | null>(null);
   const version = useUpdateStore((s) => s.currentVersion);
   const loadVersion = useUpdateStore((s) => s.loadVersion);
-  const checkOnFirstOpen = useUpdateStore((s) => s.checkOnFirstOpen);
+  const checkOnOpen = useUpdateStore((s) => s.checkOnOpen);
   const autoCheck = settings.checkForUpdates;
 
   useEffect(() => loadVersion(), [loadVersion]);
   // The first time Settings opens, look for a new release quietly: the Updates
   // row appears only if there is one. Off along with automatic checks.
   useEffect(() => {
-    if (autoCheck) checkOnFirstOpen();
-  }, [autoCheck, checkOnFirstOpen]);
+    if (autoCheck) checkOnOpen();
+  }, [autoCheck, checkOnOpen]);
 
   useEffect(() => {
     getAutostart().then(setAutostartState, () => setAutostartState(false));
@@ -181,7 +181,7 @@ function BehaviourSection() {
       <Row label="Hide when nothing is playing" hint="After 30 s paused, or when no player is open">
         <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
       </Row>
-      <Row label="Check for updates automatically" hint="At startup, once a day and when Settings first opens">
+      <Row label="Check for updates automatically" hint="At startup, every 6 hours and when Settings opens">
         <Switch
           checked={settings.checkForUpdates}
           onChange={(v) => update({ checkForUpdates: v })}

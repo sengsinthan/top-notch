@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { CHECK_EVERY_MS, isCheckDue } from "../hooks/useAutoUpdate";
+import { CHECK_EVERY_MS, isCheckDue, RETRY_MS } from "../hooks/useAutoUpdate";
 import { updateHint } from "../components/notch/SettingsView";
 import type { AvailableUpdate, UpdateBackend } from "../services/updateService";
-import { createUpdateStore, showsUpdateRow } from "./updateStore";
+import { createUpdateStore, OPEN_RECHECK_MS, showsUpdateRow } from "./updateStore";
 
 function backend(result: AvailableUpdate | null | Error): UpdateBackend {
   return {
@@ -61,14 +61,28 @@ describe("update store", () => {
     expect(store.getState().status).toBe("installing");
   });
 
-  it("checks only the first time Settings opens", async () => {
+  it("checks when Settings opens, at most once an hour", async () => {
     const check = vi.fn(async () => null);
-    const store = createUpdateStore({ currentVersion: async () => "1.3.0", check });
-    store.getState().checkOnFirstOpen();
+    let t = 1_000;
+    const store = createUpdateStore({ currentVersion: async () => "1.3.0", check }, () => t, () => {});
+    store.getState().checkOnOpen();
     await vi.waitFor(() => expect(store.getState().status).toBe("upToDate"));
-    store.getState().checkOnFirstOpen();
-    store.getState().checkOnFirstOpen();
+    t += OPEN_RECHECK_MS - 1;
+    store.getState().checkOnOpen();
     expect(check).toHaveBeenCalledOnce();
+    t += 1;
+    store.getState().checkOnOpen();
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+  });
+
+  it("logs what each check found", async () => {
+    const lines: string[] = [];
+    const found = createUpdateStore(backend(update(async () => {})), Date.now, (l) => lines.push(l));
+    await found.getState().check(false);
+    const failed = createUpdateStore(backend(new Error("offline")), Date.now, (l) => lines.push(l));
+    await failed.getState().check(false);
+    expect(lines).toEqual(["update check (background): 1.3.1 available", "update check (background) failed: Error: offline"]);
+    expect(failed.getState()).toMatchObject({ status: "idle", lastFailed: true });
   });
 
   it("reports a failed install", async () => {
@@ -80,10 +94,18 @@ describe("update store", () => {
 });
 
 describe("automatic checks", () => {
-  it("checks at most once a day", () => {
-    expect(isCheckDue(null, 0)).toBe(true);
-    expect(isCheckDue(1000, 1000 + CHECK_EVERY_MS - 1)).toBe(false);
-    expect(isCheckDue(1000, 1000 + CHECK_EVERY_MS)).toBe(true);
+  it("checks every 6 hours after a successful check", () => {
+    const ok = (lastChecked: number | null) => ({ lastChecked, lastAttempt: lastChecked, lastFailed: false });
+    expect(isCheckDue(ok(null), 0)).toBe(true);
+    expect(isCheckDue(ok(1000), 1000 + CHECK_EVERY_MS - 1)).toBe(false);
+    expect(isCheckDue(ok(1000), 1000 + CHECK_EVERY_MS)).toBe(true);
+    expect(CHECK_EVERY_MS).toBe(6 * 60 * 60 * 1000);
+  });
+
+  it("retries a failed check after 5 minutes", () => {
+    const failed = { lastChecked: 0, lastAttempt: 1000, lastFailed: true };
+    expect(isCheckDue(failed, 1000 + RETRY_MS - 1)).toBe(false);
+    expect(isCheckDue(failed, 1000 + RETRY_MS)).toBe(true);
   });
 });
 

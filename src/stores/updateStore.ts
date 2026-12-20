@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import { getUpdateBackend, type AvailableUpdate, type UpdateBackend } from "../services/updateService";
+import { appLog } from "../services/windowService";
 
 export type UpdateStatus = "idle" | "checking" | "upToDate" | "available" | "downloading" | "installing" | "error";
+
+/** Opening Settings checks again when the last attempt is at least this old. */
+export const OPEN_RECHECK_MS = 60 * 60 * 1000;
 
 /** Settings shows the Updates row only while there is a new version to install (or installing it). */
 export function showsUpdateRow(status: UpdateStatus): boolean {
@@ -20,6 +24,10 @@ export interface UpdateStore {
   error: string | null;
   /** When the last successful check finished (ms since epoch). */
   lastChecked: number | null;
+  /** When the last check started, successful or not. */
+  lastAttempt: number | null;
+  /** The last check failed (e.g. offline): retried soon instead of the next day. */
+  lastFailed: boolean;
   /**
    * Looks for a newer release. A background check (`manual` false) stays
    * quiet when it fails, so being offline never shows an error.
@@ -29,13 +37,16 @@ export interface UpdateStore {
   install(): Promise<void>;
   /** Reads the running version (for Settings). */
   loadVersion(): void;
-  /** A quiet check the first time Settings opens after launch; later opens do nothing. */
-  checkOnFirstOpen(): void;
+  /** A quiet check when Settings opens, unless one was tried in the last hour. */
+  checkOnOpen(): void;
 }
 
-export function createUpdateStore(backend: UpdateBackend, now: () => number = Date.now) {
+export function createUpdateStore(
+  backend: UpdateBackend,
+  now: () => number = Date.now,
+  log: (message: string) => void = appLog,
+) {
   let pending: AvailableUpdate | null = null;
-  let openedOnce = false;
 
   return create<UpdateStore>((set, get) => ({
     status: "idle",
@@ -44,30 +55,38 @@ export function createUpdateStore(backend: UpdateBackend, now: () => number = Da
     progress: null,
     error: null,
     lastChecked: null,
+    lastAttempt: null,
+    lastFailed: false,
 
     async check(manual) {
       const { status } = get();
       if (status === "checking" || status === "downloading" || status === "installing") return;
       get().loadVersion();
-      set({ status: "checking", error: null });
+      const kind = manual ? "manual" : "background";
+      set({ status: "checking", error: null, lastAttempt: now() });
       try {
         pending = await backend.check();
         set({
           status: pending ? "available" : "upToDate",
           version: pending?.version ?? null,
           lastChecked: now(),
+          lastFailed: false,
         });
+        log(pending ? `update check (${kind}): ${pending.version} available` : `update check (${kind}): up to date`);
       } catch (e) {
         console.warn("update check failed", e);
+        log(`update check (${kind}) failed: ${String(e)}`);
+        set({ lastFailed: true });
         // An update already found stays on offer; otherwise a quiet failure returns to idle.
         if (!manual) set({ status: pending ? "available" : "idle" });
         else set({ status: "error", error: "Couldn't check for updates" });
       }
     },
 
-    checkOnFirstOpen() {
-      if (openedOnce) return;
-      openedOnce = true;
+    checkOnOpen() {
+      const { status, lastAttempt } = get();
+      if (status === "available") return;
+      if (lastAttempt !== null && now() - lastAttempt < OPEN_RECHECK_MS) return;
       void get().check(false);
     },
 
@@ -79,6 +98,7 @@ export function createUpdateStore(backend: UpdateBackend, now: () => number = Da
     async install() {
       if (!pending || get().status !== "available") return;
       set({ status: "downloading", progress: 0, error: null });
+      log(`installing update ${pending.version}`);
       try {
         await pending.install((fraction) => {
           set(fraction !== null && fraction >= 1 ? { status: "installing", progress: 1 } : { progress: fraction });
@@ -87,6 +107,7 @@ export function createUpdateStore(backend: UpdateBackend, now: () => number = Da
         set({ status: "installing", progress: 1 });
       } catch (e) {
         console.error("update install failed", e);
+        log(`update install failed: ${String(e)}`);
         // Keep the update on offer, so Update can be tried again.
         set({ status: "available", progress: null, error: "Update failed. Try again later." });
       }
