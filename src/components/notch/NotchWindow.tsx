@@ -23,6 +23,8 @@ import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { useLockKeyStore } from "../../stores/lockKeyStore";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useSystemStatus } from "../../hooks/useSystemStatus";
+import { usePrivacy } from "../../hooks/usePrivacy";
+import { usePrivacyStore } from "../../stores/privacyStore";
 import { useSleepTimer } from "../../hooks/useSleepTimer";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
 import { useWhatsNew, useWhatsNewVersion } from "../../hooks/useWhatsNew";
@@ -52,6 +54,7 @@ export function NotchWindow() {
   useLyrics();
   usePlayers();
   useSystemStatus();
+  usePrivacy();
   useSleepTimer();
 
   const view = useUiStore((s) => s.view);
@@ -77,7 +80,8 @@ export function NotchWindow() {
   const playerHud = useVolumeStore((s) => s.visible);
   const lockHud = useLockKeyStore((s) => s.visible);
   const batteryHud = useSystemStatusStore((s) => s.battery !== null);
-  const hudShowing = systemHud || playerHud || lockHud || batteryHud;
+  const privacyHud = usePrivacyStore((s) => s.micAlert !== null || s.started !== null);
+  const hudShowing = systemHud || playerHud || lockHud || batteryHud || privacyHud;
 
   const gap = topGap(settings.style, settings.topOffset);
   const settingsTab = useUiStore((s) => s.settingsTab);

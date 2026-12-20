@@ -23,17 +23,19 @@ and Zustand.
 | Players | Settings → Players lists every app that is playing or has played before (most recent 12), under the lyrics settings. Turn one off to leave it out of the notch entirely: it is never shown, followed or controlled, and the notch follows another player instead. *Forget* removes a closed player from the list |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
-| Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch. Change any of them in Settings → Shortcuts: click one and press the new keys (Ctrl, Alt or Win with a key; Esc cancels, Backspace clears). If another app already uses one, Settings says which |
+| Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch, Ctrl+Alt+M mute / unmute the microphone. Change any of them in Settings → Shortcuts: click one and press the new keys (Ctrl, Alt or Win with a key; Esc cancels, Backspace clears). If another app already uses one, Settings says which |
 | Sleep timer | The z z button in the expanded player: each click picks 15, 30 or 60 minutes, the end of this song, then off. The time left shows on the button and the collapsed notch; the player's volume fades out over the last 8 seconds, then it pauses and the volume goes back to where it was |
 | System volume | When the Windows volume or mute changes (volume keys, the taskbar flyout, another app), the notch shows the new level for a moment. Settings → Alerts → System volume |
+| Microphone | Ctrl+Alt+M (Settings → Shortcuts) mutes or unmutes every microphone at once, so the one a call app picked is covered too, and the notch says "Microphone muted" or "Microphone on". Muting from elsewhere (a mic key, Windows Settings) shows as well. While an app is using a muted microphone, a red crossed-out microphone stays on the notch: a reminder you're muted in a call. Muted while nothing listens shows nothing |
+| Microphone and camera in use | A dot at the end of the notch while an app uses the microphone (orange) or the camera (green); hover over it to see which apps. When an app starts using one, the notch says so for a moment ("Microsoft Teams is using the camera"). Settings → Alerts → Microphone and camera turns the dot, the red microphone and these pop-ups off. The camera comes from a record Windows keeps, which some recent Windows builds (Insider build 26300) no longer write: there the camera never shows as in use |
 | Caps Lock / Num Lock | Turning either on or off shows it in the notch for a moment. Settings → Alerts → Caps Lock and Num Lock |
 | Battery | On a laptop, the notch shows plugging in ("Charging · 64%"), unplugging, low battery (20%, amber), very low battery (10%, red) and "Fully charged". Each shows once until the situation changes; nothing is shown at startup. Settings → Alerts → Battery and charging (only on PCs with a battery) |
-| Do Not Disturb | Settings → Alerts → Do Not Disturb: *Off*, *Windows* (whenever Windows' own Do Not Disturb is on) or *Hours* (daily quiet hours, which may run past midnight). While it's on, the notch shows no pop-ups (new song, system volume, Caps Lock / Num Lock, battery); low and very low battery still show. A small moon on the collapsed notch shows it's on; the player itself works as usual |
+| Do Not Disturb | Settings → Alerts → Do Not Disturb: *Off*, *Windows* (whenever Windows' own Do Not Disturb is on) or *Hours* (daily quiet hours, which may run past midnight). While it's on, the notch shows no pop-ups (new song, system volume, microphone and camera, Caps Lock / Num Lock, battery; the mute shortcut still says what it did); low and very low battery still show. A small moon on the collapsed notch shows it's on; the player itself works as usual |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Themes | Settings → General → **Theme**: **Black** (the default), **Glass** (see-through: the desktop shows through the pill) or **Light**. **Accent** colours the progress bar, waveform, volume bar and every control that is on (switches, shuffle and repeat, lyrics, the sleep timer): **Artwork** (taken from the song playing, and shown in its swatch), **None** (the theme's own colour), or blue, purple, pink, red, orange or green. Each is tuned to read on both dark and light |
-| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display, distance from top, theme, accent, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
+| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display, distance from top, theme, accent, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
@@ -67,6 +69,13 @@ cd src-tauri && cargo run --example volume_probe
 cd src-tauri && cargo run --example volume_probe "Spotify.exe"
 ```
 
+To see which apps the notch thinks are using the microphone and camera,
+once a second for 10 seconds:
+
+```sh
+cd src-tauri && cargo run --example privacy_probe 10
+```
+
 ## Releasing
 
 See **[RELEASING.md](RELEASING.md)**: a step-by-step checklist, the signing key
@@ -81,7 +90,8 @@ src/                         React UI
     NotchWindow.tsx          orchestrator: view switching, hover, keyboard, scroll-to-volume
     CompactView / ExpandedView / IdleView / PeekView / SettingsView
                              the pill's states (PeekView = short banner on track change)
-    VolumeHud.tsx            volume display while scrolling over the notch
+    VolumeHud.tsx            volume display while scrolling over the notch, and the other pop-ups
+    PrivacyIndicator.tsx     microphone/camera dot and the muted microphone
     Lyrics.tsx               lyrics panel (expanded) and its button
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
@@ -89,6 +99,7 @@ src/                         React UI
                              useArtworkColor (artwork hue for the accent), useTrackPeek (show song on track change),
                              useGlobalHotkeys (system-wide shortcuts, system volume events),
                              useSystemStatus (battery alerts, Do Not Disturb),
+                             usePrivacy (microphone mute, apps using the microphone and camera),
                              useSleepTimer (fade out and pause),
                              useLyrics (lookup on track change, current line),
                              usePlayers (ignored players to Rust, remembered players)
@@ -96,11 +107,12 @@ src/                         React UI
                              uiStore (view + persisted settings), volumeStore (per-app volume),
                              systemVolumeStore (system volume display), updateStore (update state),
                              lyricsStore (lyrics for the current track),
-                             systemStatusStore (battery alert, Do Not Disturb)
+                             systemStatusStore (battery alert, Do Not Disturb),
+                             privacyStore (microphone mute, mic/camera in use, what the pill shows)
   services/                  mediaService (Tauri commands/events), windowService (native window),
                              mockMedia (dev-only mock player for `pnpm dev`)
   utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing)
-src-tauri/examples/          media_probe, volume_probe (diagnostics, see above)
+src-tauri/examples/          media_probe, volume_probe, privacy_probe (diagnostics, see above)
 src-tauri/src/
   media/session.rs           GSMTC worker thread: discovery, subscriptions, state building, ignored players
   media/controls.rs          play / pause / toggle / next / previous / seek
@@ -109,7 +121,9 @@ src-tauri/src/
   window.rs                  top-centre placement, click-through hit-testing, display-change handling
   visibility.rs              when the notch is shown: user hide, full-screen detection
   hotkeys.rs                 system-wide shortcuts (bindings from the UI), forwarded to it
-  system_volume.rs           default output device volume/mute watcher (Core Audio callbacks)
+  system_volume.rs           default output device volume/mute and microphone mute watcher (Core Audio callbacks),
+                             mute / unmute every microphone
+  privacy.rs                 apps using the microphone (recording sessions, read once a second) and camera (registry, watched)
   system_status.rs           battery alerts and Windows' Do Not Disturb (read once a second)
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
   lib.rs                     plugins, tray, commands, shutdown
@@ -164,6 +178,27 @@ app ID, or its process is named after it (`Spotify.exe`, `MSEdge`,
 process name is used, which covers web apps installed from a browser. Players
 that are paused often have no audio session at all: the notch then says
 "No audio from …".
+
+### Microphone and camera
+
+The mute shortcut sets the mute on every active recording device
+(`IAudioEndpointVolume`), so it covers the microphone a call app picked even
+when that isn't Windows' default. The default microphone's mute is watched
+with a Core Audio callback (like the system volume), so a mute from anywhere
+updates the notch; its level changes (call apps adjust it all the time) are
+ignored.
+
+Which apps are using the microphone comes from Core Audio too: an app
+recording has a session on the recording device that is active while it
+records. Those sessions are read once a second; the app's name is its
+program's description ("Zoom Meetings"), else its file name.
+
+Windows has no public API for who is using the camera. The notch reads the
+record Windows keeps for its own privacy settings (`ConsentStore\webcam` in
+the registry: a stop time of 0 means in use), watched for changes. Insider
+build 26300 stopped updating that record (for every app and capability), so
+there the camera dot never appears. The microphone's record in the same place
+stopped too, which is why the microphone doesn't use it.
 
 ### Visibility
 

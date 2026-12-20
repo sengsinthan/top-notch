@@ -318,6 +318,13 @@ function AlertsSection() {
           label="Show system volume changes"
         />
       </Row>
+      <Row label="Microphone and camera" hint="A dot while apps use them, a red mic when muted">
+        <Switch
+          checked={settings.showMicCamera}
+          onChange={(v) => update({ showMicCamera: v })}
+          label="Show microphone and camera use"
+        />
+      </Row>
       <Row label="Caps Lock and Num Lock" hint="When either is turned on or off">
         <Switch
           checked={settings.showLockKeys}

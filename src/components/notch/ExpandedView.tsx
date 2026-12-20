@@ -6,6 +6,7 @@ import { AlbumArtwork } from "./AlbumArtwork";
 import { LyricsButton, LyricsPanel, useLyricsPanelShown } from "./Lyrics";
 
 import { RepeatButton, ShuffleButton } from "./ModeButtons";
+import { MicMutedBadge, PrivacyDot } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
 import { SleepButton } from "./SleepButton";
 import { PlaybackControls } from "./PlaybackControls";
@@ -41,9 +42,13 @@ export function ExpandedView({ artwork, accent }: Props) {
           label={label}
         />
         <TrackInformation track={state.track} appName={state.appName} active />
-        {/* Waveform at the top, sleep timer at the bottom of the header's right edge. */}
+        {/* Waveform at the top (the mic/camera indicators beside it), sleep timer at the bottom of the header's right edge. */}
         <div className="flex h-16 min-w-7 shrink-0 flex-col items-end justify-between pb-0.5 pt-1.5">
-          <Waveform playing={isPlaying} color={accent} height={16} />
+          <div className="flex items-center gap-2">
+            <MicMutedBadge />
+            <PrivacyDot />
+            <Waveform playing={isPlaying} color={accent} height={16} />
+          </div>
           <SleepButton />
         </div>
       </div>

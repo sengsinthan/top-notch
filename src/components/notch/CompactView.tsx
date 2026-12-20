@@ -8,6 +8,7 @@ import { useUiStore } from "../../stores/uiStore";
 import { EASE_OUT } from "./layout";
 import { AlbumArtwork } from "./AlbumArtwork";
 import { MoonIcon, PauseIcon, SleepIcon } from "./icons";
+import { MicMutedBadge, PrivacyDot } from "./PrivacyIndicator";
 import { Waveform } from "./Waveform";
 
 interface Props {
@@ -55,6 +56,7 @@ export function CompactView({ artwork, accent }: Props) {
         </span>
       )}
       {dnd && <MoonIcon size={11} className="dnd-moon -mr-1 shrink-0" aria-label="Do Not Disturb is on" role="img" />}
+      <MicMutedBadge />
       <div className="flex w-[26px] justify-center pr-1.5">
         {isPlaying ? (
           <Waveform playing color={accent} height={14} bars={4} />
@@ -62,6 +64,8 @@ export function CompactView({ artwork, accent }: Props) {
           <PauseIcon size={13} className="text-notch-muted" />
         )}
       </div>
+      {/* At the very end, where the iPhone puts it. */}
+      <PrivacyDot className="-ml-1.5 mr-1" />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { focusNotch, onHotkey, onLockKey, onSystemVolume, setHotkeys, type HotkeyAction } from "../services/windowService";
 import { useLockKeyStore } from "../stores/lockKeyStore";
 import { useMediaStore } from "../stores/mediaStore";
+import { usePrivacyStore } from "../stores/privacyStore";
 import { useSystemStatusStore } from "../stores/systemStatusStore";
 import { useSystemVolumeStore } from "../stores/systemVolumeStore";
 import { useUiStore } from "../stores/uiStore";
@@ -33,6 +34,9 @@ export function runHotkey(action: HotkeyAction, focus: () => void = () => void f
       } else {
         ui.setView("compact");
       }
+      break;
+    case "micMute":
+      usePrivacyStore.getState().toggleMic();
       break;
   }
 }

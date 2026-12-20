@@ -32,6 +32,8 @@ export interface Settings {
   globalHotkeys: boolean;
   /** Show the system volume in the notch when it changes. */
   showSystemVolume: boolean;
+  /** Show which apps use the microphone and camera, a muted microphone while one listens, and pop-ups for them. */
+  showMicCamera: boolean;
   /** Show Caps Lock / Num Lock turning on or off. */
   showLockKeys: boolean;
   /** The last version whose "What's new" was seen; null until the first launch records it. */
@@ -71,6 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   display: "primary",
   globalHotkeys: true,
   showSystemVolume: true,
+  showMicCamera: true,
   showLockKeys: true,
   lastSeenVersion: null,
   checkForUpdates: true,

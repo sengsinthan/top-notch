@@ -5,7 +5,8 @@ import { lockKeyText, useLockKeyStore } from "../../stores/lockKeyStore";
 import { batteryText, useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { useVolumeStore } from "../../stores/volumeStore";
-import { BatteryIcon, LockKeyIcon, VolumeIcon } from "./icons";
+import { micAlertText, startedText, usePrivacyStore } from "../../stores/privacyStore";
+import { BatteryIcon, CameraIcon, LockKeyIcon, MicIcon, VolumeIcon } from "./icons";
 
 interface Props {
   /** Covers the whole pill when collapsed; a strip along the bottom when expanded. */
@@ -17,10 +18,12 @@ interface Props {
 
 /**
  * Shown while the player's volume is being changed (scroll or shortcut), when
- * the system volume changes, when Caps Lock / Num Lock is toggled, and for
- * battery alerts. The player's volume wins, as it is what the user is changing
- * from the notch; then the battery (a low battery matters most), a lock key,
- * and the system volume.
+ * the system volume changes, when Caps Lock / Num Lock is toggled, for battery
+ * alerts, when the microphone is muted or unmuted, and when an app starts
+ * using the microphone or camera. The player's volume wins, as it is what the
+ * user is changing from the notch; then the microphone (usually the mute
+ * shortcut just pressed), the battery (a low battery matters most), an app
+ * starting the microphone or camera, a lock key, and the system volume.
  */
 export function VolumeHud({ full, accent, player }: Props) {
   const playerVisible = useVolumeStore((s) => s.visible) && player;
@@ -30,6 +33,8 @@ export function VolumeHud({ full, accent, player }: Props) {
   const system = useSystemVolumeStore();
   const lock = useLockKeyStore();
   const battery = useSystemStatusStore((s) => s.battery);
+  const micAlert = usePrivacyStore((s) => s.micAlert);
+  const started = usePrivacyStore((s) => s.started);
 
   let content: {
     key: string;
@@ -53,6 +58,17 @@ export function VolumeHud({ full, accent, player }: Props) {
           bar: level ?? 0,
           text: pct === null ? "" : `${pct}%`,
         };
+  } else if (micAlert) {
+    // Right after the player's volume: usually the answer to the mute shortcut just pressed.
+    const text = micAlertText(micAlert);
+    content = {
+      key: `mic-${micAlert}`,
+      label: text,
+      icon: <MicIcon size={15} off={micAlert !== "unmuted"} className={`shrink-0 ${micAlert === "muted" ? "mic-muted" : "text-notch-fg/85"}`} />,
+      bar: null,
+      text,
+      bright: micAlert !== "noMic",
+    };
   } else if (battery) {
     const text = batteryText(battery);
     const tone = battery.kind === "critical" ? "danger" : battery.kind === "low" ? "warn" : undefined;
@@ -71,6 +87,21 @@ export function VolumeHud({ full, accent, player }: Props) {
       text,
       bright: true,
       tone,
+    };
+  } else if (started) {
+    const text = startedText(started);
+    content = {
+      key: `started-${started.device}-${started.app}`,
+      label: text,
+      icon:
+        started.device === "camera" ? (
+          <CameraIcon size={15} className="camera-in-use shrink-0" />
+        ) : (
+          <MicIcon size={15} className="mic-in-use shrink-0" />
+        ),
+      bar: null,
+      text,
+      bright: true,
     };
   } else if (lock.visible) {
     const text = lockKeyText(lock.key, lock.on);

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { MediaCommand } from "../types/media";
 import { useMediaStore } from "../stores/mediaStore";
+import { usePrivacyStore } from "../stores/privacyStore";
 import { useSystemVolumeStore } from "../stores/systemVolumeStore";
 import { useUiStore } from "../stores/uiStore";
 import { HUD_MS, STEP, useVolumeStore } from "../stores/volumeStore";
@@ -61,6 +62,14 @@ describe("runHotkey", () => {
     runHotkey("notch", focus);
     expect(useUiStore.getState().view).toBe("compact");
     expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it("mutes the microphone, with or without a player", () => {
+    const toggleMic = vi.fn();
+    usePrivacyStore.setState({ toggleMic });
+    withPlayer(null);
+    runHotkey("micMute");
+    expect(toggleMic).toHaveBeenCalledOnce();
   });
 });
 

@@ -1,4 +1,5 @@
 import type { NotchStyle, SettingsTab, View } from "../../stores/uiStore";
+import { SHORTCUT_ACTIONS } from "../../utils/shortcuts";
 
 export interface Size {
   w: number;
@@ -14,7 +15,7 @@ export const SIZES = {
   /** With the lyrics panel (current and next line) under the track. */
   expandedLyrics: { w: 420, h: 224 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 477 }, // General with both update rows (see MAX_EXTRA_ROWS)
+  settings: { w: 420, h: 505 }, // Shortcuts with every shortcut flagged as used by another app (see SHORTCUT_WARN_HEIGHT)
 } satisfies Record<string, Size>;
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
@@ -22,8 +23,8 @@ export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 369, // 6 rows + footer; + UPDATE_ROW_HEIGHT per update row
   behaviour: 287, // 4 rows; each row with a hint is UPDATE_ROW_HEIGHT
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
-  alerts: 298, // 3 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
-  shortcuts: 397, // switch + 6 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
+  alerts: 352, // 4 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
+  shortcuts: 442, // switch + 7 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
 };
 
 /** Height of one optional General row ("Update available", "Updated to …"). */
@@ -63,7 +64,7 @@ export function pillSize(
   if (view === "settings") {
     let extra = 0;
     if (settingsTab === "general") extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT;
-    if (settingsTab === "shortcuts") extra = Math.min(shortcutWarnRows, 6) * SHORTCUT_WARN_HEIGHT;
+    if (settingsTab === "shortcuts") extra = Math.min(shortcutWarnRows, SHORTCUT_ACTIONS.length) * SHORTCUT_WARN_HEIGHT;
     if (settingsTab === "alerts") extra = Math.min(alertRows, 2) * UPDATE_ROW_HEIGHT;
     if (settingsTab === "players") extra = (Math.min(Math.max(playerRows, 1), MAX_PLAYER_ROWS) - 1) * UPDATE_ROW_HEIGHT;
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };

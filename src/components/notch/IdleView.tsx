@@ -1,6 +1,7 @@
 import { useMediaStore } from "../../stores/mediaStore";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { AlertIcon, MoonIcon, MusicIcon } from "./icons";
+import { MicMutedBadge, PrivacyDot, useIndicator } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
 
 interface Props {
@@ -13,6 +14,7 @@ export function IdleView({ expanded }: Props) {
   const available = useMediaStore((s) => s.state.available);
   const error = useMediaStore((s) => s.state.error);
   const dnd = useSystemStatusStore((s) => s.dndActive);
+  const privacy = useIndicator();
 
   const Icon = available ? MusicIcon : AlertIcon;
   const title = !loaded ? "Loading…" : available ? "Nothing playing" : "Media unavailable";
@@ -33,7 +35,17 @@ export function IdleView({ expanded }: Props) {
             <Icon size={15} className="translate-y-[0.5px]" />
           )}
         </span>
-        <span className="text-[12px] font-medium">{title}</span>
+        {/* With both mic/camera indicators showing, moved left to sit midway between them and the note. */}
+        <span
+          className="text-[12px] font-medium transition-[padding] duration-300"
+          style={{ paddingRight: privacy.muted && privacy.dot ? 16 : 0 }}
+        >
+          {title}
+        </span>
+        <span className="absolute right-[13px] flex items-center gap-2">
+          <MicMutedBadge />
+          <PrivacyDot />
+        </span>
       </div>
     );
   }
@@ -53,6 +65,11 @@ export function IdleView({ expanded }: Props) {
         <div className="text-[15px] font-semibold text-notch-fg">{title}</div>
         <div className="mt-0.5 text-[12px] leading-4 text-notch-muted">{detail}</div>
       </div>
+      {/* Left of the gear, on its centre line. */}
+      <span className="absolute right-[54px] top-[23px] flex h-3 items-center gap-2">
+        <MicMutedBadge />
+        <PrivacyDot />
+      </span>
       <SettingsButton className="absolute right-4 top-3.5" />
     </div>
   );

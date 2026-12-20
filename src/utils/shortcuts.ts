@@ -14,6 +14,7 @@ export const SHORTCUT_ACTIONS: Array<{ action: HotkeyAction; label: string }> = 
   { action: "volumeUp", label: "Player volume up" },
   { action: "volumeDown", label: "Player volume down" },
   { action: "notch", label: "Open / close the notch" },
+  { action: "micMute", label: "Mute / unmute microphone" },
 ];
 
 export const DEFAULT_BINDINGS: Bindings = {
@@ -23,6 +24,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   volumeUp: "Ctrl+Alt+ArrowUp",
   volumeDown: "Ctrl+Alt+ArrowDown",
   notch: "Ctrl+Alt+KeyN",
+  micMute: "Ctrl+Alt+KeyM",
 };
 
 const MODIFIER_CODES = /^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/;

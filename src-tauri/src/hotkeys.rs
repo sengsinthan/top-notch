@@ -20,7 +20,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 pub const HOTKEY_EVENT: &str = "notch://hotkey";
 
 /// What the UI can bind; anything else is ignored.
-const ACTIONS: &[&str] = &["toggle", "next", "previous", "volumeUp", "volumeDown", "notch"];
+const ACTIONS: &[&str] = &["toggle", "next", "previous", "volumeUp", "volumeDown", "notch", "micMute"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Binding {

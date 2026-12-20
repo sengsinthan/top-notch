@@ -133,7 +133,7 @@ export async function setHotkeys(enabled: boolean, bindings: Record<HotkeyAction
   return invoke<string[]>("set_hotkeys", { enabled, bindings: list });
 }
 
-export type HotkeyAction = "toggle" | "next" | "previous" | "volumeUp" | "volumeDown" | "notch";
+export type HotkeyAction = "toggle" | "next" | "previous" | "volumeUp" | "volumeDown" | "notch" | "micMute";
 
 /** A system-wide shortcut was pressed (works while another app has focus). */
 export async function onHotkey(cb: (action: HotkeyAction) => void): Promise<UnlistenFn> {
@@ -219,4 +219,50 @@ export async function onBattery(cb: (a: BatteryAlert) => void): Promise<Unlisten
 export async function onWindowsDnd(cb: (on: boolean) => void): Promise<UnlistenFn> {
   if (!inTauri) return () => {};
   return listen<boolean>("system://dnd", (e) => cb(e.payload));
+}
+
+/** Mirrors MicState in src-tauri/src/system_volume.rs: the default microphone. */
+export interface MicState {
+  /** False when there is no microphone. */
+  present: boolean;
+  muted: boolean;
+}
+
+/** In a browser (`pnpm dev`): a made-up microphone that mutes and unmutes. */
+let devMic: MicState = { present: true, muted: false };
+
+/** The default microphone's mute right now. */
+export async function getMicState(): Promise<MicState> {
+  if (!inTauri) return devMic;
+  return invoke<MicState>("mic_state");
+}
+
+/** Mutes or unmutes every microphone; returns the default microphone's state afterwards. */
+export async function setMicMute(muted: boolean): Promise<MicState> {
+  if (!inTauri) return (devMic = { ...devMic, muted });
+  return invoke<MicState>("set_mic_mute", { muted });
+}
+
+/** The default microphone was muted or unmuted (from anywhere), plugged in or removed. */
+export async function onMic(cb: (m: MicState) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<MicState>("system://mic", (e) => cb(e.payload));
+}
+
+/** Mirrors InUse in src-tauri/src/privacy.rs: apps using each device now, by name. */
+export interface InUse {
+  microphone: string[];
+  camera: string[];
+}
+
+/** Which apps are using the microphone and camera right now. */
+export async function getPrivacyStatus(): Promise<InUse> {
+  if (!inTauri) return { microphone: [], camera: [] };
+  return invoke<InUse>("privacy_status");
+}
+
+/** An app started or stopped using the microphone or camera. */
+export async function onPrivacy(cb: (u: InUse) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<InUse>("system://privacy", (e) => cb(e.payload));
 }

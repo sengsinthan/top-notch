@@ -9,6 +9,8 @@
   --warn: #fcd34d;
   --danger: #f87171;
   --danger-soft: #fca5a5;
+  --mic-in-use: #ff9f0a;
+  --camera-in-use: #30d158;
   --scheme: dark;
   --pill-shadow: 0 6px 16px rgb(0 0 0 / 0.38), 0 1px 3px rgb(0 0 0 / 0.3);
   /* Colour of "on" controls: the accent (set inline by NotchWindow), else the text colour. */
@@ -38,6 +40,8 @@
   --warn: #b45309;
   --danger: #dc2626;
   --danger-soft: #dc2626;
+  --mic-in-use: #ea7a00;
+  --camera-in-use: #1f9d45;
   --scheme: light;
   --pill-shadow: 0 6px 18px rgb(0 0 0 / 0.18), 0 1px 3px rgb(0 0 0 / 0.14), inset 0 0 0 1px rgb(0 0 0 / 0.06);
 }
@@ -723,6 +727,28 @@
 }
 .hud-danger {
   color: var(--danger);
+}
+
+/* Microphone / camera in use, and a muted microphone while an app listens
+   (Settings → Alerts → Microphone and camera). */
+.privacy-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--mic-in-use);
+}
+.privacy-dot[data-device="camera"] {
+  background: var(--camera-in-use);
+}
+.mic-muted {
+  color: var(--danger);
+}
+.mic-in-use {
+  color: var(--mic-in-use);
+}
+.camera-in-use {
+  color: var(--camera-in-use);
 }
 
 /* Do Not Disturb: a small moon on the collapsed pill. */

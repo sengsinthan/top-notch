@@ -156,3 +156,20 @@ export const CheckIcon = (p: P) => (
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </Svg>
 );
+
+/** A microphone; crossed out with `off` (muted). */
+export const MicIcon = ({ off, ...p }: P & { off?: boolean }) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    {off && <path d="M4 3.5 20 19.5" />}
+  </Svg>
+);
+
+/** A video camera. */
+export const CameraIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinejoin="round">
+    <rect x="2.5" y="6.5" width="13" height="11" rx="2.6" />
+    <path d="m15.5 10.5 5.1-2.9c.4-.2.9.1.9.5v7.8c0 .4-.5.7-.9.5l-5.1-2.9Z" />
+  </Svg>
+);
