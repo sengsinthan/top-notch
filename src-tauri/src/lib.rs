@@ -1,5 +1,6 @@
 mod hotkeys;
 mod lock_keys;
+mod lyrics;
 mod release_notes;
 pub mod media;
 mod system_volume;
@@ -66,6 +67,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(window::Placement::default())
         .manage(visibility::Visibility::default())
+        .manage(lyrics::LyricsState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             build_tray(&handle)?;
@@ -89,8 +91,10 @@ pub fn run() {
             media::media_snapshot,
             media::media_command,
             media::media_select_session,
+            media::media_set_ignored,
             media::media_volume,
             media::meter::set_audio_meter,
+            lyrics::fetch_lyrics,
             window::set_notch_size,
             window::set_hit_rect,
             window::set_notch_display,

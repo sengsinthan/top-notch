@@ -4,7 +4,7 @@ import { persist } from "zustand/middleware";
 /** `peek` is the short banner shown when the track changes while collapsed. */
 export type View = "compact" | "peek" | "expanded" | "settings";
 export type NotchStyle = "island" | "notch";
-export type SettingsTab = "general" | "behaviour" | "alerts" | "shortcuts";
+export type SettingsTab = "general" | "behaviour" | "players" | "alerts" | "shortcuts";
 
 export interface Settings {
   /** Floating capsule, or attached to the top edge like a hardware notch. */
@@ -33,6 +33,16 @@ export interface Settings {
   lastSeenVersion: string | null;
   /** Look for a new release on GitHub at startup and about once a day. */
   checkForUpdates: boolean;
+  /** Look up synced lyrics online (LRCLIB). */
+  lyrics: boolean;
+  /** Show the lyrics under the track in the expanded player (the lyrics button). */
+  lyricsPanel: boolean;
+  /** Show the current lyric line in the collapsed pill instead of the title. */
+  lyricsInPill: boolean;
+  /** Apps (display names) the notch never shows or controls. */
+  ignoredPlayers: string[];
+  /** Apps seen playing before, most recent first, so they can be hidden while closed. */
+  knownPlayers: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,7 +59,26 @@ export const DEFAULT_SETTINGS: Settings = {
   showLockKeys: true,
   lastSeenVersion: null,
   checkForUpdates: true,
+  lyrics: true,
+  lyricsPanel: true,
+  lyricsInPill: false,
+  ignoredPlayers: [],
+  knownPlayers: [],
 };
+
+/**
+ * A saved list of player names, cleaned up: only non-empty strings, without
+ * duplicates. Lists saved in another shape (e.g. objects with a `name`, as an
+ * earlier build may have stored) keep their names; anything else is dropped,
+ * so bad saved data can't break Settings → Players.
+ */
+export function nameList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const names = value.map((v) =>
+    typeof v === "string" ? v : v && typeof v === "object" && typeof (v as { name?: unknown }).name === "string" ? (v as { name: string }).name : "",
+  );
+  return [...new Set(names.map((n) => n.trim()).filter((n) => n !== ""))];
+}
 
 interface UiStore {
   view: View;
@@ -99,6 +128,8 @@ export const useUiStore = create<UiStore>()(
             ...(saved ?? {}),
             // Saved before "What's new" existed: an update, so announce it.
             lastSeenVersion: saved ? (saved.lastSeenVersion ?? "0.0.0") : null,
+            knownPlayers: nameList(saved?.knownPlayers),
+            ignoredPlayers: nameList(saved?.ignoredPlayers),
           },
         };
       },

@@ -82,6 +82,8 @@ pub struct MediaState {
     pub repeat: Option<RepeatMode>,
     pub timeline: Option<Timeline>,
     pub sessions: Vec<SessionSummary>,
+    /// Every app with an open media session, ignored ones included (Settings → Players).
+    pub apps: Vec<String>,
 }
 
 impl MediaState {
@@ -101,6 +103,7 @@ impl MediaState {
             repeat: None,
             timeline: None,
             sessions: Vec::new(),
+            apps: Vec::new(),
         }
     }
 

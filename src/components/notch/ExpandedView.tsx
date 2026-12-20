@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { usePlayback } from "../../hooks/usePlayback";
 import { useMediaStore } from "../../stores/mediaStore";
+import { useSyncedLines } from "../../stores/lyricsStore";
 import { AlbumArtwork } from "./AlbumArtwork";
+import { LyricsButton, LyricsPanel, useLyricsPanelShown } from "./Lyrics";
 
 import { RepeatButton, ShuffleButton } from "./ModeButtons";
 import { SettingsButton } from "./SettingsButton";
@@ -20,6 +22,9 @@ export function ExpandedView({ artwork, accent }: Props) {
   const send = useMediaStore((s) => s.send);
   const commandError = useMediaStore((s) => s.commandError);
   const { positionMs, durationMs, hasTimeline, isPlaying } = usePlayback(true, 250);
+
+  const lyrics = useSyncedLines();
+  const showLyrics = useLyricsPanelShown();
 
   const label = state.track ? `${state.track.title} by ${state.track.artist}` : "Album artwork";
 
@@ -40,8 +45,11 @@ export function ExpandedView({ artwork, accent }: Props) {
         </div>
       </div>
 
+      {showLyrics && lyrics && <LyricsPanel lines={lyrics} />}
+
       {/* Fixed 16 px (its text line is 16.5) so the row below sits on whole pixels. */}
-      <div className="mt-3.5 h-4">
+      {/* With lyrics, 2 px of this gap moves above the lyrics so they sit midway. */}
+      <div className={`${showLyrics && lyrics ? "mt-3" : "mt-3.5"} h-4`}>
         <ProgressBar
           positionMs={positionMs}
           durationMs={durationMs}
@@ -61,7 +69,10 @@ export function ExpandedView({ artwork, accent }: Props) {
           <PlaybackControls playing={isPlaying} controls={state.controls} onCommand={send} />
           <RepeatButton supported={state.controls.repeat} mode={state.repeat} onCommand={send} />
         </div>
-        <SettingsButton className="absolute right-0" />
+        <div className="absolute right-0 flex items-center">
+          <LyricsButton />
+          <SettingsButton className="" />
+        </div>
       </div>
 
       <AnimatePresence>

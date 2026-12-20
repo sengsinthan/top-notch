@@ -56,6 +56,13 @@ pub fn media_select_session(media: State<'_, MediaHandle>, session_id: Option<St
     media.select(session_id);
 }
 
+/// Apps (display names, as in `MediaState::apps`) the notch never shows or controls.
+#[tauri::command]
+pub fn media_set_ignored(media: State<'_, MediaHandle>, apps: Vec<String>) {
+    let apps = apps.into_iter().filter(|a| !a.is_empty()).take(100).map(|a| a.chars().take(200).collect()).collect();
+    media.set_ignored(apps);
+}
+
 /// Reads (and with `level`, first sets) the volume of a media session's app.
 /// `None` when no audio session of that app can be found.
 #[tauri::command]

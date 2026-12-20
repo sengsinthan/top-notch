@@ -50,6 +50,8 @@ export interface MediaState {
   repeat: RepeatMode | null;
   timeline: Timeline | null;
   sessions: SessionSummary[];
+  /** Every app with an open media session, ignored ones included. */
+  apps: string[];
 }
 
 export interface Artwork {

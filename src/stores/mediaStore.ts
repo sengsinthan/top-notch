@@ -18,6 +18,7 @@ const EMPTY: MediaState = {
   repeat: null,
   timeline: null,
   sessions: [],
+  apps: [],
 };
 
 const ARTWORK_CACHE = 4;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayOptions, SHORTCUTS, shortcutInUse } from "./SettingsView";
+import { displayOptions, playerHint, SHORTCUTS, shortcutInUse } from "./SettingsView";
 
 const displays = [
   { id: "\\\\.\\DISPLAY1", label: "Display 1 · 1920×1080", primary: true },
@@ -35,5 +35,16 @@ describe("shortcuts list", () => {
   it("lists every key Rust registers", () => {
     const keys = SHORTCUTS.flatMap((s) => s.keys).sort();
     expect(keys).toEqual(["Down", "Left", "N", "Right", "Space", "Up"]);
+  });
+});
+
+describe("playerHint", () => {
+  const row = { name: "Spotify", open: true, playing: false, ignored: false };
+  it("says whether the player is playing, open or hidden", () => {
+    expect(playerHint({ ...row, playing: true })).toBe("Playing now");
+    expect(playerHint(row)).toBe("Open");
+    expect(playerHint({ ...row, open: false })).toBe("Not open");
+    expect(playerHint({ ...row, ignored: true })).toBe("Open, hidden from the notch");
+    expect(playerHint({ ...row, open: false, ignored: true })).toBe("Hidden from the notch");
   });
 });

@@ -584,3 +584,80 @@
     animation-duration: 2.4s;
   }
 }
+
+/* Lyrics: the line being sung and the next one (expanded player). */
+.lyrics-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 40px;
+  margin-top: 14px;
+}
+.lyrics-current,
+.lyrics-next {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyrics-current {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--color-notch-fg);
+}
+.lyrics-next {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-notch-muted);
+  opacity: 0.75;
+}
+.lyrics-break {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  height: 20px;
+}
+.lyrics-break span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-notch-muted);
+  animation: lyrics-break 1.4s ease-in-out infinite;
+}
+.lyrics-break span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.lyrics-break span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes lyrics-break {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-break span { animation: none; }
+}
+
+.lyrics-button[data-on="true"] {
+  color: var(--color-notch-fg);
+}
+.lyrics-button[data-unavailable="true"] {
+  opacity: 0.4;
+}
+.lyrics-button[data-loading="true"] {
+  animation: lyrics-loading 1.2s ease-in-out infinite;
+}
+@keyframes lyrics-loading {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.6; }
+}
+
+/* Players: past MAX_PLAYER_ROWS (4 × 54 px rows) the list scrolls. */
+.settings-card--scroll {
+  max-height: 215px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+}

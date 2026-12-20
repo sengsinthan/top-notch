@@ -113,3 +113,11 @@ export const LockKeyIcon = ({ lockKey, on, ...p }: P & { lockKey: "capsLock" | "
     )}
   </Svg>
 );
+
+/** A speech bubble with two lines of text: lyrics. */
+export const LyricsIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.2c-.5.4-1.3 0-1.3-.6V17A2.5 2.5 0 0 1 4 14.5Z" />
+    <path d="M8 9h8M8 12.5h5" />
+  </Svg>
+);

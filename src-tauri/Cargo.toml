@@ -49,6 +49,9 @@ windows-future = "0.3"
 tauri-plugin-global-shortcut = "2"
 windows-core = "0.62"
 tauri-plugin-updater = "2"
+# Lyrics lookups: the same reqwest and rustls the updater already uses, so nothing new is compiled.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

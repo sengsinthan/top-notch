@@ -13,6 +13,24 @@ function art(hue: number): string {
   return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
 
+const EMPTY_MOCK: MediaState = {
+  available: true,
+  error: null,
+  sessionId: null,
+  appName: null,
+  pinned: false,
+  track: null,
+  artworkId: null,
+  status: "closed",
+  playbackRate: 1,
+  controls: { play: false, pause: false, toggle: false, next: false, previous: false, seek: false, shuffle: false, repeat: false },
+  shuffle: null,
+  repeat: null,
+  timeline: null,
+  sessions: [],
+  apps: [],
+};
+
 let index = 0;
 let shuffle = false;
 let repeat: "none" | "track" | "list" = "none";
@@ -32,7 +50,12 @@ function artwork(): Artwork {
 
 function state(): MediaState {
   const t = tracks[index];
+  const apps = ["Mock Player", "Mock Browser"];
+  if (ignored.includes("Mock Player")) {
+    return { ...EMPTY_MOCK, apps };
+  }
   return {
+    apps,
     available: true,
     error: null,
     sessionId: "mock",
@@ -62,6 +85,7 @@ function setPos(ms: number) {
 }
 
 let volume = 0.6;
+let ignored: string[] = [];
 
 export const mockBackend: MediaBackend = {
   snapshot: async () => ({ state: state(), artwork: artwork() }),
@@ -96,16 +120,24 @@ export const mockBackend: MediaBackend = {
     return true;
   },
   selectSession: async () => {},
+  async setIgnored(apps) {
+    ignored = apps;
+    push();
+  },
   async volume(_sessionId, level) {
     if (level !== undefined) volume = level;
     return volume;
   },
+  // A fresh wrapper per registration, like Tauri's listen: the same callback
+  // registered twice (React's dev double mount) must not share one Set entry.
   async onState(cb) {
-    stateListeners.add(cb);
-    return () => stateListeners.delete(cb);
+    const l = (s: MediaState) => cb(s);
+    stateListeners.add(l);
+    return () => stateListeners.delete(l);
   },
   async onArtwork(cb) {
-    artListeners.add(cb);
-    return () => artListeners.delete(cb);
+    const l = (a: Artwork) => cb(a);
+    artListeners.add(l);
+    return () => artListeners.delete(l);
   },
 };

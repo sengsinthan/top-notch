@@ -5,6 +5,8 @@ import { useAutoUpdate } from "../../hooks/useAutoUpdate";
 import { useGlobalHotkeys } from "../../hooks/useGlobalHotkeys";
 import { useMediaSession } from "../../hooks/useMediaSession";
 import { useTrackPeek } from "../../hooks/useTrackPeek";
+import { useLyrics } from "../../hooks/useLyrics";
+import { usePlayerRows, usePlayers } from "../../hooks/usePlayers";
 import {
   notifyReady,
   onFocusChanged,
@@ -26,6 +28,7 @@ import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
 import { ExpandedView } from "./ExpandedView";
 import { IdleView } from "./IdleView";
+import { useLyricsPanelShown } from "./Lyrics";
 import { PeekView } from "./PeekView";
 import { EASE_OUT, hitRect, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
 import { SettingsView } from "./SettingsView";
@@ -42,6 +45,8 @@ export function NotchWindow() {
   useGlobalHotkeys();
   useAutoUpdate();
   useWhatsNew();
+  useLyrics();
+  usePlayers();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -66,7 +71,13 @@ export function NotchWindow() {
   const settingsTab = useUiStore((s) => s.settingsTab);
   const updateRow = useUpdateStore((s) => showsUpdateRow(s.status));
   const whatsNewRow = useWhatsNewVersion() !== null;
-  const size = pillSize(view, hasMedia, settingsTab, Number(updateRow) + Number(whatsNewRow));
+  const lyricsPanel = useLyricsPanelShown();
+  const playerRows = usePlayerRows().length;
+  const size = pillSize(view, hasMedia, settingsTab, {
+    extraRows: Number(updateRow) + Number(whatsNewRow),
+    playerRows,
+    lyrics: lyricsPanel,
+  });
   // "Hide when nothing is playing": after playback has been stopped or paused for
   // a while (immediately when no player is open), the pill animates away and the
   // whole window becomes click-through. It returns as soon as playback starts;

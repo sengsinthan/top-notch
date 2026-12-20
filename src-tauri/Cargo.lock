@@ -4004,6 +4004,8 @@ version = "1.5.2"
 dependencies = [
  "base64 0.22.1",
  "log",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",

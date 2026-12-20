@@ -57,8 +57,10 @@ export function ProgressBar({ positionMs, durationMs, hasTimeline, seekable, acc
   const fill = accent ?? "var(--color-notch-accent)";
 
   return (
+    // The times sit on the player's edges, in line with the artwork and the buttons
+    // below; min-width keeps the bar from shifting as the digits change.
     <div className="flex items-center gap-3 text-[11px] font-medium tabular-nums text-notch-muted">
-      <span className="w-10 text-right">{hasTimeline ? formatTime(shown) : "–:––"}</span>
+      <span className="min-w-6 text-left">{hasTimeline ? formatTime(shown) : "–:––"}</span>
       <div
         ref={track}
         className="progress group relative h-4 flex-1"
@@ -86,7 +88,7 @@ export function ProgressBar({ positionMs, durationMs, hasTimeline, seekable, acc
         </div>
         {canSeek && <div className="progress-thumb" style={{ left: `${ratio * 100}%` }} />}
       </div>
-      <span className="w-10">{hasTimeline ? formatTime(durationMs) : "–:––"}</span>
+      <span className="min-w-6 text-right">{hasTimeline ? formatTime(durationMs) : "–:––"}</span>
     </div>
   );
 }

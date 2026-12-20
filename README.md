@@ -19,6 +19,8 @@ and Zustand.
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
 | Waveform | The bars follow the player's real loudness, rippling out from the middle on each beat. They adjust to each track's loudness; if the player's audio can't be found they show a simple animation |
 | Shuffle / repeat | Either side of the playback buttons in the expanded notch (shuffle left, repeat right); white with a dot when on. Repeat cycles off → all → this track. Shown only when the player supports them |
+| Lyrics | Synced lyrics from [LRCLIB](https://lrclib.net) appear under the track in the expanded notch, the line being sung and the next one. The speech-bubble button (bottom right) shows or hides them; it is dimmed when the song has no synced lyrics. Settings → Players → *Lyrics in the collapsed notch* shows the current line in the pill instead of the title. Settings → Players → *Lyrics* turns lookups off (only the song's title, artist and album are sent) |
+| Players | Settings → Players lists every app that is playing or has played before (most recent 12), under the lyrics settings. Turn one off to leave it out of the notch entirely: it is never shown, followed or controlled, and the notch follows another player instead. *Forget* removes a closed player from the list |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
 | Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch. Settings → Keyboard shortcuts turns them off; if another app already uses one, Settings says which |
@@ -27,7 +29,7 @@ and Zustand.
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
-| Settings | Gear button, or tray icon → Settings…, in four tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing), **Alerts** (new song, system volume) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
+| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
@@ -76,20 +78,24 @@ src/                         React UI
     CompactView / ExpandedView / IdleView / PeekView / SettingsView
                              the pill's states (PeekView = short banner on track change)
     VolumeHud.tsx            volume display while scrolling over the notch
+    Lyrics.tsx               lyrics panel (expanded) and its button
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
   hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
                              useArtworkColor (tint), useTrackPeek (show song on track change),
-                             useGlobalHotkeys (system-wide shortcuts, system volume events)
+                             useGlobalHotkeys (system-wide shortcuts, system volume events),
+                             useLyrics (lookup on track change, current line),
+                             usePlayers (ignored players to Rust, remembered players)
   stores/                    mediaStore (media state, optimistic commands),
                              uiStore (view + persisted settings), volumeStore (per-app volume),
-                             systemVolumeStore (system volume display), updateStore (update state)
+                             systemVolumeStore (system volume display), updateStore (update state),
+                             lyricsStore (lyrics for the current track)
   services/                  mediaService (Tauri commands/events), windowService (native window),
                              mockMedia (dev-only mock player for `pnpm dev`)
-  utils/                     formatTime, timeline (position extrapolation)
+  utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing)
 src-tauri/examples/          media_probe, volume_probe (diagnostics, see above)
 src-tauri/src/
-  media/session.rs           GSMTC worker thread: discovery, subscriptions, state building
+  media/session.rs           GSMTC worker thread: discovery, subscriptions, state building, ignored players
   media/controls.rs          play / pause / toggle / next / previous / seek
   media/models.rs            serialisable state shared with the UI
   media/volume.rs            per-app volume (Core Audio sessions matched to the player)
@@ -97,6 +103,7 @@ src-tauri/src/
   visibility.rs              when the notch is shown: user hide, full-screen detection
   hotkeys.rs                 system-wide shortcuts (Ctrl+Alt+…), forwarded to the UI
   system_volume.rs           default output device volume/mute watcher (Core Audio callbacks)
+  lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
   lib.rs                     plugins, tray, commands, shutdown
 ```
 

@@ -12,10 +12,12 @@ import {
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
 import { showsUpdateRow, useUpdateStore, type UpdateStore } from "../../stores/updateStore";
 import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
+import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
 
 const TABS: Array<[SettingsTab, string]> = [
   ["general", "General"],
   ["behaviour", "Behaviour"],
+  ["players", "Players"],
   ["alerts", "Alerts"],
   ["shortcuts", "Shortcuts"],
 ];
@@ -68,6 +70,8 @@ export function SettingsView() {
             <GeneralSection />
           ) : tab === "behaviour" ? (
             <BehaviourSection />
+          ) : tab === "players" ? (
+            <PlayersSection />
           ) : tab === "alerts" ? (
             <AlertsSection />
           ) : (
@@ -189,6 +193,88 @@ function BehaviourSection() {
         />
       </Row>
     </Card>
+  );
+}
+
+/** What a player's row says under its name. */
+export function playerHint(p: PlayerRow): string {
+  if (p.ignored) return p.open ? "Open, hidden from the notch" : "Hidden from the notch";
+  if (p.playing) return "Playing now";
+  return p.open ? "Open" : "Not open";
+}
+
+/**
+ * Every player that is open or has played before, each with a switch to leave it
+ * out of the notch entirely (it is then never shown, followed or controlled).
+ */
+function PlayersSection() {
+  const rows = usePlayerRows();
+  const settings = useUiStore((s) => s.settings);
+  const update = useUiStore((s) => s.updateSettings);
+
+  const setShown = (name: string, shown: boolean) => {
+    const rest = settings.ignoredPlayers.filter((n) => n !== name);
+    update({ ignoredPlayers: shown ? rest : [...rest, name] });
+  };
+  const forget = (name: string) =>
+    update({
+      knownPlayers: settings.knownPlayers.filter((n) => n !== name),
+      ignoredPlayers: settings.ignoredPlayers.filter((n) => n !== name),
+    });
+
+  return (
+    <>
+      <Card>
+        <Row label="Lyrics" hint="Synced lyrics from lrclib.net (sends the song's name)">
+          <Switch checked={settings.lyrics} onChange={(v) => update({ lyrics: v })} label="Lyrics" />
+        </Row>
+        <Row label="Lyrics in the collapsed notch" hint="The line being sung, in place of the title" dim={!settings.lyrics}>
+          <Switch
+            checked={settings.lyricsInPill}
+            disabled={!settings.lyrics}
+            onChange={(v) => update({ lyricsInPill: v })}
+            label="Lyrics in the collapsed notch"
+          />
+        </Row>
+      </Card>
+      <div className="mt-3">
+        {rows.length === 0 ? (
+          <Card>
+            <Row label="No players yet" hint="Apps appear here once they play something">
+              <span />
+            </Row>
+          </Card>
+        ) : (
+          <PlayerList rows={rows} setShown={setShown} forget={forget} />
+        )}
+      </div>
+    </>
+  );
+}
+
+/** One row per player; past MAX_PLAYER_ROWS the list scrolls. */
+function PlayerList({
+  rows,
+  setShown,
+  forget,
+}: {
+  rows: PlayerRow[];
+  setShown(name: string, shown: boolean): void;
+  forget(name: string): void;
+}) {
+  return (
+    <div className="settings-card settings-card--scroll">
+      {rows.map((p) => (
+        <Row key={p.name} label={p.name} hint={playerHint(p)}>
+          {!p.open && (
+            <button type="button" className="text-link" aria-label={`Forget ${p.name}`} onClick={() => forget(p.name)}>
+              Forget
+            </button>
+          )}
+          <Switch checked={!p.ignored} onChange={(v) => setShown(p.name, v)} label={`Show ${p.name} in the notch`} />
+        </Row>
+      ))}
+    </div>
   );
 }
 

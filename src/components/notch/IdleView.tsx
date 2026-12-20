@@ -17,8 +17,13 @@ export function IdleView({ expanded }: Props) {
 
   if (!expanded) {
     return (
-      <div className="flex h-full w-full items-center justify-center gap-2 px-4 text-notch-muted">
-        {loaded ? <Icon size={13} /> : <span className="loading-dot" />}
+      // Icon at the start, in the same 22 px slot as the artwork in the playing pill;
+      // the text centred on the whole pill. (The note is drawn inside a 24 px box with
+      // room around it: at 15 px, nudged down 0.5 px, it lines up with the text.)
+      <div className="relative flex h-full w-full items-center justify-center text-notch-muted">
+        <span className="absolute left-[7px] flex h-[22px] w-[22px] items-center justify-center">
+          {loaded ? <Icon size={15} className="translate-y-[0.5px]" /> : <span className="loading-dot" />}
+        </span>
         <span className="text-[12px] font-medium">{title}</span>
       </div>
     );

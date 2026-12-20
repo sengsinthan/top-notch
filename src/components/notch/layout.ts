@@ -11,6 +11,8 @@ export const SIZES = {
   compactIdle: { w: 176, h: 36 },
   peek: { w: 340, h: 64 },
   expanded: { w: 420, h: 172 },
+  /** With the lyrics panel (current and next line) under the track. */
+  expandedLyrics: { w: 420, h: 224 },
   expandedIdle: { w: 360, h: 112 },
   settings: { w: 420, h: 432 }, // General with both optional rows (see MAX_EXTRA_ROWS)
 } satisfies Record<string, Size>;
@@ -18,7 +20,8 @@ export const SIZES = {
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 324,
-  behaviour: 287,
+  behaviour: 287, // 4 rows; each row with a hint is UPDATE_ROW_HEIGHT
+  players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
   alerts: 234,
   shortcuts: 303,
 };
@@ -28,18 +31,36 @@ export const UPDATE_ROW_HEIGHT = 54;
 /** At most this many optional rows show on General at once. */
 export const MAX_EXTRA_ROWS = 2;
 
+/** Players beyond this many scroll inside the card. */
+export const MAX_PLAYER_ROWS = 4;
+
 /** Transparent margin around the pill for its shadow and hover growth. */
 export const MARGIN_X = 16;
 export const MARGIN_BOTTOM = 22;
 
-/** `extraRows`: optional rows showing on General (update ready, what's new). */
-export function pillSize(view: View, hasMedia: boolean, settingsTab: SettingsTab = "general", extraRows = 0): Size {
+export interface SizeOptions {
+  /** Optional rows showing on General (update ready, what's new). */
+  extraRows?: number;
+  /** Rows on Players (at least one: "No players yet"). */
+  playerRows?: number;
+  /** The expanded player shows its lyrics panel. */
+  lyrics?: boolean;
+}
+
+export function pillSize(
+  view: View,
+  hasMedia: boolean,
+  settingsTab: SettingsTab = "general",
+  { extraRows = 0, playerRows = 1, lyrics = false }: SizeOptions = {},
+): Size {
   if (view === "settings") {
-    const extra = settingsTab === "general" ? Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT : 0;
+    let extra = 0;
+    if (settingsTab === "general") extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT;
+    if (settingsTab === "players") extra = (Math.min(Math.max(playerRows, 1), MAX_PLAYER_ROWS) - 1) * UPDATE_ROW_HEIGHT;
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };
   }
   if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
-  if (view === "expanded") return hasMedia ? SIZES.expanded : SIZES.expandedIdle;
+  if (view === "expanded") return hasMedia ? (lyrics ? SIZES.expandedLyrics : SIZES.expanded) : SIZES.expandedIdle;
   return hasMedia ? SIZES.compact : SIZES.compactIdle;
 }
 

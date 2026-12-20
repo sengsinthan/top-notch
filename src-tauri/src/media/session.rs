@@ -45,6 +45,8 @@ pub type Reply = Sender<Result<bool, String>>;
 pub enum Msg {
     Command(Command, Reply),
     Select(Option<String>),
+    /// Apps (display names) the notch never shows or controls.
+    SetIgnored(Vec<String>),
     SessionsChanged,
     CurrentSessionChanged,
     PropertiesChanged(String),
@@ -77,6 +79,10 @@ impl MediaHandle {
 
     pub fn select(&self, session_id: Option<String>) {
         let _ = self.tx.send(Msg::Select(session_id));
+    }
+
+    pub fn set_ignored(&self, apps: Vec<String>) {
+        let _ = self.tx.send(Msg::SetIgnored(apps));
     }
 
     /// Stops the worker and waits for it to release every event handler.
@@ -125,6 +131,8 @@ struct Worker {
     manager: Option<(Manager, [i64; 2])>,
     sessions: Vec<Tracked>,
     pinned: Option<String>,
+    /// App display names to leave out (lower case).
+    ignored: Vec<String>,
     props: Option<CachedProps>,
     last_state: Option<MediaState>,
     last_artwork_id: Option<String>,
@@ -147,6 +155,7 @@ fn run(rx: Receiver<Msg>, tx: Sender<Msg>, shared: Arc<Mutex<MediaSnapshot>>, em
         manager: None,
         sessions: Vec::new(),
         pinned: None,
+        ignored: Vec::new(),
         props: None,
         last_state: None,
         last_artwork_id: None,
@@ -262,7 +271,15 @@ impl Worker {
             }
             Msg::PlaybackChanged(_) | Msg::TimelineChanged(_) => self.state_dirty = true,
             Msg::Select(id) => {
-                self.pinned = id.filter(|id| self.sessions.iter().any(|s| &s.id == id));
+                self.pinned = id.filter(|id| self.visible().any(|s| &s.id == id));
+                self.state_dirty = true;
+            }
+            Msg::SetIgnored(apps) => {
+                self.ignored = apps.iter().map(|a| a.to_lowercase()).collect();
+                if self.pinned.as_ref().is_some_and(|p| !self.visible().any(|s| &s.id == p)) {
+                    self.pinned = None;
+                }
+                log::info!("ignored players: {}", apps.len());
                 self.state_dirty = true;
             }
             Msg::Command(cmd, reply) => {
@@ -333,33 +350,38 @@ impl Worker {
             }
         }
         self.sessions = tracked;
-        if self.pinned.as_ref().is_some_and(|p| !self.sessions.iter().any(|s| &s.id == p)) {
+        if self.pinned.as_ref().is_some_and(|p| !self.visible().any(|s| &s.id == p)) {
             // The pinned player went away: follow Windows again.
             self.pinned = None;
         }
     }
 
+    /// Sessions of apps that aren't ignored (Settings → Players).
+    fn visible(&self) -> impl Iterator<Item = &Tracked> {
+        self.sessions.iter().filter(|t| !is_ignored(&self.ignored, &t.app_name))
+    }
+
     /// The session the notch shows and controls.
     fn current(&self) -> Option<&Tracked> {
         if let Some(p) = &self.pinned
-            && let Some(t) = self.sessions.iter().find(|s| &s.id == p) {
+            && let Some(t) = self.visible().find(|s| &s.id == p) {
                 return Some(t);
             }
         if let Some((manager, _)) = &self.manager
             && let Ok(cur) = manager.GetCurrentSession() {
-                if let Some(t) = self.sessions.iter().find(|s| s.session == cur) {
+                if let Some(t) = self.visible().find(|s| s.session == cur) {
                     return Some(t);
                 }
                 let aumid = cur.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
-                if let Some(t) = self.sessions.iter().find(|s| s.id == aumid) {
+                if let Some(t) = self.visible().find(|s| s.id == aumid) {
                     return Some(t);
                 }
             }
-        // Windows reports no current session: prefer anything that is playing.
-        self.sessions
-            .iter()
+        // Windows reports no current session, or it belongs to an ignored app:
+        // prefer anything that is playing.
+        self.visible()
             .find(|s| status_of(&s.session) == PlaybackStatus::Playing)
-            .or_else(|| self.sessions.first())
+            .or_else(|| self.visible().next())
     }
 
     // --- state ---------------------------------------------------------------
@@ -370,9 +392,14 @@ impl Worker {
         }
         self.state_dirty = false;
 
+        let mut apps: Vec<String> = Vec::new();
+        for t in &self.sessions {
+            if !apps.contains(&t.app_name) {
+                apps.push(t.app_name.clone());
+            }
+        }
         let sessions: Vec<SessionSummary> = self
-            .sessions
-            .iter()
+            .visible()
             .map(|t| SessionSummary {
                 id: t.id.clone(),
                 app_name: t.app_name.clone(),
@@ -385,6 +412,7 @@ impl Worker {
             self.props_dirty = false;
             let mut s = MediaState::empty(true, None);
             s.sessions = sessions;
+            s.apps = apps;
             self.publish(s, false);
             return;
         };
@@ -404,6 +432,7 @@ impl Worker {
         state.track = props.track.clone();
         state.artwork_id = props.artwork.as_ref().map(|a| a.id.clone());
         state.sessions = sessions;
+        state.apps = apps;
 
         if let Ok(info) = session.GetPlaybackInfo() {
             state.status = info.PlaybackStatus().map(map_status).unwrap_or(PlaybackStatus::Closed);
@@ -492,6 +521,11 @@ fn subscribe(session: &Session, id: &str, tx: &Sender<Msg>) -> windows::core::Re
 }
 
 /// Session ids are the app's AUMID, suffixed when one app exposes several sessions.
+/// `ignored` is lower case already.
+fn is_ignored(ignored: &[String], app_name: &str) -> bool {
+    !ignored.is_empty() && ignored.contains(&app_name.to_lowercase())
+}
+
 fn unique_id(aumid: &str, existing: &[Tracked]) -> String {
     let base = if aumid.is_empty() { "unknown" } else { aumid };
     let mut id = base.to_string();
@@ -689,6 +723,15 @@ mod tests {
     use super::*;
 
     const SEC: i64 = 10_000_000;
+
+    #[test]
+    fn ignores_apps_by_name_in_any_case() {
+        let ignored = vec!["chrome".to_string(), "youtube music".to_string()];
+        assert!(is_ignored(&ignored, "Chrome"));
+        assert!(is_ignored(&ignored, "YouTube Music"));
+        assert!(!is_ignored(&ignored, "Spotify"));
+        assert!(!is_ignored(&[], "Chrome"));
+    }
 
     #[test]
     fn filetime_epoch() {

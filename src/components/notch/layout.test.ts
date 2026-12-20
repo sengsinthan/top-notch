@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_EXTRA_ROWS, MAX_PILL, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
+import { MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
 
 describe("settings size", () => {
   it("fits each tab", () => {
@@ -8,16 +8,36 @@ describe("settings size", () => {
   });
 
   it("General grows only while an update is ready", () => {
-    expect(pillSize("settings", true, "general", 1).h).toBe(SETTINGS_HEIGHT.general + UPDATE_ROW_HEIGHT);
-    expect(pillSize("settings", true, "general", 2).h).toBe(SETTINGS_HEIGHT.general + 2 * UPDATE_ROW_HEIGHT);
-    expect(pillSize("settings", true, "alerts", 2).h).toBe(SETTINGS_HEIGHT.alerts);
+    expect(pillSize("settings", true, "general", { extraRows: 1 }).h).toBe(SETTINGS_HEIGHT.general + UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "general", { extraRows: 2 }).h).toBe(SETTINGS_HEIGHT.general + 2 * UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "alerts", { extraRows: 2 }).h).toBe(SETTINGS_HEIGHT.alerts);
   });
 
   it("other views ignore the tab", () => {
     expect(pillSize("expanded", true, "shortcuts")).toEqual(SIZES.expanded);
   });
 
+  it("the expanded player grows for lyrics only while it has a track", () => {
+    expect(pillSize("expanded", true, "general", { lyrics: true })).toEqual(SIZES.expandedLyrics);
+    expect(pillSize("expanded", false, "general", { lyrics: true })).toEqual(SIZES.expandedIdle);
+    expect(pillSize("compact", true, "general", { lyrics: true })).toEqual(SIZES.compact);
+  });
+
+  it("Players grows a row per player, up to a limit", () => {
+    expect(pillSize("settings", true, "players", { playerRows: 0 }).h).toBe(SETTINGS_HEIGHT.players);
+    expect(pillSize("settings", true, "players", { playerRows: 3 }).h).toBe(SETTINGS_HEIGHT.players + 2 * UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "players", { playerRows: 40 })).toEqual(
+      pillSize("settings", true, "players", { playerRows: MAX_PLAYER_ROWS }),
+    );
+  });
+
   it("the native window is tall enough for every tab", () => {
-    expect(MAX_PILL.h).toBeGreaterThanOrEqual(Math.max(...Object.values(SETTINGS_HEIGHT), SETTINGS_HEIGHT.general + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT));
+    expect(MAX_PILL.h).toBeGreaterThanOrEqual(
+      Math.max(
+        ...Object.values(SETTINGS_HEIGHT),
+        SETTINGS_HEIGHT.general + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT,
+        SETTINGS_HEIGHT.players + (MAX_PLAYER_ROWS - 1) * UPDATE_ROW_HEIGHT,
+      ),
+    );
   });
 });
