@@ -8,9 +8,11 @@ interface Props {
   bars?: number;
 }
 
-// One shared low-rate ticker for every waveform. A looping CSS animation would
+// One shared low-rate ticker for every waveform: it drives every bar update,
+// live levels and the fallback animation alike. A looping CSS animation would
 // make the transparent window repaint at the display refresh rate (~12% of a
 // core in the GPU process); ~10 updates per second looks the same at this size.
+// The native meter (src-tauri/src/media/meter.rs) reads at the same rate.
 const TICK_MS = 100;
 const subscribers = new Set<(t: number) => void>();
 let timer: number | undefined;
@@ -52,11 +54,11 @@ export function barOpacity(distance: number): number {
 
 /**
  * Eases a bar toward the height for `level`: quick to rise, slower to fall,
- * so beats read clearly without snapping.
+ * so beats read clearly without snapping. One step per tick, 10 a second.
  */
 export function nextBarHeight(shown: number, level: number, weight: number): number {
   const target = REST + (1 - REST) * Math.min(1, Math.max(0, level) * weight);
-  return shown + (target - shown) * (target > shown ? 0.65 : 0.32);
+  return shown + (target - shown) * (target > shown ? 0.79 : 0.44);
 }
 
 /** Levels newest first; the middle bar shows the newest, each step out an older one. */
@@ -85,7 +87,6 @@ export function Waveform({ playing, color, height = 14, bars = 5 }: Props) {
     const keep = Math.max(...distance) + 1;
     const shown = els.map(() => REST);
     let history: number[] = [];
-    let lastLevelAt = 0;
     // A ripple from the middle: each new level enters at the centre and moves
     // one bar outward per step, so beats spread out instead of every bar
     // jumping together.
@@ -99,16 +100,13 @@ export function Waveform({ playing, color, height = 14, bars = 5 }: Props) {
         el.style.opacity = String(barOpacity(d));
       });
     };
-    const offLevel = useAudioLevelStore.subscribe((s) => {
-      if (s.level === null) return;
-      lastLevelAt = performance.now();
-      step(s.level);
-    });
     const offTick = subscribe((t) => {
       const level = useAudioLevelStore.getState().level;
       if (level !== null) {
-        // Silence is only reported once: keep the ripple settling.
-        if (performance.now() - lastLevelAt > 120) step(level);
+        // Every step comes from the ticker, with the latest level, so steps
+        // stay evenly spaced however the levels arrive. The meter sends only
+        // changes: a level that hasn't changed is simply stepped again.
+        step(level);
         return;
       }
       els.forEach((el) => el?.style.removeProperty("opacity"));
@@ -118,10 +116,7 @@ export function Waveform({ playing, color, height = 14, bars = 5 }: Props) {
         el.style.transform = `scaleY(${v.toFixed(2)})`;
       });
     });
-    return () => {
-      offLevel();
-      offTick();
-    };
+    return offTick;
   }, [playing, bars]);
 
   return (

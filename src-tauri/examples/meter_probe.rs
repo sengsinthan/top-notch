@@ -15,6 +15,7 @@ fn main() {
             Some(p) => println!("{:>5}ms peak {:.3}  level {:.2}", start.elapsed().as_millis(), p, range.level(p)),
             None => println!("no matching audio session"),
         }
-        std::thread::sleep(Duration::from_millis(66));
+        // The meter's rate: AutoRange's drift is tuned per 100 ms reading.
+        std::thread::sleep(Duration::from_millis(100));
     }
 }

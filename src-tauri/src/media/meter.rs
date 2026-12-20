@@ -1,9 +1,10 @@
 //! Live loudness of the current player, for the notch's waveform.
 //!
 //! Windows keeps a peak meter for every app's audio session (the bars in the
-//! volume mixer). While the UI asks for it (music playing, notch visible),
-//! this thread reads the player's meters about 15 times a second and emits
-//! the level; otherwise it sleeps. It is loudness only, not a spectrum.
+//! volume mixer). While the UI asks for it (music playing) and the notch is
+//! on screen, this thread reads the player's meters 10 times a second (the
+//! rate the waveform steps at) and emits the level when it visibly changes;
+//! otherwise it sleeps. It is loudness only, not a spectrum.
 //!
 //! Most music is mastered loud, so its raw level barely changes on any fixed
 //! scale. The level sent is therefore relative to the last few seconds
@@ -21,9 +22,24 @@ use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use super::volume::{sessions_for, Com};
 
 pub const LEVEL_EVENT: &str = "media://level";
-const TICK: Duration = Duration::from_millis(66);
-/// Sessions come and go (a browser starts a new audio process): look again this often.
-const RELOOK: Duration = Duration::from_secs(3);
+/// The waveform steps 10 times a second on its own ticker (`TICK_MS` in
+/// Waveform.tsx), each time with the latest level: reading faster isn't seen.
+const TICK: Duration = Duration::from_millis(100);
+/// While the notch is hidden (a full-screen app, or hidden from the tray)
+/// nothing is read: just check this often whether it is back.
+const HIDDEN_TICK: Duration = Duration::from_millis(500);
+/// Finding the player's sessions takes tens of milliseconds (every audio
+/// session and its process), so the ones found are kept. Sessions come and go
+/// (a browser starts a new audio process), so look again: this often while
+/// the player is heard,
+const RELOOK: Duration = Duration::from_secs(20);
+/// this often once it has been silent for `QUIET_FOR` (its audio may have moved),
+const RELOOK_QUIET: Duration = Duration::from_secs(3);
+const QUIET_FOR: Duration = Duration::from_secs(2);
+/// and this often while none are found.
+const RELOOK_MISSING: Duration = Duration::from_secs(5);
+/// Levels are sent in these steps (finer isn't visible in a 16 px bar).
+const STEP: f32 = 0.05;
 
 /// Tells the meter thread which player (AUMID) to follow, or none.
 pub struct Meter(Mutex<Sender<Option<String>>>);
@@ -42,8 +58,8 @@ const SILENT: f32 = 0.005;
 /// The smallest range stretched to full height, so near-constant noise stays small.
 const MIN_RANGE: f32 = 0.08;
 /// How fast the remembered quietest/loudest drift back toward the current
-/// level, per tick (about 3 s to mostly forget a peak).
-const DRIFT: f32 = 0.03;
+/// level, per tick (10 a second: about 3 s to mostly forget a peak).
+const DRIFT: f32 = 0.045;
 
 /// Automatic gain: tracks the recent quietest and loudest peaks.
 #[derive(Debug, Clone, Copy, Default)]
@@ -73,19 +89,24 @@ fn run<R: Runtime>(app: AppHandle<R>, rx: Receiver<Option<String>>) {
     let _com = Com::init();
     let mut target: Option<String> = None;
     let mut meters: Vec<IAudioMeterInformation> = Vec::new();
-    let mut looked = Instant::now() - RELOOK;
+    let mut looked: Option<Instant> = None;
+    let mut heard_at = Instant::now();
     let mut last_sent: Option<Option<f32>> = None;
     let mut range = AutoRange::default();
 
     loop {
-        // Idle: wait for a target. Following: wake every tick.
-        let msg = if target.is_some() { rx.recv_timeout(TICK) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) };
+        // Idle: wait for a target. Following: wake every tick (slowly while hidden).
+        let visible = crate::visibility::is_visible(&app);
+        let msg = match &target {
+            Some(_) => rx.recv_timeout(if visible { TICK } else { HIDDEN_TICK }),
+            None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        };
         match msg {
             Ok(next) => {
                 if next != target {
                     target = next;
                     meters.clear();
-                    looked = Instant::now() - RELOOK;
+                    looked = None;
                     last_sent = None;
                     range = AutoRange::default();
                 }
@@ -95,25 +116,47 @@ fn run<R: Runtime>(app: AppHandle<R>, rx: Receiver<Option<String>>) {
             Err(RecvTimeoutError::Timeout) => {}
         }
         let Some(aumid) = target.as_deref() else { continue };
+        if !visible {
+            // Nobody sees the waveform: send the current level again once back.
+            last_sent = None;
+            continue;
+        }
 
-        if looked.elapsed() >= RELOOK {
+        let quiet = heard_at.elapsed() >= QUIET_FOR;
+        if relook_due(looked.map(|t| t.elapsed()), meters.is_empty(), quiet) {
             meters = sessions_for::<IAudioMeterInformation>(aumid).unwrap_or_default();
-            looked = Instant::now();
+            looked = Some(Instant::now());
+            heard_at = Instant::now();
         }
         // None: this player's audio can't be found (the UI keeps its own animation).
         let level = if meters.is_empty() {
             None
         } else {
             let peak = meters.iter().filter_map(|m| unsafe { m.GetPeakValue() }.ok()).fold(0.0f32, f32::max);
-            Some((range.level(peak) * 100.0).round() / 100.0)
+            if peak >= SILENT {
+                heard_at = Instant::now();
+            }
+            Some(quantize(range.level(peak)))
         };
-        // Silence and "not found" only need saying once.
-        let repeat_quiet = last_sent == Some(level) && level.is_none_or(|l| l == 0.0);
-        if !repeat_quiet {
+        // Only changes are sent; meanwhile the waveform steps the last level again.
+        if last_sent != Some(level) {
             let _ = app.emit(LEVEL_EVENT, level);
             last_sent = Some(level);
         }
     }
+}
+
+/// Whether to look for the player's audio sessions again, given how long ago
+/// they were last looked for (None: never), whether none were found, and
+/// whether the player has been silent a while.
+fn relook_due(since: Option<Duration>, missing: bool, quiet: bool) -> bool {
+    let Some(since) = since else { return true };
+    since >= if missing { RELOOK_MISSING } else if quiet { RELOOK_QUIET } else { RELOOK }
+}
+
+/// A level rounded to `STEP`.
+fn quantize(level: f32) -> f32 {
+    ((level / STEP).round() * STEP * 100.0).round() / 100.0
 }
 
 /// The loudest current peak (0–1, linear) of `aumid`'s audio sessions, or None
@@ -171,6 +214,27 @@ mod tests {
         for p in LOUD_MASTER {
             assert!((a.level(p) - b.level(p * 0.4)).abs() < 0.15);
         }
+    }
+
+    #[test]
+    fn sessions_are_looked_for_again_sooner_when_silent_or_missing() {
+        let s = Duration::from_secs;
+        assert!(relook_due(None, false, false));
+        assert!(!relook_due(Some(s(10)), false, false));
+        assert!(relook_due(Some(s(20)), false, false));
+        assert!(!relook_due(Some(s(2)), false, true));
+        assert!(relook_due(Some(s(3)), false, true));
+        assert!(!relook_due(Some(s(4)), true, false));
+        assert!(relook_due(Some(s(5)), true, true));
+    }
+
+    #[test]
+    fn levels_are_sent_in_visible_steps() {
+        assert_eq!(quantize(0.0), 0.0);
+        assert_eq!(quantize(0.52), 0.5);
+        assert_eq!(quantize(0.53), 0.55);
+        assert_eq!(quantize(1.0), 1.0);
+        assert_eq!(quantize(0.15), 0.15);
     }
 
     #[test]

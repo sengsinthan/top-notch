@@ -9,7 +9,10 @@ export async function setAudioMeter(sessionId: string | null): Promise<void> {
   mockMeter(sessionId !== null);
 }
 
-/** The followed player's loudness, about 15 times a second; null when its audio can't be found. */
+/**
+ * The followed player's loudness when it changes (read 10 times a second, in
+ * 5% steps); null when its audio can't be found. Nothing while the notch is hidden.
+ */
 export async function onAudioLevel(cb: (level: number | null) => void): Promise<UnlistenFn> {
   if (inTauri) return listen<number | null>("media://level", (e) => cb(e.payload));
   mockListeners.add(cb);
@@ -30,5 +33,5 @@ function mockMeter(on: boolean) {
     const beat = Math.exp(-((t * 2) % 1) * 5); // 120 bpm kick
     const level = Math.min(1, 0.35 + 0.5 * beat + 0.1 * Math.sin(t * 7.3));
     mockListeners.forEach((l) => l(Math.round(level * 100) / 100));
-  }, 66);
+  }, 100);
 }
