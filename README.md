@@ -17,6 +17,7 @@ and Zustand.
 | Play / pause | Play button, or Space / K while the notch is focused |
 | Previous / next | Buttons (disabled when the player doesn't support them) |
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
+| Waveform | The bars follow the player's real loudness, rippling out from the middle on each beat. They adjust to each track's loudness; if the player's audio can't be found they show a simple animation |
 | Shuffle / repeat | The two buttons left of the gear in the expanded notch; white with a dot when on. Repeat cycles off → all → this track. Shown only when the player supports them |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |

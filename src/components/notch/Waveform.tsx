@@ -37,18 +37,31 @@ const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce
 /** Bar height when silent (matches the paused look). */
 export const REST = 0.22;
 
-/** Middle bars a little taller, like a spectrum's mid range. */
-export function barWeight(i: number, bars: number): number {
-  return 0.72 + 0.28 * Math.sin((Math.PI * (i + 0.5)) / bars);
+/** How many steps bar `i` is from the middle (0 for the middle bar or two). */
+export function rippleDistance(i: number, bars: number): number {
+  return Math.floor(Math.abs(i - (bars - 1) / 2));
+}
+
+/** The middle is tallest and brightest; each step out a little less. */
+export function barWeight(distance: number): number {
+  return 1 - 0.16 * distance;
+}
+export function barOpacity(distance: number): number {
+  return 1 - 0.18 * distance;
 }
 
 /**
- * The next height of a bar from the live level: rises at once, falls back
- * smoothly. `jitter` (0–1) keeps the bars from moving in lockstep.
+ * Eases a bar toward the height for `level`: quick to rise, slower to fall,
+ * so beats read clearly without snapping.
  */
-export function nextBarHeight(shown: number, level: number, weight: number, jitter: number): number {
-  const target = REST + (1 - REST) * Math.min(1, level * weight * (0.78 + 0.22 * jitter));
-  return target >= shown ? target : shown + (target - shown) * 0.45;
+export function nextBarHeight(shown: number, level: number, weight: number): number {
+  const target = REST + (1 - REST) * Math.min(1, Math.max(0, level) * weight);
+  return shown + (target - shown) * (target > shown ? 0.65 : 0.32);
+}
+
+/** Levels newest first; the middle bar shows the newest, each step out an older one. */
+export function pushLevel(history: number[], level: number, keep: number): number[] {
+  return [level, ...history].slice(0, keep);
 }
 
 /**
@@ -61,27 +74,44 @@ export function Waveform({ playing, color, height = 14, bars = 5 }: Props) {
   useEffect(() => {
     const els = refs.current;
     if (!playing || reducedMotion()) {
-      els.forEach((el) => el?.style.removeProperty("transform"));
+      els.forEach((el) => {
+        el?.style.removeProperty("transform");
+        el?.style.removeProperty("opacity");
+      });
       return;
     }
+    const n = els.length;
+    const distance = els.map((_, i) => rippleDistance(i, n));
+    const keep = Math.max(...distance) + 1;
     const shown = els.map(() => REST);
-    const live = () => {
-      const level = useAudioLevelStore.getState().level;
-      if (level === null) return false;
-      const t = performance.now() / 1000;
+    let history: number[] = [];
+    let lastLevelAt = 0;
+    // A ripple from the middle: each new level enters at the centre and moves
+    // one bar outward per step, so beats spread out instead of every bar
+    // jumping together.
+    const step = (level: number) => {
+      history = pushLevel(history, level, keep);
       els.forEach((el, i) => {
         if (!el) return;
-        const jitter = 0.5 + 0.5 * Math.sin(t * (5.1 + i * 1.37) + i * 2.1);
-        shown[i] = nextBarHeight(shown[i], level, barWeight(i, els.length), jitter);
-        el.style.transform = `scaleY(${shown[i].toFixed(2)})`;
+        const d = distance[i];
+        shown[i] = nextBarHeight(shown[i], history[d] ?? 0, barWeight(d));
+        el.style.transform = `scaleY(${shown[i].toFixed(3)})`;
+        el.style.opacity = String(barOpacity(d));
       });
-      return true;
     };
-    // New levels draw at once; the ticker keeps falling bars moving when the
-    // level stops changing (silence is only reported once).
-    const offLevel = useAudioLevelStore.subscribe(() => void live());
+    const offLevel = useAudioLevelStore.subscribe((s) => {
+      if (s.level === null) return;
+      lastLevelAt = performance.now();
+      step(s.level);
+    });
     const offTick = subscribe((t) => {
-      if (live()) return;
+      const level = useAudioLevelStore.getState().level;
+      if (level !== null) {
+        // Silence is only reported once: keep the ripple settling.
+        if (performance.now() - lastLevelAt > 120) step(level);
+        return;
+      }
+      els.forEach((el) => el?.style.removeProperty("opacity"));
       els.forEach((el, i) => {
         if (!el) return;
         const v = 0.28 + 0.72 * Math.abs(Math.sin(t * (2.3 + i * 0.61) + i * 1.7) * Math.sin(t * (0.8 + i * 0.29) + i));
