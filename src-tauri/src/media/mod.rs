@@ -2,6 +2,7 @@
 //! Controls (GSMTC) WinRT API: the same source the Windows volume flyout uses.
 
 pub mod controls;
+pub mod meter;
 pub mod models;
 pub mod session;
 pub mod volume;
@@ -28,6 +29,7 @@ pub fn init(app: &AppHandle) {
         }
     });
     app.manage(handle);
+    app.manage(meter::start(app.clone()));
 }
 
 pub fn shutdown(app: &AppHandle) {

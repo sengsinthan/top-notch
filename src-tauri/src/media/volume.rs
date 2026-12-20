@@ -33,7 +33,7 @@ use windows::Win32::System::Threading::{
 /// hint about its process).
 pub fn volume(aumid: &str, level: Option<f32>) -> Option<f32> {
     let _com = Com::init();
-    let sessions = match sessions_for(aumid) {
+    let sessions = match sessions_for::<ISimpleAudioVolume>(aumid) {
         Ok(s) => s,
         Err(e) => {
             log::warn!("could not enumerate audio sessions: {e}");
@@ -65,10 +65,10 @@ pub fn volume(aumid: &str, level: Option<f32>) -> Option<f32> {
 }
 
 /// Initialises COM on this thread for the duration of a call.
-struct Com(bool);
+pub(crate) struct Com(bool);
 
 impl Com {
-    fn init() -> Self {
+    pub(crate) fn init() -> Self {
         // S_OK / S_FALSE need a matching CoUninitialize; RPC_E_CHANGED_MODE
         // (already initialised differently) does not, and still works.
         Self(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok())
@@ -94,14 +94,16 @@ pub fn list_sessions() -> Vec<(String, Option<String>, f32)> {
     out
 }
 
-fn sessions_for(aumid: &str) -> windows::core::Result<Vec<ISimpleAudioVolume>> {
+/// `aumid`'s audio sessions, as interface `T` (volume control, peak meter, ...).
+pub(crate) fn sessions_for<T: Interface>(aumid: &str) -> windows::core::Result<Vec<T>> {
     let mut direct = Vec::new();
-    let mut by_exe: Vec<(String, ISimpleAudioVolume)> = Vec::new();
-    each_session(|identifier, exe, volume| {
+    let mut by_exe: Vec<(String, T)> = Vec::new();
+    each_control(|identifier, exe, control| {
+        let Ok(item) = control.cast::<T>() else { return };
         if matches(aumid, identifier, exe) {
-            direct.push(volume);
+            direct.push(item);
         } else if let Some(exe) = exe {
-            by_exe.push((exe.to_string(), volume));
+            by_exe.push((exe.to_string(), item));
         }
     })?;
     if !direct.is_empty() {
@@ -167,6 +169,15 @@ fn find_window_exe(aumid: &str) -> Option<String> {
 }
 
 fn each_session(mut f: impl FnMut(&str, Option<&str>, ISimpleAudioVolume)) -> windows::core::Result<()> {
+    each_control(|identifier, exe, control| {
+        if let Ok(volume) = control.cast::<ISimpleAudioVolume>() {
+            f(identifier, exe, volume);
+        }
+    })
+}
+
+/// Every live, non-system audio session on every active output device.
+fn each_control(mut f: impl FnMut(&str, Option<&str>, &IAudioSessionControl2)) -> windows::core::Result<()> {
     unsafe {
         let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
         let devices = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
@@ -185,9 +196,7 @@ fn each_session(mut f: impl FnMut(&str, Option<&str>, ISimpleAudioVolume)) -> wi
                 }
                 let identifier = control2.GetSessionIdentifier().map(|p| take_pwstr(p)).unwrap_or_default();
                 let exe = control2.GetProcessId().ok().and_then(exe_stem);
-                if let Ok(volume) = control.cast::<ISimpleAudioVolume>() {
-                    f(&identifier, exe.as_deref(), volume);
-                }
+                f(&identifier, exe.as_deref(), &control2);
             }
         }
     }

@@ -90,6 +90,7 @@ pub fn run() {
             media::media_command,
             media::media_select_session,
             media::media_volume,
+            media::meter::set_audio_meter,
             window::set_notch_size,
             window::set_hit_rect,
             window::set_notch_display,

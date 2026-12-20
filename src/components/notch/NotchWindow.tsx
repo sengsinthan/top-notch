@@ -20,6 +20,7 @@ import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { useLockKeyStore } from "../../stores/lockKeyStore";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
 import { useWhatsNew, useWhatsNewVersion } from "../../hooks/useWhatsNew";
+import { useAudioMeter } from "../../hooks/useAudioMeter";
 import { STEP, useVolumeStore, wheelStep } from "../../stores/volumeStore";
 import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
@@ -79,6 +80,8 @@ export function NotchWindow() {
     return () => window.clearTimeout(t);
   }, [notPlaying, hasMedia]);
   const idleHidden = settings.hideWhenIdle && idleLong && (view === "compact" || view === "peek") && !hudShowing;
+  // Follow the player's loudness only while its waveform can be seen.
+  useAudioMeter(isPlaying && hasMedia && !idleHidden && view !== "settings" ? sessionId : null);
 
   // Declared before the size effect so the monitor is set before the first placement.
   useEffect(() => {
