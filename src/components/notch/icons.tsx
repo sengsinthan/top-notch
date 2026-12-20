@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import type { SVGProps } from "react";
 
 type P = SVGProps<SVGSVGElement> & { size?: number };
@@ -89,7 +90,15 @@ export const RepeatIcon = ({ one, ...p }: P & { one?: boolean }) => (
     <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
     <path d="m7 22-4-4 4-4" />
     <path d="M21 13v1a4 4 0 0 1-4 4H3" />
-    {one && <path d="M11 10.5 12.5 9.5V14.5" strokeWidth={1.8} />}
+    {/* Always drawn so it can scale and fade in for "this track". */}
+    <motion.path
+      d="M11 10.5 12.5 9.5V14.5"
+      strokeWidth={1.8}
+      style={{ transformBox: "fill-box", transformOrigin: "center" }}
+      initial={false}
+      animate={{ opacity: one ? 1 : 0, scale: one ? 1 : 0.3 }}
+      transition={{ type: "spring", stiffness: 500, damping: 30 }}
+    />
   </Svg>
 );
 

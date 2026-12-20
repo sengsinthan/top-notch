@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
 import type { ControlSupport, MediaCommand, RepeatMode } from "../../types/media";
 import { RepeatIcon, ShuffleIcon } from "./icons";
@@ -23,13 +23,17 @@ interface Props {
   onCommand(c: MediaCommand): void;
 }
 
+/** Same spring as the main transport buttons. */
+const SPRING = { type: "spring", stiffness: 500, damping: 30 } as const;
+
 /** Shuffle and repeat; each shows only when the player supports it. */
 export function ModeButtons({ controls, shuffle, repeat, onCommand }: Props) {
   const mode = repeat ?? "none";
   return (
-    <>
+    <AnimatePresence initial={false}>
       {controls.shuffle && (
         <ModeButton
+          key="shuffle"
           label={shuffle ? "Shuffle: on" : "Shuffle: off"}
           on={shuffle === true}
           onClick={() => onCommand({ type: "shuffle", on: !shuffle })}
@@ -39,6 +43,7 @@ export function ModeButtons({ controls, shuffle, repeat, onCommand }: Props) {
       )}
       {controls.repeat && (
         <ModeButton
+          key="repeat"
           label={REPEAT_LABEL[mode]}
           on={mode !== "none"}
           onClick={() => onCommand({ type: "repeat", mode: nextRepeat(repeat) })}
@@ -46,7 +51,7 @@ export function ModeButtons({ controls, shuffle, repeat, onCommand }: Props) {
           <RepeatIcon size={15} one={mode === "track"} />
         </ModeButton>
       )}
-    </>
+    </AnimatePresence>
   );
 }
 
@@ -59,13 +64,26 @@ function ModeButton({ label, on, onClick, children }: { label: string; on: boole
       aria-label={label}
       aria-pressed={on}
       title={label}
+      // Fades and scales in or out when the player gains or loses support.
+      initial={{ opacity: 0, scale: 0.6 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.6 }}
+      whileHover={{ scale: 1.08 }}
       whileTap={{ scale: 0.86 }}
+      transition={SPRING}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
     >
       {children}
+      <motion.span
+        className="mode-dot"
+        aria-hidden="true"
+        initial={false}
+        animate={{ opacity: on ? 1 : 0, scale: on ? 1 : 0 }}
+        transition={SPRING}
+      />
     </motion.button>
   );
 }
