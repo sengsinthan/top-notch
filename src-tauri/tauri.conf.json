@@ -29,7 +29,7 @@
         "center": false,
         "x": -20000,
         "y": -20000,
-        "dragDropEnabled": false
+        "dragDropEnabled": true
       }
     ],
     "security": {

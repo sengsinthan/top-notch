@@ -3,6 +3,8 @@ import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { AlertIcon, MoonIcon, MusicIcon } from "./icons";
 import { MicMutedBadge, PrivacyDot, useIndicator } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
+import { ShelfButton } from "./ShelfView";
+import { useShelfStore } from "../../stores/shelfStore";
 
 interface Props {
   expanded: boolean;
@@ -15,6 +17,7 @@ export function IdleView({ expanded }: Props) {
   const error = useMediaStore((s) => s.state.error);
   const dnd = useSystemStatusStore((s) => s.dndActive);
   const privacy = useIndicator();
+  const shelf = useShelfStore((s) => s.items.length > 0);
 
   const Icon = available ? MusicIcon : AlertIcon;
   const title = !loaded ? "Loading…" : available ? "Nothing playing" : "Media unavailable";
@@ -65,12 +68,15 @@ export function IdleView({ expanded }: Props) {
         <div className="text-[15px] font-semibold text-notch-fg">{title}</div>
         <div className="mt-0.5 text-[12px] leading-4 text-notch-muted">{detail}</div>
       </div>
-      {/* Left of the gear, on its centre line. */}
-      <span className="absolute right-[54px] top-[23px] flex h-3 items-center gap-2">
+      {/* Left of the gear (and the shelf button), on its centre line. */}
+      <span className="absolute top-[23px] flex h-3 items-center gap-2" style={{ right: shelf ? 84 : 54 }}>
         <MicMutedBadge />
         <PrivacyDot />
       </span>
-      <SettingsButton className="absolute right-4 top-3.5" />
+      <div className="absolute right-4 top-3.5 flex">
+        <ShelfButton />
+        <SettingsButton className="" />
+      </div>
     </div>
   );
 }

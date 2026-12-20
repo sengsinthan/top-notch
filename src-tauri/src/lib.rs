@@ -4,6 +4,7 @@ mod lyrics;
 pub mod privacy;
 mod release_notes;
 pub mod media;
+mod shelf;
 mod system_status;
 mod system_volume;
 mod visibility;
@@ -11,7 +12,7 @@ mod window;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager, RunEvent, WindowEvent};
 
 /// Asks the UI to open its settings panel (tray menu → Settings).
 const OPEN_SETTINGS_EVENT: &str = "notch://open-settings";
@@ -71,9 +72,11 @@ pub fn run() {
         .manage(visibility::Visibility::default())
         .manage(lyrics::LyricsState::default())
         .manage(hotkeys::Hotkeys::default())
+        .manage(shelf::Shelf::default())
         .setup(|app| {
             let handle = app.handle().clone();
             build_tray(&handle)?;
+            shelf::load(&handle);
             media::init(&handle);
             system_volume::watch(handle.clone());
             lock_keys::watch(handle.clone());
@@ -85,6 +88,10 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Files dropped on the notch go on the shelf.
+            if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+                shelf::add(window.app_handle(), paths);
+            }
             // Alt+F4 hides the notch; quitting goes through the tray or settings.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -113,6 +120,12 @@ pub fn run() {
             system_volume::mic_state,
             system_volume::set_mic_mute,
             privacy::privacy_status,
+            shelf::shelf_items,
+            shelf::shelf_remove,
+            shelf::shelf_clear,
+            shelf::shelf_open,
+            shelf::shelf_reveal,
+            shelf::shelf_drag_out,
             log_event,
             window::quit_app,
         ])

@@ -2,12 +2,15 @@ import { AnimatePresence, motion } from "framer-motion";
 import { usePlayback } from "../../hooks/usePlayback";
 import { useMediaStore } from "../../stores/mediaStore";
 import { useSyncedLines } from "../../stores/lyricsStore";
+import { useShelfStore } from "../../stores/shelfStore";
+import { useUiStore } from "../../stores/uiStore";
 import { AlbumArtwork } from "./AlbumArtwork";
 import { LyricsButton, LyricsPanel, useLyricsPanelShown } from "./Lyrics";
 
 import { RepeatButton, ShuffleButton } from "./ModeButtons";
 import { MicMutedBadge, PrivacyDot } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
+import { ShelfButton } from "./ShelfView";
 import { SleepButton } from "./SleepButton";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
@@ -27,6 +30,10 @@ export function ExpandedView({ artwork, accent }: Props) {
 
   const lyrics = useSyncedLines();
   const showLyrics = useLyricsPanelShown();
+  // Shelf, lyrics and gear all showing: at full size they'd reach under Repeat.
+  const shelfButton = useShelfStore((s) => s.items.length > 0);
+  const lyricsButton = useUiStore((s) => s.settings.lyrics);
+  const crowded = shelfButton && lyricsButton;
 
   const label = state.track ? `${state.track.title} by ${state.track.artist}` : "Album artwork";
 
@@ -77,7 +84,8 @@ export function ExpandedView({ artwork, accent }: Props) {
           <PlaybackControls playing={isPlaying} controls={state.controls} onCommand={send} />
           <RepeatButton supported={state.controls.repeat} mode={state.repeat} onCommand={send} />
         </div>
-        <div className="absolute right-0 flex items-center">
+        <div className={`absolute right-0 flex items-center ${crowded ? "icon-group-tight" : ""}`}>
+          <ShelfButton />
           <LyricsButton />
           <SettingsButton className="" />
         </div>

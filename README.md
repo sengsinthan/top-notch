@@ -31,6 +31,7 @@ and Zustand.
 | Caps Lock / Num Lock | Turning either on or off shows it in the notch for a moment. Settings → Alerts → Caps Lock and Num Lock |
 | Battery | On a laptop, the notch shows plugging in ("Charging · 64%"), unplugging, low battery (20%, amber), very low battery (10%, red) and "Fully charged". Each shows once until the situation changes; nothing is shown at startup. Settings → Alerts → Battery and charging (only on PCs with a battery) |
 | Do Not Disturb | Settings → Alerts → Do Not Disturb: *Off*, *Windows* (whenever Windows' own Do Not Disturb is on) or *Hours* (daily quiet hours, which may run past midnight). While it's on, the notch shows no pop-ups (new song, system volume, microphone and camera, Caps Lock / Num Lock, battery; the mute shortcut still says what it did); low and very low battery still show. A small moon on the collapsed notch shows it's on; the player itself works as usual |
+| File shelf | Drag files or folders from Explorer (or anywhere) onto the notch: it opens as a shelf and keeps them there, across restarts, until you need them. Drag a file off the shelf into any folder, email, chat or browser (*Drag all* takes every file at once); like dragging from Explorer, that moves it within a drive and copies it to another. Double-click opens a file, right-click shows it in its folder, × takes it off the shelf (the file itself is kept), *Clear* empties it. The shelf holds references, not copies: files moved or deleted elsewhere drop off. While it holds files, a tray icon shows on the collapsed notch and a shelf button (with the count) in the expanded one |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
@@ -88,7 +89,7 @@ commit and tag, then `pnpm release -Notes <notes.md> -Summary "…" -Publish`.
 src/                         React UI
   components/notch/
     NotchWindow.tsx          orchestrator: view switching, hover, keyboard, scroll-to-volume
-    CompactView / ExpandedView / IdleView / PeekView / SettingsView
+    CompactView / ExpandedView / IdleView / PeekView / SettingsView / ShelfView
                              the pill's states (PeekView = short banner on track change)
     VolumeHud.tsx            volume display while scrolling over the notch, and the other pop-ups
     PrivacyIndicator.tsx     microphone/camera dot and the muted microphone
@@ -102,13 +103,15 @@ src/                         React UI
                              usePrivacy (microphone mute, apps using the microphone and camera),
                              useSleepTimer (fade out and pause),
                              useLyrics (lookup on track change, current line),
-                             usePlayers (ignored players to Rust, remembered players)
+                             usePlayers (ignored players to Rust, remembered players),
+                             useShelf (shelf items from Rust, opening the shelf while files are dragged over)
   stores/                    mediaStore (media state, optimistic commands),
                              uiStore (view + persisted settings), volumeStore (per-app volume),
                              systemVolumeStore (system volume display), updateStore (update state),
                              lyricsStore (lyrics for the current track),
                              systemStatusStore (battery alert, Do Not Disturb),
-                             privacyStore (microphone mute, mic/camera in use, what the pill shows)
+                             privacyStore (microphone mute, mic/camera in use, what the pill shows),
+                             shelfStore (shelf items, files being dragged over or out)
   services/                  mediaService (Tauri commands/events), windowService (native window),
                              mockMedia (dev-only mock player for `pnpm dev`)
   utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing)
@@ -126,6 +129,8 @@ src-tauri/src/
   privacy.rs                 apps using the microphone (recording sessions, read once a second) and camera (registry, watched)
   system_status.rs           battery alerts and Windows' Do Not Disturb (read once a second)
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
+  shelf.rs                   file shelf: dropped paths (saved in shelf.json), shell icons/thumbnails, open / show in folder,
+                             drag out with the shell's drag and drop (SHDoDragDrop)
   lib.rs                     plugins, tray, commands, shutdown
 ```
 

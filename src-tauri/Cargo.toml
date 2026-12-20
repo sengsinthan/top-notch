@@ -45,9 +45,12 @@ windows = { version = "0.62", features = [
     "Win32_System_Power",
     "Win32_System_Registry",
     "Win32_System_Threading",
+    "Win32_System_Ole",
     "Win32_System_Variant",
     "Win32_System_WinRT",
     "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ] }
@@ -58,6 +61,8 @@ tauri-plugin-updater = "2"
 # Lyrics lookups: the same reqwest and rustls the updater already uses, so nothing new is compiled.
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# Shelf icons: the PNG encoder Tauri's icon handling already compiles.
+png = "0.18"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

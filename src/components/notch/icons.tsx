@@ -173,3 +173,33 @@ export const CameraIcon = (p: P) => (
     <path d="m15.5 10.5 5.1-2.9c.4-.2.9.1.9.5v7.8c0 .4-.5.7-.9.5l-5.1-2.9Z" />
   </Svg>
 );
+
+/** An inbox tray: the file shelf. */
+export const ShelfIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3.5 13.5 6 5.6A2 2 0 0 1 7.9 4.2h8.2A2 2 0 0 1 18 5.6l2.5 7.9" />
+    <path d="M3.5 13.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-4.5h-5a3 3 0 0 1-6 0Z" />
+  </Svg>
+);
+
+/** A cross: remove or close. */
+export const CloseIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">
+    <path d="M7 7l10 10M17 7 7 17" />
+  </Svg>
+);
+
+/** A page with a folded corner: a file without an icon of its own. */
+export const FileIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round">
+    <path d="M6 3.5h8l4.5 4.5v12a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5Z" />
+    <path d="M14 3.5V8h4.5" />
+  </Svg>
+);
+
+/** A folder. */
+export const FolderIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round">
+    <path d="M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4.4l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.3A1.5 1.5 0 0 1 19 19.5H5a1.5 1.5 0 0 1-1.5-1.5Z" />
+  </Svg>
+);

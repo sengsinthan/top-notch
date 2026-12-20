@@ -26,6 +26,8 @@ import { useSystemStatus } from "../../hooks/useSystemStatus";
 import { usePrivacy } from "../../hooks/usePrivacy";
 import { usePrivacyStore } from "../../stores/privacyStore";
 import { useSleepTimer } from "../../hooks/useSleepTimer";
+import { useShelf } from "../../hooks/useShelf";
+import { useShelfStore } from "../../stores/shelfStore";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
 import { useWhatsNew, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 import { useAudioMeter } from "../../hooks/useAudioMeter";
@@ -38,6 +40,7 @@ import { useLyricsPanelShown } from "./Lyrics";
 import { PeekView } from "./PeekView";
 import { EASE_OUT, hitRect, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
 import { SettingsView } from "./SettingsView";
+import { ShelfView } from "./ShelfView";
 import { VolumeHud } from "./VolumeHud";
 
 const AUTO_COLLAPSE_MS = 2500;
@@ -56,6 +59,7 @@ export function NotchWindow() {
   useSystemStatus();
   usePrivacy();
   useSleepTimer();
+  useShelf();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -95,12 +99,14 @@ export function NotchWindow() {
   const shortcutWarnRows = settings.globalHotkeys
     ? Object.values(settings.shortcuts).filter((k) => k !== "" && hotkeysInUse.includes(k)).length
     : 0;
+  const dropFrom = useShelfStore((s) => (s.dropActive ? s.openedFrom : null));
   const size = pillSize(view, hasMedia, settingsTab, {
     extraRows: Number(updateRow) + Number(whatsNewRow),
     playerRows,
     alertRows,
     shortcutWarnRows,
     lyrics: lyricsPanel,
+    dropFrom,
   });
   // "Hide when nothing is playing": after playback has been stopped or paused for
   // a while (immediately when no player is open), the pill animates away and the
@@ -180,7 +186,7 @@ export function NotchWindow() {
       setHovered(inside);
       if (inside && v === "compact" && s.expandOnHover) {
         timer.current = window.setTimeout(() => set("expanded"), HOVER_EXPAND_MS);
-      } else if (!inside && v === "expanded" && s.autoCollapse) {
+      } else if (!inside && (v === "expanded" || v === "shelf") && s.autoCollapse) {
         timer.current = window.setTimeout(() => set("compact"), AUTO_COLLAPSE_MS);
       }
     });
@@ -199,7 +205,7 @@ export function NotchWindow() {
   };
 
   // Scroll over the notch: the player's own volume (not the system volume).
-  const canVolume = hasMedia && sessionId !== null && view !== "settings" && !idleHidden;
+  const canVolume = hasMedia && sessionId !== null && view !== "settings" && view !== "shelf" && !idleHidden;
   const onWheel = (e: WheelEvent) => {
     if (!canVolume || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const delta = wheelStep(e.deltaY, e.deltaMode);
@@ -224,7 +230,7 @@ export function NotchWindow() {
   };
 
   const compact = view === "compact" || view === "peek";
-  const contentKey = `${view}-${view === "settings" ? "" : hasMedia}`;
+  const contentKey = `${view}-${view === "settings" || view === "shelf" ? "" : hasMedia}`;
   const label = compact
     ? `Top Notch${hasMedia ? (isPlaying ? ", playing" : ", paused") : ""}. Press Enter to expand.`
     : "Top Notch";
@@ -267,6 +273,8 @@ export function NotchWindow() {
           <NotchContent key={contentKey} w={size.w} h={size.h}>
             {view === "settings" ? (
               <SettingsView />
+            ) : view === "shelf" ? (
+              <ShelfView />
             ) : !hasMedia ? (
               <IdleView expanded={view === "expanded"} />
             ) : view === "expanded" ? (
@@ -278,7 +286,7 @@ export function NotchWindow() {
             )}
           </NotchContent>
         </AnimatePresence>
-        {view !== "settings" && !idleHidden && <VolumeHud full={compact} accent={accent} player={canVolume} />}
+        {view !== "settings" && view !== "shelf" && !idleHidden && <VolumeHud full={compact} accent={accent} player={canVolume} />}
       </motion.div>
     </div>
   );

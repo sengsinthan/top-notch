@@ -18,9 +18,10 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Monitor, Runtime, WebviewWindow};
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetWindowRect, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    GetCursorPos, GetSystemMetrics, GetWindowRect, SetWindowPos, HWND_TOPMOST, SM_SWAPBUTTON, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE,
 };
 
 pub const MAIN: &str = "main";
@@ -33,6 +34,11 @@ const CURSOR_POLL: Duration = Duration::from_millis(33);
 /// In follow-mouse mode, how long the pointer must stay on another monitor
 /// before the notch moves there (so sweeping across a monitor doesn't drag it along).
 const FOLLOW_DELAY: Duration = Duration::from_millis(350);
+/// How far the pill's shadow reaches past the hit rect (logical px): the window's
+/// margins (16 px at the sides, 22 below; see layout.ts) less the hit rect's own
+/// 6 px of padding.
+const SHADOW_X: f64 = 10.0;
+const SHADOW_BOTTOM: f64 = 16.0;
 
 /// Which monitor the notch is on.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -120,6 +126,20 @@ pub(crate) fn monitor_at(monitors: &[MonRect], point: (i32, i32)) -> Option<usiz
 /// Cursor position (physical screen px) → logical px relative to the window.
 pub(crate) fn to_window_logical(cursor: (i32, i32), origin: (i32, i32), scale: f64) -> (f64, f64) {
     ((cursor.0 - origin.0) as f64 / scale, (cursor.1 - origin.1) as f64 / scale)
+}
+
+/// The pill with its shadow, from the window's top edge down: left, top, right,
+/// bottom in physical px relative to the window. None for an empty hit rect.
+pub(crate) fn pill_region(hit: HitRect, scale: f64) -> Option<(i32, i32, i32, i32)> {
+    if hit.w <= 0.0 || hit.h <= 0.0 {
+        return None;
+    }
+    Some((
+        ((hit.x - SHADOW_X).max(0.0) * scale).floor() as i32,
+        0,
+        ((hit.x + hit.w + SHADOW_X) * scale).ceil() as i32,
+        ((hit.y + hit.h + SHADOW_BOTTOM) * scale).ceil() as i32,
+    ))
 }
 
 fn state<R: Runtime>(app: &AppHandle<R>) -> Option<PlacementInner> {
@@ -211,6 +231,23 @@ fn misplaced<R: Runtime>(window: &WebviewWindow<R>, p: &PlacementInner) -> bool 
     (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top) != (x, y, want.w, want.h)
 }
 
+/// Where the visible pill and its shadow are in the notch window (see
+/// `pill_region`); None while the notch is hidden or not laid out yet.
+pub fn pill_area<R: Runtime>(app: &AppHandle<R>) -> Option<(i32, i32, i32, i32)> {
+    let p = state(app)?;
+    p.origin?;
+    pill_region(p.hit?, p.display?.scale)
+}
+
+/// Whether the primary mouse button is held: the right one when the buttons are
+/// swapped (GetAsyncKeyState reads the physical buttons).
+pub fn primary_button_down() -> bool {
+    unsafe {
+        let vk = if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON };
+        (GetAsyncKeyState(vk.0 as i32) as u16 & 0x8000) != 0
+    }
+}
+
 /// The whole rectangle of the monitor the notch is on (physical px), used to
 /// decide whether a full-screen app covers it.
 pub fn notch_monitor<R: Runtime>(app: &AppHandle<R>) -> Option<MonRect> {
@@ -295,6 +332,9 @@ pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
         .name("cursor-watch".into())
         .spawn(move || {
             let mut inside_last: Option<bool> = None;
+            // The left button, at the last sample, and whether it was pressed over the pill.
+            let mut was_down = false;
+            let mut pressed_inside = false;
             // Follow mouse: since when the pointer has been on another monitor.
             let mut away_since: Option<Instant> = None;
             loop {
@@ -325,12 +365,16 @@ pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
                     continue;
                 };
                 let (x, y) = to_window_logical(pt, origin, display.scale);
-                let mut inside = hit.contains(x, y);
-                // Keep receiving input while a drag that started on the pill continues
-                // (e.g. scrubbing the progress bar past its end).
-                if !inside && button_down && inside_last == Some(true) {
-                    inside = true;
+                let in_rect = hit.contains(x, y);
+                if button_down && !was_down {
+                    pressed_inside = in_rect;
                 }
+                was_down = button_down;
+                // Keep receiving input while a drag that started on the pill continues
+                // (e.g. scrubbing the progress bar past its end, or dragging a file off
+                // the shelf). Not for a drag that started elsewhere and only passes over
+                // the pill (files dragged from Explorer): it must be let go as it leaves.
+                let inside = in_rect || (button_down && pressed_inside && inside_last == Some(true));
                 if inside_last != Some(inside) {
                     inside_last = Some(inside);
                     let _ = window.set_ignore_cursor_events(!inside);
@@ -469,5 +513,17 @@ mod tests {
         assert!(!hit.contains(93.9, 20.0));
         assert!(!hit.contains(200.0, 44.0));
         assert!(!hit.contains(200.0, 7.0));
+    }
+
+    #[test]
+    fn pill_region_takes_in_the_shadow() {
+        // The shelf (420×150) in a 452 px wide window with a 0 px gap: hit rect 10, 0, 432, 162.
+        let hit = HitRect { x: 10.0, y: 0.0, w: 432.0, h: 162.0 };
+        assert_eq!(pill_region(hit, 1.0), Some((0, 0, 452, 178)));
+        assert_eq!(pill_region(hit, 1.5), Some((0, 0, 678, 267)));
+        // A narrower pill keeps its shadow on both sides, from the top of the window.
+        let compact = HitRect { x: 88.0, y: 2.0, w: 276.0, h: 48.0 };
+        assert_eq!(pill_region(compact, 1.25), Some((97, 0, 468, 83)));
+        assert_eq!(pill_region(HitRect::default(), 1.0), None);
     }
 }

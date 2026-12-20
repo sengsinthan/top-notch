@@ -15,6 +15,8 @@ export const SIZES = {
   /** With the lyrics panel (current and next line) under the track. */
   expandedLyrics: { w: 420, h: 224 },
   expandedIdle: { w: 360, h: 112 },
+  /** Header + one row of file tiles (scrolls sideways). */
+  shelf: { w: 420, h: 150 },
   settings: { w: 420, h: 505 }, // Shortcuts with every shortcut flagged as used by another app (see SHORTCUT_WARN_HEIGHT)
 } satisfies Record<string, Size>;
 
@@ -53,14 +55,25 @@ export interface SizeOptions {
   shortcutWarnRows?: number;
   /** The expanded player shows its lyrics panel. */
   lyrics?: boolean;
+  /** Files are being dragged over a shelf that the drag opened from this view. */
+  dropFrom?: View | null;
 }
 
 export function pillSize(
   view: View,
   hasMedia: boolean,
   settingsTab: SettingsTab = "general",
-  { extraRows = 0, playerRows = 1, alertRows = 0, shortcutWarnRows = 0, lyrics = false }: SizeOptions = {},
+  options: SizeOptions = {},
 ): Size {
+  const { extraRows = 0, playerRows = 1, alertRows = 0, shortcutWarnRows = 0, lyrics = false, dropFrom = null } = options;
+  if (view === "shelf") {
+    if (dropFrom === null || dropFrom === "shelf") return SIZES.shelf;
+    // While the files are over it, the shelf covers all of the view it replaced:
+    // shrinking from under the pointer would end the drag over the notch (and the
+    // shelf, still empty, would give way to that view again, and so on).
+    const under = pillSize(dropFrom, hasMedia, settingsTab, options);
+    return { w: Math.max(SIZES.shelf.w, under.w), h: Math.max(SIZES.shelf.h, under.h) };
+  }
   if (view === "settings") {
     let extra = 0;
     if (settingsTab === "general") extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT;

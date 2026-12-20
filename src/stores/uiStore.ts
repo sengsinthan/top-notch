@@ -4,8 +4,8 @@ import type { DndMode } from "../utils/dnd";
 import { cleanBindings, DEFAULT_BINDINGS, type Bindings } from "../utils/shortcuts";
 import { cleanAccent, cleanTheme, type Accent, type Hue, type Theme } from "../utils/theme";
 
-/** `peek` is the short banner shown when the track changes while collapsed. */
-export type View = "compact" | "peek" | "expanded" | "settings";
+/** `peek` is the short banner shown when the track changes while collapsed; `shelf` holds dropped files. */
+export type View = "compact" | "peek" | "expanded" | "settings" | "shelf";
 export type NotchStyle = "island" | "notch";
 export type SettingsTab = "general" | "behaviour" | "players" | "alerts" | "shortcuts";
 

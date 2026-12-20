@@ -14,6 +14,23 @@ describe("settings size", () => {
     expect(pillSize("settings", true, "alerts", { extraRows: 2 }).h).toBe(SETTINGS_HEIGHT.alerts);
   });
 
+  it("the shelf has one size, with or without a track", () => {
+    expect(pillSize("shelf", true)).toEqual(SIZES.shelf);
+    expect(pillSize("shelf", false, "players", { lyrics: true })).toEqual(SIZES.shelf);
+    expect(MAX_PILL.w).toBeGreaterThanOrEqual(SIZES.shelf.w);
+    expect(MAX_PILL.h).toBeGreaterThanOrEqual(SIZES.shelf.h);
+  });
+
+  it("while files are dragged over it, the shelf covers the view it opened from", () => {
+    // Shrinking from under the pointer would end the drag, and an empty shelf would close again.
+    expect(pillSize("shelf", true, "general", { lyrics: true, dropFrom: "expanded" })).toEqual(SIZES.expandedLyrics);
+    expect(pillSize("shelf", true, "shortcuts", { dropFrom: "settings" })).toEqual(pillSize("settings", true, "shortcuts"));
+    // Smaller views: the shelf's own size.
+    expect(pillSize("shelf", true, "general", { dropFrom: "compact" })).toEqual(SIZES.shelf);
+    expect(pillSize("shelf", false, "general", { dropFrom: "expanded" })).toEqual(SIZES.shelf);
+    expect(pillSize("shelf", true, "general", { dropFrom: null })).toEqual(SIZES.shelf);
+  });
+
   it("other views ignore the tab", () => {
     expect(pillSize("expanded", true, "shortcuts")).toEqual(SIZES.expanded);
   });
