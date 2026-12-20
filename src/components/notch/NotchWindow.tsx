@@ -102,6 +102,7 @@ export function NotchWindow() {
   const dropFrom = useShelfStore((s) => (s.dropActive ? s.openedFrom : null));
   const size = pillSize(view, hasMedia, settingsTab, {
     extraRows: Number(updateRow) + Number(whatsNewRow),
+    distanceRow: settings.style === "island",
     playerRows,
     alertRows,
     shortcutWarnRows,

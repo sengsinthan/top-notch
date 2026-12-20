@@ -335,20 +335,24 @@
   background: rgb(var(--ink) / 0.14);
   color: var(--color-notch-fg);
 }
-.done-button {
+/* Closes Settings: a quiet circle as tall as the tab bar, so the tabs keep the room. */
+.settings-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
   height: 30px;
-  padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: var(--color-notch-fg);
-  color: var(--color-notch-solid);
-  font-size: 12px;
-  font-weight: 600;
+  background: rgb(var(--ink) / 0.06);
+  color: var(--color-notch-muted);
   outline: none;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-.done-button:hover {
-  background: color-mix(in srgb, var(--color-notch-fg) 88%, var(--color-notch-solid));
+.settings-close:hover {
+  background: rgb(var(--ink) / 0.12);
+  color: var(--color-notch-fg);
 }
 .settings-card {
   overflow: hidden;
@@ -431,7 +435,7 @@
   line-height: 1;
 }
 .settings-tabs button:focus-visible,
-.done-button:focus-visible,
+.settings-close:focus-visible,
 .value-button:focus-visible,
 .text-link:focus-visible {
   box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6);

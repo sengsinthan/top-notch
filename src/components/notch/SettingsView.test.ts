@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayOptions, dndHint, playerHint, shortcutInUse } from "./SettingsView";
+import { accentHint, displayOptions, dndHint, playerHint, shortcutInUse } from "./SettingsView";
 
 const displays = [
   { id: "\\\\.\\DISPLAY1", label: "Display 1 · 1920×1080", primary: true },
@@ -41,6 +41,14 @@ describe("playerHint", () => {
     expect(playerHint({ ...row, open: false })).toBe("Not open");
     expect(playerHint({ ...row, ignored: true })).toBe("Open, hidden from the notch");
     expect(playerHint({ ...row, open: false, ignored: true })).toBe("Hidden from the notch");
+  });
+});
+
+describe("accentHint", () => {
+  it("names the chosen accent under its label", () => {
+    expect(accentHint("artwork")).toBe("Artwork");
+    expect(accentHint("mono")).toBe("None");
+    expect(accentHint("blue")).toBe("Blue");
   });
 });
 

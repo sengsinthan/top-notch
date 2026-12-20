@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
+import { DISTANCE_ROW_HEIGHT, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
 import { SHORTCUT_ACTIONS } from "../../utils/shortcuts";
 
 describe("settings size", () => {
@@ -12,6 +12,14 @@ describe("settings size", () => {
     expect(pillSize("settings", true, "general", { extraRows: 1 }).h).toBe(SETTINGS_HEIGHT.general + UPDATE_ROW_HEIGHT);
     expect(pillSize("settings", true, "general", { extraRows: 2 }).h).toBe(SETTINGS_HEIGHT.general + 2 * UPDATE_ROW_HEIGHT);
     expect(pillSize("settings", true, "alerts", { extraRows: 2 }).h).toBe(SETTINGS_HEIGHT.alerts);
+  });
+
+  it("General grows by a row in Island style, for the distance from top", () => {
+    expect(pillSize("settings", true, "general", { distanceRow: true }).h).toBe(SETTINGS_HEIGHT.general + DISTANCE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "general", { distanceRow: true, extraRows: 1 }).h).toBe(
+      SETTINGS_HEIGHT.general + DISTANCE_ROW_HEIGHT + UPDATE_ROW_HEIGHT,
+    );
+    expect(pillSize("settings", true, "behaviour", { distanceRow: true }).h).toBe(SETTINGS_HEIGHT.behaviour);
   });
 
   it("the shelf has one size, with or without a track", () => {
@@ -59,7 +67,7 @@ describe("settings size", () => {
     expect(MAX_PILL.h).toBeGreaterThanOrEqual(
       Math.max(
         ...Object.values(SETTINGS_HEIGHT),
-        SETTINGS_HEIGHT.general + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT,
+        SETTINGS_HEIGHT.general + DISTANCE_ROW_HEIGHT + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.players + (MAX_PLAYER_ROWS - 1) * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.shortcuts + SHORTCUT_ACTIONS.length * SHORTCUT_WARN_HEIGHT,

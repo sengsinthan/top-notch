@@ -17,17 +17,20 @@ export const SIZES = {
   expandedIdle: { w: 360, h: 112 },
   /** Header + one row of file tiles (scrolls sideways). */
   shelf: { w: 420, h: 150 },
-  settings: { w: 420, h: 505 }, // Shortcuts with every shortcut flagged as used by another app (see SHORTCUT_WARN_HEIGHT)
+  settings: { w: 420, h: 510 }, // General in Island style with both update rows (the tallest tab)
 } satisfies Record<string, Size>;
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
-  general: 369, // 6 rows + footer; + UPDATE_ROW_HEIGHT per update row
-  behaviour: 287, // 4 rows; each row with a hint is UPDATE_ROW_HEIGHT
+  general: 358, // 3 cards (Notch style) + footer; + DISTANCE_ROW_HEIGHT for Island, + UPDATE_ROW_HEIGHT per update row
+  behaviour: 298, // 3 notch rows + gap + update checks; each row with a hint is UPDATE_ROW_HEIGHT
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
   alerts: 352, // 4 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
   shortcuts: 442, // switch + 7 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
 };
+
+/** General's "Distance from top" row, shown only in Island style. */
+export const DISTANCE_ROW_HEIGHT = 44;
 
 /** Height of one optional General row ("Update available", "Updated to …"). */
 export const UPDATE_ROW_HEIGHT = 54;
@@ -47,6 +50,8 @@ export const MARGIN_BOTTOM = 22;
 export interface SizeOptions {
   /** Optional rows showing on General (update ready, what's new). */
   extraRows?: number;
+  /** General shows "Distance from top" (Island style). */
+  distanceRow?: boolean;
   /** Rows on Players (at least one: "No players yet"). */
   playerRows?: number;
   /** Optional rows on Alerts (battery, quiet hours). */
@@ -65,7 +70,15 @@ export function pillSize(
   settingsTab: SettingsTab = "general",
   options: SizeOptions = {},
 ): Size {
-  const { extraRows = 0, playerRows = 1, alertRows = 0, shortcutWarnRows = 0, lyrics = false, dropFrom = null } = options;
+  const {
+    extraRows = 0,
+    distanceRow = false,
+    playerRows = 1,
+    alertRows = 0,
+    shortcutWarnRows = 0,
+    lyrics = false,
+    dropFrom = null,
+  } = options;
   if (view === "shelf") {
     if (dropFrom === null || dropFrom === "shelf") return SIZES.shelf;
     // While the files are over it, the shelf covers all of the view it replaced:
@@ -76,7 +89,9 @@ export function pillSize(
   }
   if (view === "settings") {
     let extra = 0;
-    if (settingsTab === "general") extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT;
+    if (settingsTab === "general") {
+      extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT + (distanceRow ? DISTANCE_ROW_HEIGHT : 0);
+    }
     if (settingsTab === "shortcuts") extra = Math.min(shortcutWarnRows, SHORTCUT_ACTIONS.length) * SHORTCUT_WARN_HEIGHT;
     if (settingsTab === "alerts") extra = Math.min(alertRows, 2) * UPDATE_ROW_HEIGHT;
     if (settingsTab === "players") extra = (Math.min(Math.max(playerRows, 1), MAX_PLAYER_ROWS) - 1) * UPDATE_ROW_HEIGHT;

@@ -17,7 +17,7 @@ import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
 import { ACCENTS, swatchColor, THEMES, type Accent, type Theme } from "../../utils/theme";
-import { CheckIcon } from "./icons";
+import { CheckIcon, CloseIcon } from "./icons";
 import {
   bindingText,
   boundElsewhere,
@@ -37,8 +37,9 @@ const TABS: Array<[SettingsTab, string]> = [
 ];
 
 /**
- * Settings in sections, one tab at a time: tabs and Done share the header, and
- * each section is one grouped card. The pill keeps one size for every tab.
+ * Settings in sections, one tab at a time: the tabs and a small close button
+ * share the header (the button stays small so the five tabs have room), and
+ * each section is made of grouped cards. The pill keeps one size for every tab.
  */
 export function SettingsView() {
   const tab = useUiStore((s) => s.settingsTab);
@@ -63,8 +64,14 @@ export function SettingsView() {
             </button>
           ))}
         </div>
-        <button type="button" className="done-button" onClick={() => setView("expanded")}>
-          Done
+        <button
+          type="button"
+          className="settings-close"
+          aria-label="Close settings"
+          title="Close (Esc)"
+          onClick={() => setView("expanded")}
+        >
+          <CloseIcon size={14} />
         </button>
       </div>
 
@@ -127,6 +134,7 @@ function GeneralSection() {
     }
   };
 
+  // Three groups: where the notch sits, how it looks, and the app itself.
   return (
     <>
       <Card>
@@ -143,37 +151,47 @@ function GeneralSection() {
         <Row label="Display">
           <DisplayPicker value={settings.display} onChange={(display) => update({ display })} />
         </Row>
-        <Row label="Distance from top" disabled={settings.style === "notch"}>
-          <input
-            type="range"
-            min={0}
-            max={32}
-            step={2}
-            value={settings.topOffset}
-            disabled={settings.style === "notch"}
-            aria-label="Distance from top"
-            className="range"
-            onChange={(e) => update({ topOffset: Number(e.target.value) })}
-          />
-          <span className="w-8 text-right text-[12px] tabular-nums text-notch-muted">{settings.topOffset}px</span>
-        </Row>
-        <Row label="Theme">
-          <Segmented<Theme> value={settings.theme} options={THEMES} onChange={(theme) => update({ theme })} />
-        </Row>
-        <Row label="Accent">
-          <AccentPicker value={settings.accent} theme={settings.theme} onChange={(accent) => update({ accent })} />
-        </Row>
-        <Row label="Launch at startup">
-          <Switch
-            checked={autostart ?? false}
-            disabled={autostart === null}
-            onChange={toggleAutostart}
-            label="Launch at startup"
-          />
-        </Row>
-        <WhatsNewRow />
-        <UpdateRow />
+        {/* A notch always touches the top edge, so only the island has a distance. */}
+        {settings.style === "island" && (
+          <Row label="Distance from top">
+            <input
+              type="range"
+              min={0}
+              max={32}
+              step={2}
+              value={settings.topOffset}
+              aria-label="Distance from top"
+              className="range"
+              onChange={(e) => update({ topOffset: Number(e.target.value) })}
+            />
+            <span className="w-8 text-right text-[12px] tabular-nums text-notch-muted">{settings.topOffset}px</span>
+          </Row>
+        )}
       </Card>
+      <div className="mt-3">
+        <Card>
+          <Row label="Theme">
+            <Segmented<Theme> value={settings.theme} options={THEMES} onChange={(theme) => update({ theme })} />
+          </Row>
+          <Row label="Accent" hint={accentHint(settings.accent)}>
+            <AccentPicker value={settings.accent} theme={settings.theme} onChange={(accent) => update({ accent })} />
+          </Row>
+        </Card>
+      </div>
+      <div className="mt-3">
+        <Card>
+          <Row label="Launch at startup">
+            <Switch
+              checked={autostart ?? false}
+              disabled={autostart === null}
+              onChange={toggleAutostart}
+              label="Launch at startup"
+            />
+          </Row>
+          <WhatsNewRow />
+          <UpdateRow />
+        </Card>
+      </div>
 
       <div className="mt-auto flex items-center gap-4 px-1 pt-2 text-[12px]">
         <span className="mr-auto text-notch-muted opacity-50">{version ? `v${version}` : ""}</span>
@@ -191,25 +209,32 @@ function GeneralSection() {
 function BehaviourSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
+  // How the notch behaves, then (apart, as it is about the app) update checks.
   return (
-    <Card>
-      <Row label="Expand on hover" hint="Open the player when the pointer rests on the notch">
-        <Switch checked={settings.expandOnHover} onChange={(v) => update({ expandOnHover: v })} label="Expand on hover" />
-      </Row>
-      <Row label="Collapse when pointer leaves" hint="Close the player shortly after the pointer moves away">
-        <Switch checked={settings.autoCollapse} onChange={(v) => update({ autoCollapse: v })} label="Collapse when pointer leaves" />
-      </Row>
-      <Row label="Hide when nothing is playing" hint="After 30 s paused, or when no player is open">
-        <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
-      </Row>
-      <Row label="Check for updates automatically" hint="At startup, every 6 hours and when Settings opens">
-        <Switch
-          checked={settings.checkForUpdates}
-          onChange={(v) => update({ checkForUpdates: v })}
-          label="Check for updates automatically"
-        />
-      </Row>
-    </Card>
+    <>
+      <Card>
+        <Row label="Expand on hover" hint="Open the player when the pointer rests on the notch">
+          <Switch checked={settings.expandOnHover} onChange={(v) => update({ expandOnHover: v })} label="Expand on hover" />
+        </Row>
+        <Row label="Collapse when pointer leaves" hint="Close the player shortly after the pointer moves away">
+          <Switch checked={settings.autoCollapse} onChange={(v) => update({ autoCollapse: v })} label="Collapse when pointer leaves" />
+        </Row>
+        <Row label="Hide when nothing is playing" hint="After 30 s paused, or when no player is open">
+          <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
+        </Row>
+      </Card>
+      <div className="mt-3">
+        <Card>
+          <Row label="Check for updates automatically" hint="At startup, every 6 hours and when Settings opens">
+            <Switch
+              checked={settings.checkForUpdates}
+              onChange={(v) => update({ checkForUpdates: v })}
+              label="Check for updates automatically"
+            />
+          </Row>
+        </Card>
+      </div>
+    </>
   );
 }
 
@@ -596,7 +621,6 @@ function Row({
   label,
   hint,
   warn,
-  disabled,
   dim,
   children,
 }: {
@@ -605,14 +629,12 @@ function Row({
   hint?: string;
   /** Shows the hint as a warning. */
   warn?: boolean;
-  /** Greyed out and not interactive. */
-  disabled?: boolean;
-  /** Greyed out only (e.g. a list that is switched off). */
+  /** Greyed out (e.g. a setting that is switched off); its control disables itself. */
   dim?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="settings-row" style={{ opacity: disabled || dim ? 0.4 : 1 }}>
+    <div className="settings-row" style={{ opacity: dim ? 0.4 : 1 }}>
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{label}</span>
         {hint && <span className={`settings-hint ${warn ? "settings-hint--warn" : ""}`}>{hint}</span>}
@@ -648,34 +670,35 @@ function Switch({
   );
 }
 
+/** The chosen accent's name, under the Accent label (the swatches fill the right side). */
+export function accentHint(accent: Accent): string {
+  return ACCENTS.find((x) => x.value === accent)?.label ?? "";
+}
+
 /**
- * Accent swatches with the choice's name beside them. Artwork shows the colour
- * taken from the song playing now; None is the theme's own colour.
+ * Accent swatches. Artwork shows the colour taken from the song playing now;
+ * None is the theme's own colour.
  */
 function AccentPicker({ value, theme, onChange }: { value: Accent; theme: Theme; onChange(a: Accent): void }) {
   const artworkHue = useUiStore((s) => s.artworkHue);
-  const name = ACCENTS.find((x) => x.value === value)?.label ?? "";
   return (
-    <div className="flex items-center gap-2.5">
-      <span className="text-[12px] text-notch-muted">{name}</span>
-      <div className="accent-picker" role="radiogroup" aria-label="Accent">
-        {ACCENTS.map(({ value: a, label }) => (
-          <button
-            key={a}
-            type="button"
-            role="radio"
-            aria-checked={value === a}
-            aria-label={label}
-            title={label}
-            className="accent-swatch"
-            data-accent={a}
-            style={{ background: swatchColor(a, theme, artworkHue) }}
-            onClick={() => onChange(a)}
-          >
-            {value === a && <CheckIcon size={10} />}
-          </button>
-        ))}
-      </div>
+    <div className="accent-picker" role="radiogroup" aria-label="Accent">
+      {ACCENTS.map(({ value: a, label }) => (
+        <button
+          key={a}
+          type="button"
+          role="radio"
+          aria-checked={value === a}
+          aria-label={label}
+          title={label}
+          className="accent-swatch"
+          data-accent={a}
+          style={{ background: swatchColor(a, theme, artworkHue) }}
+          onClick={() => onChange(a)}
+        >
+          {value === a && <CheckIcon size={10} />}
+        </button>
+      ))}
     </div>
   );
 }
