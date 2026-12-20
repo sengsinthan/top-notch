@@ -16,6 +16,7 @@ import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
+import { ACCENTS, swatchColor, THEMES, type Accent, type Theme } from "../../utils/theme";
 import {
   bindingText,
   boundElsewhere,
@@ -155,8 +156,11 @@ function GeneralSection() {
           />
           <span className="w-8 text-right text-[12px] tabular-nums text-notch-muted">{settings.topOffset}px</span>
         </Row>
-        <Row label="Tint with artwork colour">
-          <Switch checked={settings.tintFromArtwork} onChange={(v) => update({ tintFromArtwork: v })} label="Tint with artwork colour" />
+        <Row label="Theme">
+          <Segmented<Theme> value={settings.theme} options={THEMES} onChange={(theme) => update({ theme })} />
+        </Row>
+        <Row label="Accent">
+          <AccentPicker value={settings.accent} theme={settings.theme} onChange={(accent) => update({ accent })} />
         </Row>
         <Row label="Launch at startup">
           <Switch
@@ -633,6 +637,28 @@ function Switch({
     >
       <span className="switch-knob" />
     </button>
+  );
+}
+
+/** Accent swatches: the artwork's colour, none (the theme's own), or a fixed colour. */
+function AccentPicker({ value, theme, onChange }: { value: Accent; theme: Theme; onChange(a: Accent): void }) {
+  return (
+    <div className="accent-picker" role="radiogroup" aria-label="Accent">
+      {ACCENTS.map(({ value: a, label }) => (
+        <button
+          key={a}
+          type="button"
+          role="radio"
+          aria-checked={value === a}
+          aria-label={label}
+          title={label}
+          className="accent-swatch"
+          data-accent={a}
+          style={{ background: swatchColor(a, theme) }}
+          onClick={() => onChange(a)}
+        />
+      ))}
+    </div>
   );
 }
 

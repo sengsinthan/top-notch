@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from "react";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
+import { accentColor } from "../../utils/theme";
 import { useAutoUpdate } from "../../hooks/useAutoUpdate";
 import { useGlobalHotkeys } from "../../hooks/useGlobalHotkeys";
 import { useMediaSession } from "../../hooks/useMediaSession";
@@ -60,7 +61,8 @@ export function NotchWindow() {
   const isPlaying = useMediaStore((s) => s.state.status === "playing");
   const send = useMediaStore((s) => s.send);
   const artwork = useCurrentArtwork();
-  const accent = useArtworkColor(artwork, settings.tintFromArtwork);
+  const artworkHue = useArtworkColor(artwork, settings.accent === "artwork");
+  const accent = accentColor(settings.accent, settings.theme, artworkHue);
   const hovered = useUiStore((s) => s.hovered);
   const loaded = useMediaStore((s) => s.loaded);
   const sessionId = useMediaStore((s) => s.state.sessionId);
@@ -220,7 +222,7 @@ export function NotchWindow() {
     : "Top Notch";
 
   return (
-    <div className="notch-root" style={{ paddingTop: gap }}>
+    <div className="notch-root" data-theme={settings.theme} style={{ paddingTop: gap }}>
       <motion.div
         className="notch-pill"
         role={compact ? "button" : "group"}

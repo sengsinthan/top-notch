@@ -14,12 +14,12 @@ export const SIZES = {
   /** With the lyrics panel (current and next line) under the track. */
   expandedLyrics: { w: 420, h: 224 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 451 }, // Shortcuts with every row flagged "in use" (see SHORTCUT_WARN_HEIGHT)
+  settings: { w: 420, h: 477 }, // General with both update rows (see MAX_EXTRA_ROWS)
 } satisfies Record<string, Size>;
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
-  general: 324,
+  general: 369, // 6 rows + footer; + UPDATE_ROW_HEIGHT per update row
   behaviour: 287, // 4 rows; each row with a hint is UPDATE_ROW_HEIGHT
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
   alerts: 298, // 3 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours

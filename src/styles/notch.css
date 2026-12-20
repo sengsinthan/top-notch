@@ -1,3 +1,42 @@
+/* --- Themes (Settings → General → Theme) --------------------------------
+   Each sets the pill's palette. --ink is the colour, as an RGB triple, of the
+   faint overlays (cards, hovers, dividers): white on dark, black on light.
+   --color-notch-solid is the opaque background, for knobs and rings that sit
+   on top of the pill. */
+.notch-root {
+  --ink: 255 255 255;
+  --color-notch-solid: #090909;
+  --warn: #fcd34d;
+  --danger: #f87171;
+  --danger-soft: #fca5a5;
+  --scheme: dark;
+  --pill-shadow: 0 6px 16px rgb(0 0 0 / 0.38), 0 1px 3px rgb(0 0 0 / 0.3);
+}
+.notch-root[data-theme="glass"] {
+  /* See-through dark: the desktop shows through (Windows can't blur behind a
+     shaped pill, so it's tinted, not frosted). */
+  --color-notch: rgb(12 12 14 / 0.74);
+  --color-notch-2: rgb(255 255 255 / 0.08);
+  --color-notch-track: rgb(255 255 255 / 0.2);
+  --color-notch-solid: #141416;
+  --pill-shadow: 0 6px 16px rgb(0 0 0 / 0.28), inset 0 0 0 1px rgb(255 255 255 / 0.09);
+}
+.notch-root[data-theme="light"] {
+  --ink: 0 0 0;
+  --color-notch: #f4f4f5;
+  --color-notch-2: #e4e4e7;
+  --color-notch-fg: #0a0a0a;
+  --color-notch-muted: #52525b;
+  --color-notch-accent: #0a0a0a;
+  --color-notch-track: #d4d4d8;
+  --color-notch-solid: #f4f4f5;
+  --warn: #b45309;
+  --danger: #dc2626;
+  --danger-soft: #dc2626;
+  --scheme: light;
+  --pill-shadow: 0 6px 18px rgb(0 0 0 / 0.18), 0 1px 3px rgb(0 0 0 / 0.14), inset 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+
 /* Window root: fully transparent, the pill hangs from the top centre. */
 .notch-root {
   display: flex;
@@ -13,7 +52,7 @@
   overflow: hidden;
   background: var(--color-notch);
   color: var(--color-notch-fg);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.38), 0 1px 3px rgb(0 0 0 / 0.3);
+  box-shadow: var(--pill-shadow);
   cursor: default;
   outline: none;
   /* Keeps the rounded clip on the GPU layer during transforms. */
@@ -23,7 +62,7 @@
   cursor: pointer;
 }
 .notch-pill:focus-visible {
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55), 0 6px 16px rgb(0 0 0 / 0.38);
+  box-shadow: 0 0 0 2px rgb(var(--ink) / 0.55), var(--pill-shadow);
 }
 
 .notch-content {
@@ -116,7 +155,7 @@
   margin-left: -5.5px;
   margin-top: -5.5px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-notch-fg);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
   opacity: 0;
   transform: scale(0.5);
@@ -130,7 +169,7 @@
   transform: scale(1);
 }
 .progress:focus-visible {
-  outline: 2px solid rgb(255 255 255 / 0.5);
+  outline: 2px solid rgb(var(--ink) / 0.5);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -151,7 +190,7 @@
 }
 .control-button:hover:not(:disabled),
 .icon-button:hover {
-  background: rgb(255 255 255 / 0.09);
+  background: rgb(var(--ink) / 0.09);
 }
 .control-button:disabled {
   opacity: 0.3;
@@ -196,7 +235,7 @@
 .pill-button:focus-visible,
 .switch:focus-visible,
 .segmented button:focus-visible {
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6);
 }
 
 .session-chip {
@@ -217,7 +256,7 @@
 }
 .session-chip:hover:not(:disabled) {
   color: var(--color-notch-fg);
-  background: #222;
+  background: rgb(var(--ink) / 0.1);
 }
 .session-chip:disabled {
   cursor: default;
@@ -226,10 +265,10 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.25);
+  background: rgb(var(--ink) / 0.25);
 }
 .session-dot[data-active="true"] {
-  background: #fff;
+  background: var(--color-notch-fg);
 }
 
 .pill-button {
@@ -245,10 +284,10 @@
   cursor: pointer;
 }
 .pill-button:hover {
-  background: #262626;
+  background: rgb(var(--ink) / 0.12);
 }
 .pill-button.danger {
-  color: #fca5a5;
+  color: var(--danger-soft);
 }
 
 /* --- Settings: header tabs, grouped cards, rows ------------------------- */
@@ -258,7 +297,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 .settings-tabs button {
   flex: 1;
@@ -277,7 +316,7 @@
   color: var(--color-notch-fg);
 }
 .settings-tabs button[aria-selected="true"] {
-  background: rgb(255 255 255 / 0.14);
+  background: rgb(var(--ink) / 0.14);
   color: var(--color-notch-fg);
 }
 .done-button {
@@ -285,20 +324,20 @@
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #000;
+  background: var(--color-notch-fg);
+  color: var(--color-notch-solid);
   font-size: 12px;
   font-weight: 600;
   outline: none;
   cursor: pointer;
 }
 .done-button:hover {
-  background: #e5e5e5;
+  background: color-mix(in srgb, var(--color-notch-fg) 88%, var(--color-notch-solid));
 }
 .settings-card {
   overflow: hidden;
   border-radius: 14px;
-  background: rgb(255 255 255 / 0.05);
+  background: rgb(var(--ink) / 0.05);
 }
 .settings-row {
   display: flex;
@@ -307,10 +346,10 @@
   gap: 12px;
   min-height: 44px;
   padding: 9px 14px;
-  color: rgb(255 255 255 / 0.92);
+  color: rgb(var(--ink) / 0.92);
 }
 .settings-row + .settings-row {
-  border-top: 1px solid rgb(255 255 255 / 0.06);
+  border-top: 1px solid rgb(var(--ink) / 0.06);
 }
 .settings-hint {
   overflow: hidden;
@@ -318,16 +357,16 @@
   line-height: 15px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: rgb(255 255 255 / 0.45);
+  color: rgb(var(--ink) / 0.45);
 }
 .settings-hint--warn {
-  color: #fcd34d;
+  color: var(--warn);
 }
 .settings-card .segmented {
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 .settings-card .segmented button[aria-checked="true"] {
-  background: rgb(255 255 255 / 0.16);
+  background: rgb(var(--ink) / 0.16);
 }
 .value-button {
   display: flex;
@@ -357,7 +396,7 @@
   color: var(--color-notch-fg);
 }
 .text-link.danger:hover {
-  color: #fca5a5;
+  color: var(--danger-soft);
 }
 .kbd {
   display: inline-flex;
@@ -367,8 +406,8 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 6px;
-  background: rgb(255 255 255 / 0.09);
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.09);
+  box-shadow: inset 0 -1px 0 rgb(var(--ink) / 0.06);
   color: var(--color-notch-fg);
   font-family: inherit;
   font-size: 11px;
@@ -379,7 +418,7 @@
 .done-button:focus-visible,
 .value-button:focus-visible,
 .text-link:focus-visible {
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6);
 }
 
 /* --- Settings controls ----------------------------------------------- */
@@ -395,7 +434,7 @@
   transition: background-color 0.2s ease;
 }
 .switch[aria-checked="true"] {
-  background: #fff;
+  background: var(--color-notch-fg);
 }
 .switch:disabled {
   opacity: 0.4;
@@ -412,7 +451,7 @@
 }
 .switch[aria-checked="true"] .switch-knob {
   transform: translateX(14px);
-  background: var(--color-notch);
+  background: var(--color-notch-solid);
 }
 
 .segmented {
@@ -434,13 +473,13 @@
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 .segmented button[aria-checked="true"] {
-  background: #2e2e2e;
+  background: rgb(var(--ink) / 0.16);
   color: var(--color-notch-fg);
 }
 
 .range {
   width: 110px;
-  accent-color: #fff;
+  accent-color: var(--color-notch-fg);
 }
 
 /* --- Loading ---------------------------------------------------------- */
@@ -456,7 +495,7 @@
   50% { opacity: 1; transform: scale(1); }
 }
 .artwork-shimmer {
-  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.12) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, rgb(var(--ink) / 0.12) 50%, transparent 70%);
   background-size: 250% 100%;
   animation: shimmer 1.4s linear infinite;
 }
@@ -531,7 +570,7 @@
   height: 7px;
   border-radius: 50%;
   background: #3b82f6;
-  box-shadow: 0 0 0 2px var(--color-notch);
+  box-shadow: 0 0 0 2px var(--color-notch-solid);
 }
 .update-button {
   height: 24px;
@@ -549,7 +588,7 @@
   background: #2563eb;
 }
 .update-button:focus-visible {
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6);
 }
 .update-progress {
   display: block;
@@ -562,15 +601,15 @@
 .update-progress > span {
   display: block;
   height: 100%;
-  background: #fff;
+  background: var(--color-notch-fg);
   transform-origin: left;
   transition: transform 0.2s linear;
 }
 .spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgb(255 255 255 / 0.18);
-  border-top-color: rgb(255 255 255 / 0.8);
+  border: 2px solid rgb(var(--ink) / 0.18);
+  border-top-color: rgb(var(--ink) / 0.8);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -659,15 +698,15 @@
   max-height: 215px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+  scrollbar-color: rgb(var(--ink) / 0.2) transparent;
 }
 
 /* Battery warnings in the notch (low, very low). */
 .hud-warn {
-  color: #fcd34d;
+  color: var(--warn);
 }
 .hud-danger {
-  color: #f87171;
+  color: var(--danger);
 }
 
 /* Do Not Disturb: a small moon on the collapsed pill. */
@@ -682,16 +721,16 @@
   padding: 0 6px;
   border: 0;
   border-radius: 8px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   color: var(--color-notch-fg);
-  color-scheme: dark;
+  color-scheme: var(--scheme);
   font: inherit;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   outline: none;
 }
 .time-input:focus-visible {
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6);
 }
 
 /* Settings → Shortcuts: a shortcut you can click to record a new one. */
@@ -709,17 +748,17 @@
   transition: background-color 0.15s ease;
 }
 .shortcut-button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 .shortcut-button:disabled {
   cursor: default;
 }
 .shortcut-button:focus-visible {
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6);
 }
 .shortcut-button[data-recording="true"] {
   padding: 2px 10px;
-  background: rgb(255 255 255 / 0.12);
+  background: rgb(var(--ink) / 0.12);
 }
 .shortcut-prompt {
   color: var(--color-notch-muted);
@@ -750,16 +789,53 @@
   transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 .sleep-button:hover {
-  background: rgb(255 255 255 / 0.09);
+  background: rgb(var(--ink) / 0.09);
   color: var(--color-notch-fg);
   opacity: 1;
 }
 .sleep-button[data-on="true"] {
   margin-right: 0;
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(var(--ink) / 0.1);
   color: var(--color-notch-fg);
   opacity: 1;
 }
 .sleep-button:focus-visible {
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+  box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6);
+}
+
+/* Settings → General → Accent: a row of colour swatches. */
+.accent-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.accent-swatch {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.15);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.accent-swatch:hover {
+  transform: scale(1.1);
+}
+/* None: the theme's own colour, crossed through. */
+.accent-swatch[data-accent="mono"]::after {
+  content: "";
+  position: absolute;
+  inset: 8px 2px;
+  border-radius: 1px;
+  background: var(--color-notch-solid);
+  transform: rotate(-45deg);
+}
+.accent-swatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--color-notch-solid), 0 0 0 3.5px var(--color-notch-fg);
+}
+.accent-swatch:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-notch-solid), 0 0 0 3.5px rgb(var(--ink) / 0.6);
 }

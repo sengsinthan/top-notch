@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
+import type { Hue } from "../utils/theme";
 
-const cache = new Map<string, string>();
+const cache = new Map<string, Hue>();
 
 /**
- * A vivid accent colour sampled from the artwork (or null). The image is
- * drawn into an 12×12 canvas once per artwork, so this is cheap.
+ * The artwork's dominant vivid hue (or null); `accentColor` turns it into a
+ * colour for the theme. The image is drawn into an 12×12 canvas once per
+ * artwork, so this is cheap.
  */
-export function useArtworkColor(dataUrl: string | null, enabled: boolean): string | null {
-  const [color, setColor] = useState<string | null>(() => (dataUrl && cache.get(dataUrl)) || null);
+export function useArtworkColor(dataUrl: string | null, enabled: boolean): Hue | null {
+  const [color, setColor] = useState<Hue | null>(() => (dataUrl && cache.get(dataUrl)) || null);
 
   useEffect(() => {
     if (!enabled || !dataUrl) return setColor(null);
@@ -18,6 +20,7 @@ export function useArtworkColor(dataUrl: string | null, enabled: boolean): strin
     img.onload = () => {
       if (cancelled) return;
       const c = sample(img);
+      if (!c) return setColor(null);
       cache.set(dataUrl, c);
       if (cache.size > 16) cache.delete(cache.keys().next().value as string);
       setColor(c);
@@ -31,12 +34,12 @@ export function useArtworkColor(dataUrl: string | null, enabled: boolean): strin
   return enabled ? color : null;
 }
 
-function sample(img: HTMLImageElement): string {
+function sample(img: HTMLImageElement): Hue | null {
   const size = 12;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return "#ffffff";
+  if (!ctx) return null;
   ctx.drawImage(img, 0, 0, size, size);
   const { data } = ctx.getImageData(0, 0, size, size);
 
@@ -49,8 +52,7 @@ function sample(img: HTMLImageElement): string {
     r += pr * w; g += pg * w; b += pb * w; wsum += w;
   }
   const [h, s] = rgbToHs(r / wsum, g / wsum, b / wsum);
-  // Normalise to a readable accent on black.
-  return `hsl(${Math.round(h)} ${Math.round(Math.min(85, Math.max(35, s * 100)))}% 68%)`;
+  return { h, s };
 }
 
 function rgbToHs(r: number, g: number, b: number): [number, number] {

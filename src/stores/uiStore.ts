@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { DndMode } from "../utils/dnd";
 import { cleanBindings, DEFAULT_BINDINGS, type Bindings } from "../utils/shortcuts";
+import { cleanAccent, cleanTheme, type Accent, type Theme } from "../utils/theme";
 
 /** `peek` is the short banner shown when the track changes while collapsed. */
 export type View = "compact" | "peek" | "expanded" | "settings";
@@ -13,8 +14,10 @@ export interface Settings {
   style: NotchStyle;
   /** Gap above the island (logical px); ignored for the notch style. */
   topOffset: number;
-  /** Tint progress and waveform with the artwork's colour. */
-  tintFromArtwork: boolean;
+  /** The pill's palette. */
+  theme: Theme;
+  /** Colour of the progress bar, waveform and volume bar. */
+  accent: Accent;
   /** Collapse after the pointer leaves the expanded notch. */
   autoCollapse: boolean;
   /** Expand when hovering the compact pill. */
@@ -59,7 +62,8 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   style: "island",
   topOffset: 8,
-  tintFromArtwork: true,
+  theme: "black",
+  accent: "artwork",
   autoCollapse: true,
   expandOnHover: false,
   peekOnTrackChange: true,
@@ -152,6 +156,9 @@ export const useUiStore = create<UiStore>()(
             knownPlayers: nameList(saved?.knownPlayers),
             ignoredPlayers: nameList(saved?.ignoredPlayers),
             shortcuts: cleanBindings(saved?.shortcuts),
+            theme: cleanTheme(saved?.theme),
+            // Before themes, a switch chose between the artwork colour and none.
+            accent: cleanAccent(saved?.accent, (saved as { tintFromArtwork?: unknown } | undefined)?.tintFromArtwork),
             dndMode: (["off", "windows", "scheduled"] as const).includes(saved?.dndMode as DndMode)
               ? (saved?.dndMode as DndMode)
               : "off",
