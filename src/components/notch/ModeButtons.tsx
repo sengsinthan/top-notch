@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
-import type { ControlSupport, MediaCommand, RepeatMode } from "../../types/media";
+import type { MediaCommand, RepeatMode } from "../../types/media";
 import { RepeatIcon, ShuffleIcon } from "./icons";
 
 /** Repeat cycles off → all → this track → off, like most players. */
@@ -16,42 +16,67 @@ const REPEAT_LABEL: Record<RepeatMode, string> = {
   track: "Repeat: this track",
 };
 
-interface Props {
-  controls: ControlSupport;
-  shuffle: boolean | null;
-  repeat: RepeatMode | null;
-  onCommand(c: MediaCommand): void;
-}
-
 /** Same spring as the main transport buttons. */
 const SPRING = { type: "spring", stiffness: 500, damping: 30 } as const;
 
-/** Shuffle and repeat; each shows only when the player supports it. */
-export function ModeButtons({ controls, shuffle, repeat, onCommand }: Props) {
-  const mode = repeat ?? "none";
+interface ShuffleProps {
+  supported: boolean;
+  on: boolean | null;
+  onCommand(c: MediaCommand): void;
+}
+
+/** Left of "previous". Its slot is always there, so the controls never shift. */
+export function ShuffleButton({ supported, on, onCommand }: ShuffleProps) {
   return (
-    <AnimatePresence initial={false}>
-      {controls.shuffle && (
-        <ModeButton
-          key="shuffle"
-          label={shuffle ? "Shuffle: on" : "Shuffle: off"}
-          on={shuffle === true}
-          onClick={() => onCommand({ type: "shuffle", on: !shuffle })}
-        >
-          <ShuffleIcon size={15} />
-        </ModeButton>
-      )}
-      {controls.repeat && (
-        <ModeButton
-          key="repeat"
-          label={REPEAT_LABEL[mode]}
-          on={mode !== "none"}
-          onClick={() => onCommand({ type: "repeat", mode: nextRepeat(repeat) })}
-        >
-          <RepeatIcon size={15} one={mode === "track"} />
-        </ModeButton>
-      )}
-    </AnimatePresence>
+    <ModeSlot show={supported}>
+      <ModeButton
+        label={on ? "Shuffle: on" : "Shuffle: off"}
+        on={on === true}
+        onClick={() => onCommand({ type: "shuffle", on: !on })}
+      >
+        <ShuffleIcon size={14} />
+      </ModeButton>
+    </ModeSlot>
+  );
+}
+
+interface RepeatProps {
+  supported: boolean;
+  mode: RepeatMode | null;
+  onCommand(c: MediaCommand): void;
+}
+
+/** Right of "next". Its slot is always there, so the controls never shift. */
+export function RepeatButton({ supported, mode, onCommand }: RepeatProps) {
+  const m = mode ?? "none";
+  return (
+    <ModeSlot show={supported}>
+      <ModeButton label={REPEAT_LABEL[m]} on={m !== "none"} onClick={() => onCommand({ type: "repeat", mode: nextRepeat(mode) })}>
+        <RepeatIcon size={14} one={m === "track"} />
+      </ModeButton>
+    </ModeSlot>
+  );
+}
+
+/** A fixed-size space; the button fades in or out inside it when support changes. */
+function ModeSlot({ show, children }: { show: boolean; children: ReactNode }) {
+  return (
+    <div className="mode-slot">
+      <AnimatePresence initial={false}>
+        {show && (
+          <motion.div
+            key="b"
+            className="flex"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.6 }}
+            transition={SPRING}
+          >
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -64,11 +89,7 @@ function ModeButton({ label, on, onClick, children }: { label: string; on: boole
       aria-label={label}
       aria-pressed={on}
       title={label}
-      // Fades and scales in or out when the player gains or loses support.
-      initial={{ opacity: 0, scale: 0.6 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.6 }}
-      whileHover={{ scale: 1.08 }}
+      // Press feedback only: growing on hover made neighbouring buttons wobble.
       whileTap={{ scale: 0.86 }}
       transition={SPRING}
       onClick={(e) => {

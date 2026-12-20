@@ -3,7 +3,7 @@ import { usePlayback } from "../../hooks/usePlayback";
 import { useMediaStore } from "../../stores/mediaStore";
 import { AlbumArtwork } from "./AlbumArtwork";
 
-import { ModeButtons } from "./ModeButtons";
+import { RepeatButton, ShuffleButton } from "./ModeButtons";
 import { SettingsButton } from "./SettingsButton";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
@@ -40,7 +40,8 @@ export function ExpandedView({ artwork, accent }: Props) {
         </div>
       </div>
 
-      <div className="mt-3.5">
+      {/* Fixed 16 px (its text line is 16.5) so the row below sits on whole pixels. */}
+      <div className="mt-3.5 h-4">
         <ProgressBar
           positionMs={positionMs}
           durationMs={durationMs}
@@ -55,11 +56,12 @@ export function ExpandedView({ artwork, accent }: Props) {
         <div className="absolute left-0 flex items-center">
           <SessionChip />
         </div>
-        <PlaybackControls playing={isPlaying} controls={state.controls} onCommand={send} />
-        <div className="absolute right-0 flex items-center">
-          <ModeButtons controls={state.controls} shuffle={state.shuffle} repeat={state.repeat} onCommand={send} />
-          <SettingsButton className="" />
+        <div className="flex items-center gap-2">
+          <ShuffleButton supported={state.controls.shuffle} on={state.shuffle} onCommand={send} />
+          <PlaybackControls playing={isPlaying} controls={state.controls} onCommand={send} />
+          <RepeatButton supported={state.controls.repeat} mode={state.repeat} onCommand={send} />
         </div>
+        <SettingsButton className="absolute right-0" />
       </div>
 
       <AnimatePresence>
@@ -115,7 +117,7 @@ function SessionChip() {
         cycle();
       }}
     >
-      <span className="max-w-[80px] truncate">{appName}</span>
+      <span className="max-w-[52px] truncate">{appName}</span>
       {multiple && (
         <span className="flex gap-[3px]" aria-hidden="true">
           {sessions.map((s) => (

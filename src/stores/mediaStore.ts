@@ -22,6 +22,34 @@ const EMPTY: MediaState = {
 
 const ARTWORK_CACHE = 4;
 
+/** How long a shuffle/repeat click stays on screen while the player catches up. */
+export const HOLD_MS = 2000;
+
+export interface HeldModes {
+  shuffle?: { value: boolean; until: number };
+  repeat?: { value: MediaState["repeat"]; until: number };
+}
+
+/**
+ * Players often report the old shuffle/repeat once more right after a change,
+ * which made the button flicker back. A clicked value is kept until the player
+ * confirms it or HOLD_MS passes. Confirmed or expired holds are dropped from `held`.
+ */
+export function withHeldModes(state: MediaState, held: HeldModes, now: number): MediaState {
+  let out = state;
+  if (held.shuffle) {
+    if (now >= held.shuffle.until || state.shuffle === held.shuffle.value) delete held.shuffle;
+    else out = { ...out, shuffle: held.shuffle.value };
+  }
+  if (held.repeat) {
+    if (now >= held.repeat.until || state.repeat === held.repeat.value) delete held.repeat;
+    else out = { ...out, repeat: held.repeat.value };
+  }
+  return out;
+}
+
+const held: HeldModes = {};
+
 interface MediaStore {
   /** False until the first snapshot from the backend arrives. */
   loaded: boolean;
@@ -45,9 +73,9 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
 
   applySnapshot: (s) => {
     if (s.artwork) get().addArtwork(s.artwork);
-    set({ loaded: true, state: s.state });
+    set({ loaded: true, state: withHeldModes(s.state, held, Date.now()) });
   },
-  applyState: (state) => set({ loaded: true, state }),
+  applyState: (state) => set({ loaded: true, state: withHeldModes(state, held, Date.now()) }),
   addArtwork: (a) =>
     set((st) => ({
       artworks: [a, ...st.artworks.filter((x) => x.id !== a.id)].slice(0, ARTWORK_CACHE),
@@ -68,8 +96,10 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
         },
       });
     } else if (command.type === "shuffle") {
+      held.shuffle = { value: command.on, until: now + HOLD_MS };
       set({ state: { ...prev, shuffle: command.on } });
     } else if (command.type === "repeat") {
+      held.repeat = { value: command.mode, until: now + HOLD_MS };
       set({ state: { ...prev, repeat: command.mode } });
     } else if (command.type === "seek" && prev.timeline) {
       set({
@@ -77,6 +107,9 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
       });
     }
     const fail = (message: string) => {
+      // The player said no: show what it really has.
+      delete held.shuffle;
+      delete held.repeat;
       set({ commandError: message });
       window.setTimeout(() => {
         if (get().commandError === message) set({ commandError: null });

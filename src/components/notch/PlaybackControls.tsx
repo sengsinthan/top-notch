@@ -12,7 +12,7 @@ interface Props {
 export function PlaybackControls({ playing, controls, onCommand }: Props) {
   const canToggle = controls.toggle || (playing ? controls.pause : controls.play);
   return (
-    <div className="flex items-center justify-center gap-5">
+    <div className="flex items-center justify-center gap-4">
       <ControlButton label="Previous track" disabled={!controls.previous} onClick={() => onCommand({ type: "previous" })}>
         <PreviousIcon size={24} />
       </ControlButton>

@@ -30,6 +30,9 @@
   position: absolute;
   top: 0;
   left: 50%;
+  /* Its own layer: the zoom-in when a view opens scales one finished image,
+     instead of redrawing thin icons every frame (which made them shimmer). */
+  will-change: transform, opacity;
 }
 
 /* --- Waveform -------------------------------------------------------- */
@@ -164,18 +167,26 @@
 }
 
 /* Shuffle / repeat: white with a dot underneath when on (both animate). */
+.mode-slot {
+  display: flex;
+  width: 28px;
+  height: 28px;
+}
 .mode-button {
   position: relative;
+  width: 28px;
+  height: 28px;
 }
 .mode-button[data-on="true"] {
   color: var(--color-notch-fg);
 }
+/* Whole-pixel size and position (28 px button), so it doesn't shimmer. */
 .mode-dot {
   position: absolute;
   bottom: 3px;
-  left: calc(50% - 1.5px);
-  width: 3px;
-  height: 3px;
+  left: 12px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: var(--color-notch-fg);
 }
