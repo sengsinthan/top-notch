@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent, type CSSProperties, type ReactNode } from "react";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { accentColor } from "../../utils/theme";
 import { useAutoUpdate } from "../../hooks/useAutoUpdate";
@@ -260,15 +260,7 @@ export function NotchWindow() {
         onWheel={onWheel}
       >
         <AnimatePresence initial={false}>
-          <motion.div
-            key={contentKey}
-            className="notch-content"
-            style={{ width: size.w, height: size.h, x: "-50%" }}
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12, ease: "easeOut" } }}
-            transition={{ duration: 0.32, delay: 0.06, ease: EASE_OUT }}
-          >
+          <NotchContent key={contentKey} w={size.w} h={size.h}>
             {view === "settings" ? (
               <SettingsView />
             ) : !hasMedia ? (
@@ -280,10 +272,34 @@ export function NotchWindow() {
             ) : (
               <CompactView artwork={artwork} accent={accent} />
             )}
-          </motion.div>
+          </NotchContent>
         </AnimatePresence>
         {view !== "settings" && !idleHidden && <VolumeHud full={compact} accent={accent} player={canVolume} />}
       </motion.div>
     </div>
+  );
+}
+
+/**
+ * One view inside the pill: zooms in when it opens, out when it leaves. It's a
+ * GPU layer only while animating (see .notch-content in notch.css), so it is
+ * drawn sharp once it settles.
+ */
+function NotchContent({ w, h, children }: { w: number; h: number; children: ReactNode }) {
+  const [animating, setAnimating] = useState(true);
+  return (
+    <motion.div
+      className="notch-content"
+      data-animating={animating}
+      style={{ width: w, height: h }}
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12, ease: "easeOut" } }}
+      transition={{ duration: 0.32, delay: 0.06, ease: EASE_OUT }}
+      onAnimationStart={() => setAnimating(true)}
+      onAnimationComplete={() => setAnimating(false)}
+    >
+      {children}
+    </motion.div>
   );
 }

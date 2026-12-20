@@ -70,12 +70,19 @@
   box-shadow: 0 0 0 2px rgb(var(--ink) / 0.55), var(--pill-shadow);
 }
 
+/* Centred by layout, not translateX(-50%): a half-pixel offset at 125% or
+   150% display scaling made text and thin icons blurry. */
 .notch-content {
   position: absolute;
   top: 0;
-  left: 50%;
-  /* Its own layer: the zoom-in when a view opens scales one finished image,
-     instead of redrawing thin icons every frame (which made them shimmer). */
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+}
+/* Its own layer only while the zoom-in runs (one finished image is scaled,
+   instead of redrawing thin icons every frame, which made them shimmer).
+   Kept afterwards, Chrome showed the image it drew mid-zoom: soft text. */
+.notch-content[data-animating="true"] {
   will-change: transform, opacity;
 }
 
@@ -839,21 +846,15 @@
 /* None: a ring in the theme's own colour. */
 .accent-swatch[data-accent="mono"] {
   background: transparent !important;
-  box-shadow: inset 0 0 0 1.5px var(--color-notch-fg);
+  box-shadow: inset 0 0 0 2px var(--color-notch-fg);
   color: var(--color-notch-fg);
 }
 .accent-swatch[aria-checked="true"] {
-  box-shadow: 0 0 0 2px var(--color-notch-solid), 0 0 0 3.5px rgb(var(--ink) / 0.55);
+  box-shadow: 0 0 0 2px var(--color-notch-solid), 0 0 0 4px rgb(var(--ink) / 0.55);
 }
 .accent-swatch[data-accent="mono"][aria-checked="true"] {
-  box-shadow: inset 0 0 0 1.5px var(--color-notch-fg), 0 0 0 2px var(--color-notch-solid), 0 0 0 3.5px rgb(var(--ink) / 0.55);
+  box-shadow: inset 0 0 0 2px var(--color-notch-fg), 0 0 0 2px var(--color-notch-solid), 0 0 0 4px rgb(var(--ink) / 0.55);
 }
 .accent-swatch:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-notch-solid), 0 0 0 3.5px rgb(var(--ink) / 0.8);
-}
-.accent-swatch svg {
-  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.35));
-}
-.accent-swatch[data-accent="mono"] svg {
-  filter: none;
+  box-shadow: 0 0 0 2px var(--color-notch-solid), 0 0 0 4px rgb(var(--ink) / 0.8);
 }
