@@ -4,12 +4,14 @@ import {
   getAutostart,
   hideNotch,
   listDisplays,
+  openReleaseNotes,
   quitApp,
   setAutostart,
   type DisplayInfo,
 } from "../../services/windowService";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
 import { showsUpdateRow, useUpdateStore, type UpdateStore } from "../../stores/updateStore";
+import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 
 const TABS: Array<[SettingsTab, string]> = [
   ["general", "General"],
@@ -148,6 +150,7 @@ function GeneralSection() {
             label="Launch at startup"
           />
         </Row>
+        <WhatsNewRow />
         <UpdateRow />
       </Card>
 
@@ -208,6 +211,13 @@ function AlertsSection() {
           label="Show system volume changes"
         />
       </Row>
+      <Row label="Caps Lock and Num Lock" hint="When either is turned on or off">
+        <Switch
+          checked={settings.showLockKeys}
+          onChange={(v) => update({ showLockKeys: v })}
+          label="Show Caps Lock and Num Lock"
+        />
+      </Row>
     </Card>
   );
 }
@@ -222,6 +232,29 @@ export function updateHint(s: Pick<UpdateStore, "status" | "version" | "progress
     default:
       return s.error ?? `Version ${s.version} is ready to install`;
   }
+}
+
+/**
+ * After an update: "Updated to v1.4.0 · What's new". Counts as seen when
+ * Settings closes (see useWhatsNew) or the link is clicked, so it shows once.
+ */
+function WhatsNewRow() {
+  const version = useWhatsNewVersion();
+  if (version === null) return null;
+  return (
+    <Row label={`Updated to v${version}`} hint="See what changed in this version">
+      <button
+        type="button"
+        className="value-button"
+        onClick={() => {
+          void openReleaseNotes(version).catch((e) => console.error("open release notes failed", e));
+          markWhatsNewSeen();
+        }}
+      >
+        What’s new
+      </button>
+    </Row>
+  );
 }
 
 /** Only while a new version is on offer, downloading or installing. */

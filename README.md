@@ -17,16 +17,18 @@ and Zustand.
 | Play / pause | Play button, or Space / K while the notch is focused |
 | Previous / next | Buttons (disabled when the player doesn't support them) |
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
+| Shuffle / repeat | The two buttons left of the gear in the expanded notch; white with a dot when on. Repeat cycles off → all → this track. Shown only when the player supports them |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
 | Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch. Settings → Keyboard shortcuts turns them off; if another app already uses one, Settings says which |
-| System volume | When the Windows volume or mute changes (volume keys, the taskbar flyout, another app), the notch shows the new level for a moment. Settings → Show system volume changes |
+| System volume | When the Windows volume or mute changes (volume keys, the taskbar flyout, another app), the notch shows the new level for a moment. Settings → Alerts → System volume |
+| Caps Lock / Num Lock | Turning either on or off shows it in the notch for a moment. Settings → Alerts → Caps Lock and Num Lock |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Settings | Gear button, or tray icon → Settings…, in four tabs: **General** (style, display, distance from top, artwork tint, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing), **Alerts** (new song, system volume) and **Shortcuts** (turn them on or off, the full list, and any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
-| Updates | Top Notch checks GitHub for a new version at startup and once a day (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch |
+| Updates | Top Notch checks GitHub for a new version at startup and once a day (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
 ## Development
 

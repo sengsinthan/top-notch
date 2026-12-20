@@ -147,6 +147,26 @@ export interface SystemVolume {
   muted: boolean;
 }
 
+export interface LockKeyChange {
+  key: "capsLock" | "numLock";
+  on: boolean;
+}
+
+/** Opens the GitHub release notes for a version in the browser. */
+export async function openReleaseNotes(version: string): Promise<void> {
+  if (!inTauri) {
+    window.open(`https://github.com/sengsinthan/top-notch/releases/tag/v${version}`, "_blank", "noopener");
+    return;
+  }
+  await invoke("open_release_notes", { version });
+}
+
+/** Caps Lock or Num Lock was turned on or off. */
+export async function onLockKey(cb: (c: LockKeyChange) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<LockKeyChange>("system://lock-key", (e) => cb(e.payload));
+}
+
 /** The system (default output device) volume or mute changed. */
 export async function onSystemVolume(cb: (v: SystemVolume) => void): Promise<UnlistenFn> {
   if (!inTauri) return () => {};

@@ -14,6 +14,8 @@ function art(hue: number): string {
 }
 
 let index = 0;
+let shuffle = false;
+let repeat: "none" | "track" | "list" = "none";
 let playing = true;
 let position = 30_000;
 let capturedAt = Date.now();
@@ -40,7 +42,9 @@ function state(): MediaState {
     artworkId: `mock-${index}`,
     status: playing ? "playing" : "paused",
     playbackRate: 1,
-    controls: { play: true, pause: true, toggle: true, next: true, previous: true, seek: true },
+    controls: { play: true, pause: true, toggle: true, next: true, previous: true, seek: true, shuffle: true, repeat: true },
+    shuffle,
+    repeat,
     timeline: { positionMs: Math.min(current(), t.durationMs), durationMs: t.durationMs, capturedAtMs: Date.now() },
     sessions: [{ id: "mock", appName: "Mock Player", isPlaying: playing }],
   };
@@ -80,6 +84,12 @@ export const mockBackend: MediaBackend = {
         return true;
       case "seek":
         setPos(c.positionMs);
+        break;
+      case "shuffle":
+        shuffle = c.on;
+        break;
+      case "repeat":
+        repeat = c.mode;
         break;
     }
     push();

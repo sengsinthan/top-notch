@@ -48,9 +48,10 @@ const tauriBackend: UpdateBackend = {
 /**
  * DEV-ONLY, in a plain browser (`pnpm dev`): add `?mockUpdate` to the URL to
  * pretend 9.9.9 is available, so the update UI can be seen without a release.
+ * `?mockVersion=1.4.0` sets the running version (e.g. to see "What's new").
  */
 const mockBackend: UpdateBackend = {
-  currentVersion: async () => "dev",
+  currentVersion: async () => new URLSearchParams(location.search).get("mockVersion") ?? "dev",
   async check() {
     await new Promise((r) => setTimeout(r, 600));
     if (!new URLSearchParams(location.search).has("mockUpdate")) return null;

@@ -71,3 +71,36 @@ export const VolumeIcon = ({ level, ...p }: P & { level: number }) => (
     )}
   </Svg>
 );
+
+export const ShuffleIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M16 3h5v5" />
+    <path d="M4 20 21 3" />
+    <path d="M21 16v5h-5" />
+    <path d="m15 15 6 6" />
+    <path d="M4 4l5 5" />
+  </Svg>
+);
+
+/** Repeat; with `one`, a small 1 in the middle (repeat this track). */
+export const RepeatIcon = ({ one, ...p }: P & { one?: boolean }) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="m17 2 4 4-4 4" />
+    <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+    <path d="m7 22-4-4 4-4" />
+    <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+    {one && <path d="M11 10.5 12.5 9.5V14.5" strokeWidth={1.8} />}
+  </Svg>
+);
+
+/** A key cap: an up arrow for Caps Lock, "1" for Num Lock; dimmed when off. */
+export const LockKeyIcon = ({ lockKey, on, ...p }: P & { lockKey: "capsLock" | "numLock"; on: boolean }) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" opacity={on ? 1 : 0.55}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    {lockKey === "capsLock" ? (
+      <path d="M12 7.5 8 12h2.4v3.5h3.2V12H16Z" />
+    ) : (
+      <path d="M10.5 9.2 12.5 7.8v8.4" />
+    )}
+  </Svg>
+);

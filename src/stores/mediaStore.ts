@@ -13,7 +13,9 @@ const EMPTY: MediaState = {
   artworkId: null,
   status: "closed",
   playbackRate: 1,
-  controls: { play: false, pause: false, toggle: false, next: false, previous: false, seek: false },
+  controls: { play: false, pause: false, toggle: false, next: false, previous: false, seek: false, shuffle: false, repeat: false },
+  shuffle: null,
+  repeat: null,
   timeline: null,
   sessions: [],
 };
@@ -65,6 +67,10 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
           timeline: prev.timeline && { ...prev.timeline, positionMs: pos, capturedAtMs: now },
         },
       });
+    } else if (command.type === "shuffle") {
+      set({ state: { ...prev, shuffle: command.on } });
+    } else if (command.type === "repeat") {
+      set({ state: { ...prev, repeat: command.mode } });
     } else if (command.type === "seek" && prev.timeline) {
       set({
         state: { ...prev, timeline: { ...prev.timeline, positionMs: command.positionMs, capturedAtMs: now } },

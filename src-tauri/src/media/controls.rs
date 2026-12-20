@@ -2,11 +2,13 @@
 //! whether the target app accepted the request; apps may reject or ignore it.
 
 use serde::Deserialize;
+use windows::Media::MediaPlaybackAutoRepeatMode as WinRepeat;
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as WinStatus,
 };
 
+use super::models::RepeatMode;
 use super::session::wait;
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -19,6 +21,8 @@ pub enum Command {
     Previous,
     /// Absolute position in milliseconds from the start of the track.
     Seek { position_ms: f64 },
+    Shuffle { on: bool },
+    Repeat { mode: RepeatMode },
 }
 
 pub fn execute(session: &Session, command: Command) -> Result<bool, String> {
@@ -63,7 +67,27 @@ pub fn execute(session: &Session, command: Command) -> Result<bool, String> {
             let ticks = start + (position_ms.max(0.0) * 10_000.0) as i64;
             session.TryChangePlaybackPositionAsync(ticks)
         }
+        Command::Shuffle { on } => {
+            if !enabled(controls.IsShuffleEnabled()) {
+                return Ok(false);
+            }
+            session.TryChangeShuffleActiveAsync(on)
+        }
+        Command::Repeat { mode } => {
+            if !enabled(controls.IsRepeatEnabled()) {
+                return Ok(false);
+            }
+            session.TryChangeAutoRepeatModeAsync(to_win_repeat(mode))
+        }
     };
 
     op.and_then(wait).map_err(|e| e.message())
+}
+
+fn to_win_repeat(mode: RepeatMode) -> WinRepeat {
+    match mode {
+        RepeatMode::None => WinRepeat::None,
+        RepeatMode::Track => WinRepeat::Track,
+        RepeatMode::List => WinRepeat::List,
+    }
 }

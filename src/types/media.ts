@@ -2,6 +2,8 @@
 
 export type PlaybackStatus = "closed" | "opened" | "changing" | "stopped" | "playing" | "paused";
 
+export type RepeatMode = "none" | "track" | "list";
+
 export interface TrackInfo {
   title: string;
   artist: string;
@@ -15,6 +17,8 @@ export interface ControlSupport {
   next: boolean;
   previous: boolean;
   seek: boolean;
+  shuffle: boolean;
+  repeat: boolean;
 }
 
 /** Position observed at `capturedAtMs` (Unix ms); extrapolate while playing. */
@@ -41,6 +45,9 @@ export interface MediaState {
   status: PlaybackStatus;
   playbackRate: number;
   controls: ControlSupport;
+  /** null when the player doesn't report it. */
+  shuffle: boolean | null;
+  repeat: RepeatMode | null;
   timeline: Timeline | null;
   sessions: SessionSummary[];
 }
@@ -61,4 +68,6 @@ export type MediaCommand =
   | { type: "toggle" }
   | { type: "next" }
   | { type: "previous" }
-  | { type: "seek"; positionMs: number };
+  | { type: "seek"; positionMs: number }
+  | { type: "shuffle"; on: boolean }
+  | { type: "repeat"; mode: RepeatMode };

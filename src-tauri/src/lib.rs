@@ -1,4 +1,6 @@
 mod hotkeys;
+mod lock_keys;
+mod release_notes;
 pub mod media;
 mod system_volume;
 mod visibility;
@@ -69,6 +71,7 @@ pub fn run() {
             build_tray(&handle)?;
             media::init(&handle);
             system_volume::watch(handle.clone());
+            lock_keys::watch(handle.clone());
             window::watch_display(handle.clone());
             window::watch_cursor(handle.clone());
             visibility::watch_fullscreen(handle);
@@ -95,6 +98,7 @@ pub fn run() {
             visibility::hide_notch,
             hotkeys::set_hotkeys,
             hotkeys::focus_notch,
+            release_notes::open_release_notes,
             window::quit_app,
         ])
         .build(tauri::generate_context!())

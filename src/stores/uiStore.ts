@@ -27,6 +27,10 @@ export interface Settings {
   globalHotkeys: boolean;
   /** Show the system volume in the notch when it changes. */
   showSystemVolume: boolean;
+  /** Show Caps Lock / Num Lock turning on or off. */
+  showLockKeys: boolean;
+  /** The last version whose "What's new" was seen; null until the first launch records it. */
+  lastSeenVersion: string | null;
   /** Look for a new release on GitHub at startup and about once a day. */
   checkForUpdates: boolean;
 }
@@ -42,6 +46,8 @@ export const DEFAULT_SETTINGS: Settings = {
   display: "primary",
   globalHotkeys: true,
   showSystemVolume: true,
+  showLockKeys: true,
+  lastSeenVersion: null,
   checkForUpdates: true,
 };
 
@@ -84,10 +90,18 @@ export const useUiStore = create<UiStore>()(
       name: "top-notch.settings",
       version: 1,
       partialize: (s) => ({ settings: s.settings }),
-      merge: (persisted, current) => ({
-        ...current,
-        settings: { ...DEFAULT_SETTINGS, ...((persisted as Partial<UiStore>)?.settings ?? {}) },
-      }),
+      merge: (persisted, current) => {
+        const saved = (persisted as Partial<UiStore> | undefined)?.settings;
+        return {
+          ...current,
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...(saved ?? {}),
+            // Saved before "What's new" existed: an update, so announce it.
+            lastSeenVersion: saved ? (saved.lastSeenVersion ?? "0.0.0") : null,
+          },
+        };
+      },
     },
   ),
 );

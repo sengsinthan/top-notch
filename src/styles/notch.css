@@ -162,6 +162,25 @@
 .icon-button:hover {
   color: var(--color-notch-fg);
 }
+
+/* Shuffle / repeat: white with a dot underneath when on. */
+.mode-button {
+  position: relative;
+}
+.mode-button[data-on="true"] {
+  color: var(--color-notch-fg);
+}
+.mode-button[data-on="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: currentColor;
+}
 .control-button:focus-visible,
 .icon-button:focus-visible,
 .session-chip:focus-visible,

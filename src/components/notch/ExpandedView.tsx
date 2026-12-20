@@ -3,6 +3,7 @@ import { usePlayback } from "../../hooks/usePlayback";
 import { useMediaStore } from "../../stores/mediaStore";
 import { AlbumArtwork } from "./AlbumArtwork";
 
+import { ModeButtons } from "./ModeButtons";
 import { SettingsButton } from "./SettingsButton";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
@@ -55,7 +56,10 @@ export function ExpandedView({ artwork, accent }: Props) {
           <SessionChip />
         </div>
         <PlaybackControls playing={isPlaying} controls={state.controls} onCommand={send} />
-        <SettingsButton className="absolute right-0" />
+        <div className="absolute right-0 flex items-center">
+          <ModeButtons controls={state.controls} shuffle={state.shuffle} repeat={state.repeat} onCommand={send} />
+          <SettingsButton className="" />
+        </div>
       </div>
 
       <AnimatePresence>

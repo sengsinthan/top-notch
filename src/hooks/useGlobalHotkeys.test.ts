@@ -8,7 +8,7 @@ import { runHotkey } from "./useGlobalHotkeys";
 
 type MediaStoreSend = (c: MediaCommand) => Promise<void>;
 
-const allControls = { play: true, pause: true, toggle: true, next: true, previous: false, seek: true };
+const allControls = { play: true, pause: true, toggle: true, next: true, previous: false, seek: true, shuffle: true, repeat: true };
 
 function withPlayer(sessionId: string | null) {
   const prev = useMediaStore.getState();

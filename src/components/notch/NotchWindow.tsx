@@ -17,7 +17,9 @@ import {
 } from "../../services/windowService";
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
 import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
+import { useLockKeyStore } from "../../stores/lockKeyStore";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
+import { useWhatsNew, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 import { STEP, useVolumeStore, wheelStep } from "../../stores/volumeStore";
 import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
@@ -38,6 +40,7 @@ export function NotchWindow() {
   useTrackPeek();
   useGlobalHotkeys();
   useAutoUpdate();
+  useWhatsNew();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -55,12 +58,14 @@ export function NotchWindow() {
   // brings back a pill hidden by "hide when nothing is playing".
   const systemHud = useSystemVolumeStore((s) => s.visible);
   const playerHud = useVolumeStore((s) => s.visible);
-  const hudShowing = systemHud || playerHud;
+  const lockHud = useLockKeyStore((s) => s.visible);
+  const hudShowing = systemHud || playerHud || lockHud;
 
   const gap = topGap(settings.style, settings.topOffset);
   const settingsTab = useUiStore((s) => s.settingsTab);
   const updateRow = useUpdateStore((s) => showsUpdateRow(s.status));
-  const size = pillSize(view, hasMedia, settingsTab, updateRow);
+  const whatsNewRow = useWhatsNewVersion() !== null;
+  const size = pillSize(view, hasMedia, settingsTab, Number(updateRow) + Number(whatsNewRow));
   // "Hide when nothing is playing": after playback has been stopped or paused for
   // a while (immediately when no player is open), the pill animates away and the
   // whole window becomes click-through. It returns as soon as playback starts;

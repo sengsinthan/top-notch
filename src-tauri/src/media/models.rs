@@ -1,7 +1,7 @@
 //! Serializable data sent to the frontend. Field names are camelCase to match
 //! `src/types/media.ts`.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -12,6 +12,15 @@ pub enum PlaybackStatus {
     Stopped,
     Playing,
     Paused,
+}
+
+/// The player's repeat mode (Windows' MediaPlaybackAutoRepeatMode).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RepeatMode {
+    None,
+    Track,
+    List,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -31,6 +40,8 @@ pub struct ControlSupport {
     pub next: bool,
     pub previous: bool,
     pub seek: bool,
+    pub shuffle: bool,
+    pub repeat: bool,
 }
 
 /// Playback position as observed at `captured_at_ms` (Unix ms). The frontend
@@ -66,6 +77,9 @@ pub struct MediaState {
     pub status: PlaybackStatus,
     pub playback_rate: f64,
     pub controls: ControlSupport,
+    /// None when the player doesn't report it.
+    pub shuffle: Option<bool>,
+    pub repeat: Option<RepeatMode>,
     pub timeline: Option<Timeline>,
     pub sessions: Vec<SessionSummary>,
 }
@@ -83,6 +97,8 @@ impl MediaState {
             status: PlaybackStatus::Closed,
             playback_rate: 1.0,
             controls: ControlSupport::default(),
+            shuffle: None,
+            repeat: None,
             timeline: None,
             sessions: Vec::new(),
         }

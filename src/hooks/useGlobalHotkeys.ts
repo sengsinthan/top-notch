@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { focusNotch, onHotkey, onSystemVolume, setHotkeys, type HotkeyAction } from "../services/windowService";
+import { focusNotch, onHotkey, onLockKey, onSystemVolume, setHotkeys, type HotkeyAction } from "../services/windowService";
+import { useLockKeyStore } from "../stores/lockKeyStore";
 import { useMediaStore } from "../stores/mediaStore";
 import { useSystemVolumeStore } from "../stores/systemVolumeStore";
 import { useUiStore } from "../stores/uiStore";
@@ -59,9 +60,13 @@ export function useGlobalHotkeys(): void {
     const off2 = onSystemVolume(({ level, muted }) => {
       if (useUiStore.getState().settings.showSystemVolume) useSystemVolumeStore.getState().show(level, muted);
     });
+    const off3 = onLockKey(({ key, on }) => {
+      if (useUiStore.getState().settings.showLockKeys) useLockKeyStore.getState().show(key, on);
+    });
     return () => {
       off.then((f) => f());
       off2.then((f) => f());
+      off3.then((f) => f());
     };
   }, []);
 }

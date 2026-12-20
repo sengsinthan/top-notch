@@ -421,8 +421,12 @@ impl Worker {
                     next: c.IsNextEnabled().unwrap_or(false),
                     previous: c.IsPreviousEnabled().unwrap_or(false),
                     seek: c.IsPlaybackPositionEnabled().unwrap_or(false),
+                    shuffle: c.IsShuffleEnabled().unwrap_or(false),
+                    repeat: c.IsRepeatEnabled().unwrap_or(false),
                 };
             }
+            state.shuffle = info.IsShuffleActive().and_then(|r| r.Value()).ok();
+            state.repeat = info.AutoRepeatMode().and_then(|r| r.Value()).ok().map(map_repeat);
         }
         state.timeline = read_timeline(&session, state.status, state.playback_rate);
 
@@ -515,6 +519,15 @@ fn map_status(s: WinStatus) -> PlaybackStatus {
         WinStatus::Playing => PlaybackStatus::Playing,
         WinStatus::Paused => PlaybackStatus::Paused,
         _ => PlaybackStatus::Closed,
+    }
+}
+
+fn map_repeat(m: windows::Media::MediaPlaybackAutoRepeatMode) -> RepeatMode {
+    use windows::Media::MediaPlaybackAutoRepeatMode as W;
+    match m {
+        W::Track => RepeatMode::Track,
+        W::List => RepeatMode::List,
+        _ => RepeatMode::None,
     }
 }
 

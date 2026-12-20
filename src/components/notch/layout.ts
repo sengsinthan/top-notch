@@ -12,27 +12,30 @@ export const SIZES = {
   peek: { w: 340, h: 64 },
   expanded: { w: 420, h: 172 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 378 },
+  settings: { w: 420, h: 432 }, // General with both optional rows (see MAX_EXTRA_ROWS)
 } satisfies Record<string, Size>;
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 324,
   behaviour: 287,
-  alerts: 180,
+  alerts: 234,
   shortcuts: 303,
 };
 
-/** Extra height on General while the Updates row shows (an update is ready). */
+/** Height of one optional General row ("Update available", "Updated to …"). */
 export const UPDATE_ROW_HEIGHT = 54;
+/** At most this many optional rows show on General at once. */
+export const MAX_EXTRA_ROWS = 2;
 
 /** Transparent margin around the pill for its shadow and hover growth. */
 export const MARGIN_X = 16;
 export const MARGIN_BOTTOM = 22;
 
-export function pillSize(view: View, hasMedia: boolean, settingsTab: SettingsTab = "general", updateRow = false): Size {
+/** `extraRows`: optional rows showing on General (update ready, what's new). */
+export function pillSize(view: View, hasMedia: boolean, settingsTab: SettingsTab = "general", extraRows = 0): Size {
   if (view === "settings") {
-    const extra = settingsTab === "general" && updateRow ? UPDATE_ROW_HEIGHT : 0;
+    const extra = settingsTab === "general" ? Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT : 0;
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };
   }
   if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
