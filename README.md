@@ -6,8 +6,57 @@ browsers, Media Player and any other app that publishes Windows media
 sessions) and expands into a compact player with artwork, progress and
 transport controls.
 
+<p align="center">
+  <img src="doc/screenshots/hero.png" alt="The expanded notch at the top of the screen: artwork, title and artist, synced lyrics, a progress bar and playback controls" width="100%">
+</p>
+
 Built with Tauri 2, Rust, React 19, TypeScript, Tailwind CSS v4, Framer Motion
 and Zustand.
+
+## Download
+
+Get **TopNotch-Setup-x.y.z.exe** from the
+[latest release](https://github.com/sengsinthan/top-notch/releases/latest) and
+run it (Windows 10 or 11, 64-bit). Prefer not to install? The
+**TopNotch-x.y.z-win-x64.zip** next to it holds `TopNotch\TopNotch.exe`, ready
+to run. The installer isn't code-signed yet, so on first install Windows
+SmartScreen may say "Windows protected your PC": choose **More info → Run
+anyway**. After that, Top Notch tells you when a new version is ready and
+installs it in one click.
+
+## A closer look
+
+**Black, Glass or Light**, with an accent colour taken from the song's artwork
+or one you pick.
+
+<p align="center">
+  <img src="doc/screenshots/theme-black.png" alt="The expanded player in the Black theme" width="32%">
+  <img src="doc/screenshots/theme-glass.png" alt="The expanded player in the Glass theme: the desktop shows through the pill" width="32%">
+  <img src="doc/screenshots/theme-light.png" alt="The expanded player in the Light theme" width="32%">
+</p>
+
+**Pop-ups when something changes**: a new song, plugging in the charger, Caps
+Lock, a muted microphone, and more. Shown here in the Island style, floating
+just below the top of the screen.
+
+<p align="center">
+  <img src="doc/screenshots/popups.png" alt="Four pop-ups: the new song with its artwork, Charging 64%, Caps Lock on, and Microphone muted" width="100%">
+</p>
+
+**A file shelf**: drop files on the notch, drag them out wherever you need
+them later.
+
+<p align="center">
+  <img src="doc/screenshots/shelf.png" alt="The file shelf holding a folder, a photo, a PDF, an audio file and a presentation, with Drag all and Clear buttons" width="70%">
+</p>
+
+**Settings** in five short tabs, including shortcuts that work from any app.
+
+<p align="center">
+  <img src="doc/screenshots/settings-general.png" alt="Settings, General tab: style, display, theme, accent colour and launch at startup" width="32%">
+  <img src="doc/screenshots/settings-behaviour.png" alt="Settings, Behaviour tab in the Light theme: expand on hover, collapse when the pointer leaves, hide when nothing is playing, and automatic update checks" width="32%">
+  <img src="doc/screenshots/settings-shortcuts.png" alt="Settings, Shortcuts tab: a key combination for each action, such as Ctrl Alt Space for play and pause" width="32%">
+</p>
 
 ## Using it
 
@@ -36,7 +85,7 @@ and Zustand.
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Themes | Settings → General → **Theme**: **Black** (the default), **Glass** (see-through: the desktop shows through the pill) or **Light**. **Accent** colours the progress bar, waveform, volume bar and every control that is on (switches, shuffle and repeat, lyrics, the sleep timer): **Artwork** (taken from the song playing, and shown in its swatch), **None** (the theme's own colour), or blue, purple, pink, red, orange or green. Each is tuned to read on both dark and light |
-| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display, distance from top, theme, accent, launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
+| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
