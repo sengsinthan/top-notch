@@ -17,6 +17,7 @@ import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
 import { ACCENTS, swatchColor, THEMES, type Accent, type Theme } from "../../utils/theme";
+import { CheckIcon } from "./icons";
 import {
   bindingText,
   boundElsewhere,
@@ -640,24 +641,34 @@ function Switch({
   );
 }
 
-/** Accent swatches: the artwork's colour, none (the theme's own), or a fixed colour. */
+/**
+ * Accent swatches with the choice's name beside them. Artwork shows the colour
+ * taken from the song playing now; None is the theme's own colour.
+ */
 function AccentPicker({ value, theme, onChange }: { value: Accent; theme: Theme; onChange(a: Accent): void }) {
+  const artworkHue = useUiStore((s) => s.artworkHue);
+  const name = ACCENTS.find((x) => x.value === value)?.label ?? "";
   return (
-    <div className="accent-picker" role="radiogroup" aria-label="Accent">
-      {ACCENTS.map(({ value: a, label }) => (
-        <button
-          key={a}
-          type="button"
-          role="radio"
-          aria-checked={value === a}
-          aria-label={label}
-          title={label}
-          className="accent-swatch"
-          data-accent={a}
-          style={{ background: swatchColor(a, theme) }}
-          onClick={() => onChange(a)}
-        />
-      ))}
+    <div className="flex items-center gap-2.5">
+      <span className="text-[12px] text-notch-muted">{name}</span>
+      <div className="accent-picker" role="radiogroup" aria-label="Accent">
+        {ACCENTS.map(({ value: a, label }) => (
+          <button
+            key={a}
+            type="button"
+            role="radio"
+            aria-checked={value === a}
+            aria-label={label}
+            title={label}
+            className="accent-swatch"
+            data-accent={a}
+            style={{ background: swatchColor(a, theme, artworkHue) }}
+            onClick={() => onChange(a)}
+          >
+            {value === a && <CheckIcon size={10} />}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

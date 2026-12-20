@@ -149,3 +149,10 @@ export const SleepIcon = (p: P) => (
     <path d="M14 4h6l-6 7h6" />
   </Svg>
 );
+
+/** A tick: the chosen accent swatch. */
+export const CheckIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Svg>
+);

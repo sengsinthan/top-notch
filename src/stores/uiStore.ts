@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { DndMode } from "../utils/dnd";
 import { cleanBindings, DEFAULT_BINDINGS, type Bindings } from "../utils/shortcuts";
-import { cleanAccent, cleanTheme, type Accent, type Theme } from "../utils/theme";
+import { cleanAccent, cleanTheme, type Accent, type Hue, type Theme } from "../utils/theme";
 
 /** `peek` is the short banner shown when the track changes while collapsed. */
 export type View = "compact" | "peek" | "expanded" | "settings";
@@ -109,6 +109,8 @@ interface UiStore {
   settings: Settings;
   /** Shortcuts another app already uses (not persisted). */
   hotkeysInUse: string[];
+  /** The playing artwork's hue, for the Artwork accent swatch (not persisted). */
+  artworkHue: Hue | null;
   /** A new shortcut is being recorded: the global ones are paused meanwhile (not persisted). */
   recordingShortcut: boolean;
   setRecordingShortcut(r: boolean): void;
@@ -130,6 +132,7 @@ export const useUiStore = create<UiStore>()(
       fullscreen: false,
       settings: DEFAULT_SETTINGS,
       hotkeysInUse: [],
+      artworkHue: null,
       recordingShortcut: false,
       setRecordingShortcut: (recordingShortcut) => set({ recordingShortcut }),
       settingsTab: "general",

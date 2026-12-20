@@ -12,10 +12,12 @@ describe("accentColor", () => {
     expect(accentColor("artwork", "black", null)).toBeNull();
   });
   it("tunes fixed colours per theme", () => {
-    expect(accentColor("blue", "black", null)).toBe("#60a5fa");
-    expect(accentColor("blue", "glass", null)).toBe("#60a5fa");
-    expect(accentColor("blue", "light", null)).toBe("#2563eb");
+    expect(accentColor("blue", "black", null)).toBe("#5eb0ff");
+    expect(accentColor("blue", "glass", null)).toBe("#5eb0ff");
+    expect(accentColor("blue", "light", null)).toBe("#0a6cf0");
     expect(swatchColor("mono", "light")).toBe("var(--color-notch-fg)");
+    expect(swatchColor("artwork", "black", { h: 120, s: 0.6 })).toBe("hsl(120 60% 68%)");
+    expect(swatchColor("artwork", "black", null)).toMatch(/^conic-gradient/);
   });
 });
 

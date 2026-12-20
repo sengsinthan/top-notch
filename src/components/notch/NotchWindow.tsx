@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent, type CSSProperties } from "react";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { accentColor } from "../../utils/theme";
 import { useAutoUpdate } from "../../hooks/useAutoUpdate";
@@ -61,7 +61,11 @@ export function NotchWindow() {
   const isPlaying = useMediaStore((s) => s.state.status === "playing");
   const send = useMediaStore((s) => s.send);
   const artwork = useCurrentArtwork();
-  const artworkHue = useArtworkColor(artwork, settings.accent === "artwork");
+  // Sampled whatever the accent, so the Artwork swatch in Settings shows the real colour.
+  const artworkHue = useArtworkColor(artwork, true);
+  useEffect(() => {
+    useUiStore.setState({ artworkHue });
+  }, [artworkHue]);
   const accent = accentColor(settings.accent, settings.theme, artworkHue);
   const hovered = useUiStore((s) => s.hovered);
   const loaded = useMediaStore((s) => s.loaded);
@@ -222,7 +226,12 @@ export function NotchWindow() {
     : "Top Notch";
 
   return (
-    <div className="notch-root" data-theme={settings.theme} style={{ paddingTop: gap }}>
+    <div
+      className="notch-root"
+      data-theme={settings.theme}
+      data-accent={accent ? "on" : "off"}
+      style={{ paddingTop: gap, ...(accent ? { "--accent": accent } : {}) } as CSSProperties}
+    >
       <motion.div
         className="notch-pill"
         role={compact ? "button" : "group"}

@@ -1,7 +1,7 @@
 /** The pill's palette (the CSS for each is in notch.css, under Themes). */
 export type Theme = "black" | "glass" | "light";
 /** Colour of the progress bar, waveform and volume bar. */
-export type Accent = "artwork" | "mono" | "blue" | "green" | "pink" | "orange";
+export type Accent = "artwork" | "mono" | "blue" | "purple" | "pink" | "red" | "orange" | "green";
 
 export const THEMES: Array<[Theme, string]> = [
   ["black", "Black"],
@@ -11,19 +11,23 @@ export const THEMES: Array<[Theme, string]> = [
 
 /** Fixed accents, tuned to read on dark and on light themes. */
 const FIXED: Record<Exclude<Accent, "artwork" | "mono">, { dark: string; light: string }> = {
-  blue: { dark: "#60a5fa", light: "#2563eb" },
-  green: { dark: "#4ade80", light: "#16a34a" },
-  pink: { dark: "#f472b6", light: "#db2777" },
-  orange: { dark: "#fb923c", light: "#ea580c" },
+  blue: { dark: "#5eb0ff", light: "#0a6cf0" },
+  purple: { dark: "#b79bff", light: "#7c4dff" },
+  pink: { dark: "#ff7eb6", light: "#e0337e" },
+  red: { dark: "#ff6b6b", light: "#e03131" },
+  orange: { dark: "#ffa94d", light: "#e8590c" },
+  green: { dark: "#5fd88a", light: "#1f9d55" },
 };
 
 export const ACCENTS: Array<{ value: Accent; label: string }> = [
-  { value: "artwork", label: "From the artwork" },
+  { value: "artwork", label: "Artwork" },
   { value: "mono", label: "None" },
   { value: "blue", label: "Blue" },
-  { value: "green", label: "Green" },
+  { value: "purple", label: "Purple" },
   { value: "pink", label: "Pink" },
+  { value: "red", label: "Red" },
   { value: "orange", label: "Orange" },
+  { value: "green", label: "Green" },
 ];
 
 /** Hue (0–360) and saturation (0–1) sampled from the artwork. */
@@ -48,9 +52,15 @@ export function accentColor(accent: Accent, theme: Theme, artwork: Hue | null): 
   return FIXED[accent][light ? "light" : "dark"];
 }
 
-/** A swatch colour for the settings row (artwork shows a gradient instead). */
-export function swatchColor(accent: Accent, theme: Theme): string {
-  if (accent === "artwork") return "conic-gradient(#f472b6, #fb923c, #facc15, #4ade80, #60a5fa, #a78bfa, #f472b6)";
+/**
+ * A swatch's fill in the settings row. Artwork shows the colour taken from
+ * the artwork playing now (a soft gradient when there is none); None shows
+ * the theme's own colour.
+ */
+export function swatchColor(accent: Accent, theme: Theme, artwork: Hue | null = null): string {
+  if (accent === "artwork") {
+    return accentColor("artwork", theme, artwork) ?? "conic-gradient(from 210deg, #ff7eb6, #ffa94d, #5fd88a, #5eb0ff, #b79bff, #ff7eb6)";
+  }
   return accentColor(accent, theme, null) ?? "var(--color-notch-fg)";
 }
 
