@@ -1,6 +1,6 @@
 [package]
 name = "top-notch"
-version = "1.5.2"
+version = "1.6.0"
 description = "Dynamic Island-style music controller for Windows"
 authors = []
 edition = "2024"
