@@ -41,7 +41,7 @@ export function useLyrics(): void {
         else set(key, "none");
       } catch (e) {
         if (cancelled) return;
-        console.error("lyrics lookup failed", e);
+        console.error("lyrics lookup failed", e); // Rust logs it
         useLyricsStore.getState().set(key, "error");
       }
     }, SETTLE_MS);

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { appLog, getSystemStatus, onBattery, onWindowsDnd } from "../services/windowService";
+import { appError, appLog, getSystemStatus, onBattery, onWindowsDnd } from "../services/windowService";
 import { batteryAlertAllowed, useSystemStatusStore } from "../stores/systemStatusStore";
 import { useUiStore } from "../stores/uiStore";
 import { dndActive } from "../utils/dnd";
@@ -21,7 +21,7 @@ export function useSystemStatus(): void {
   useEffect(() => {
     getSystemStatus().then(
       (s) => useSystemStatusStore.setState({ hasBattery: s.battery !== null, windowsDnd: s.windowsDnd }),
-      (e) => console.error("system_status failed", e),
+      (e) => appError("system_status failed", e),
     );
     const offBattery = onBattery((alert) => {
       useSystemStatusStore.setState({ hasBattery: true });

@@ -4,6 +4,8 @@
 //! **Microphone:** Core Audio. An app recording from a microphone has an audio
 //! session on that recording device, active while it records (the recording
 //! side of what the Windows volume mixer lists). Read once a second.
+//! Asking Windows which microphones there are takes over ten times as long as
+//! reading their sessions, so that is only done again when a device changes.
 //!
 //! **Camera:** Windows records camera use under
 //! `HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam`:
@@ -15,16 +17,18 @@
 //! values; there no app ever shows as using the camera. (The same values exist
 //! for the microphone, which is why it isn't read from here.)
 //!
-//! `system://privacy` is sent only when the apps in use change.
+//! `system://privacy` is sent only when the apps in use change. Nothing is read
+//! while the setting (Settings → Alerts → Microphone and camera) is off.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Runtime};
-use windows::core::{Interface, HSTRING, PCWSTR, PWSTR};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+use windows::core::{Interface, Result as WinResult, HSTRING, PCWSTR, PWSTR};
 use windows::Management::Deployment::PackageManager;
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, S_OK, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::Media::Audio::{
@@ -42,13 +46,29 @@ use windows::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
+use crate::gate::Gate;
+
 pub const PRIVACY_EVENT: &str = "system://privacy";
 
 const WEBCAM_STORE: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam";
 /// How often the microphone's recording sessions are read.
 const MIC_POLL_MS: u32 = 1000;
+/// The microphones are listed again this often even if Windows reports no change,
+/// in case a report was missed.
+const RELIST: Duration = Duration::from_secs(60);
 /// Lets a burst of registry writes (an app starting the camera) settle into one update.
 const SETTLE: Duration = Duration::from_millis(250);
+
+/// How many times Windows has reported a device added, removed, enabled or disabled.
+static DEVICE_CHANGES: AtomicU32 = AtomicU32::new(0);
+
+/// Called when Windows reports a change of devices (see `system_volume`).
+pub fn devices_changed() {
+    DEVICE_CHANGES.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Open while the UI wants to know.
+pub type PrivacyGate = Gate<InUse>;
 
 /// Apps using each device now, by display name, sorted.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -59,14 +79,24 @@ pub struct InUse {
 
 /// Reads which apps are using the microphone and camera now. Needs COM on this thread.
 pub fn read() -> InUse {
-    InUse { microphone: mic_apps(), camera: camera_apps() }
+    InUse { microphone: Microphones::default().apps(), camera: camera_apps() }
 }
 
+/// Turns the watcher on or off (it starts off). Returns what is in use now, for
+/// the changes sent from here on; nothing when it's turned off.
 #[tauri::command]
-pub async fn privacy_status() -> InUse {
-    tauri::async_runtime::spawn_blocking(|| {
+pub async fn watch_privacy(app: AppHandle, on: bool) -> InUse {
+    if !on {
+        app.state::<PrivacyGate>().close();
+        log::info!("microphone and camera: not watched");
+        return InUse::default();
+    }
+    tauri::async_runtime::spawn_blocking(move || {
         let _com = crate::media::volume::Com::init();
-        read()
+        let now = read();
+        app.state::<PrivacyGate>().open(now.clone());
+        log_in_use(&now);
+        now
     })
     .await
     .unwrap_or_default()
@@ -100,10 +130,13 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     };
 
     arm();
-    let mut camera = camera_apps();
-    let mut last = InUse { microphone: mic_apps(), camera: camera.clone() };
-    log_in_use(&last);
+    let gate = app.state::<PrivacyGate>();
+    let mut microphones = Microphones::default();
+    let mut camera = Vec::new();
     loop {
+        if gate.wait() {
+            camera = camera_apps();
+        }
         let woke = unsafe { WaitForSingleObject(event.0, MIC_POLL_MS) };
         if woke == WAIT_OBJECT_0 {
             thread::sleep(SETTLE);
@@ -113,11 +146,10 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         } else if woke != WAIT_TIMEOUT {
             return Err("wait failed".into());
         }
-        let now = InUse { microphone: mic_apps(), camera: camera.clone() };
-        if now != last {
+        let now = InUse { microphone: microphones.apps(), camera: camera.clone() };
+        if gate.is_news(&now) {
             log_in_use(&now);
             let _ = app.emit(PRIVACY_EVENT, &now);
-            last = now;
         }
     }
 }
@@ -127,39 +159,72 @@ fn log_in_use(now: &InUse) {
     log::info!("in use: microphone by {} app(s), camera by {} app(s)", now.microphone.len(), now.camera.len());
 }
 
-/// Apps with an active session on any microphone.
-fn mic_apps() -> Vec<String> {
-    let mut apps = Vec::new();
+/// The microphones, listed again only when they may have changed.
+#[derive(Default)]
+struct Microphones {
+    managers: Vec<IAudioSessionManager2>,
+    /// When they were listed, and `DEVICE_CHANGES` then; None: list them at the next reading.
+    listed: Option<(Instant, u32)>,
+}
+
+impl Microphones {
+    /// Apps with an active session on any microphone.
+    fn apps(&mut self) -> Vec<String> {
+        let changes = DEVICE_CHANGES.load(Ordering::Relaxed);
+        if self.outdated(changes) {
+            let managers = session_managers();
+            self.listed = managers.is_ok().then(|| (Instant::now(), changes));
+            self.managers = managers.unwrap_or_default();
+        }
+        let mut apps = Vec::new();
+        for manager in &self.managers {
+            if recording_apps(manager, &mut apps).is_err() {
+                // Unplugged just now, or Windows' audio service restarted.
+                self.listed = None;
+            }
+        }
+        tidy(apps)
+    }
+
+    fn outdated(&self, changes: u32) -> bool {
+        self.listed.is_none_or(|(at, seen)| seen != changes || at.elapsed() >= RELIST)
+    }
+}
+
+/// Every active microphone's audio sessions.
+fn session_managers() -> WinResult<Vec<IAudioSessionManager2>> {
+    unsafe {
+        let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let devices = enumerator.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)?;
+        let count = devices.GetCount()?;
+        Ok((0..count).filter_map(|d| devices.Item(d).ok()?.Activate(CLSCTX_ALL, None).ok()).collect())
+    }
+}
+
+/// Adds the apps with an active session on this microphone.
+fn recording_apps(manager: &IAudioSessionManager2, apps: &mut Vec<String>) -> WinResult<()> {
     let own = std::process::id();
     unsafe {
-        let Ok(enumerator) = CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL) else {
-            return apps;
-        };
-        let Ok(devices) = enumerator.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE) else { return apps };
-        for d in 0..devices.GetCount().unwrap_or(0) {
-            let Ok(device) = devices.Item(d) else { continue };
-            let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
-            let Ok(sessions) = manager.GetSessionEnumerator() else { continue };
-            for i in 0..sessions.GetCount().unwrap_or(0) {
-                let Ok(control) = sessions.GetSession(i) else { continue };
-                if !control.GetState().is_ok_and(|s| s == AudioSessionStateActive) {
-                    continue;
-                }
-                let Ok(control2) = control.cast::<IAudioSessionControl2>() else { continue };
-                if control2.IsSystemSoundsSession() == S_OK {
-                    continue;
-                }
-                let Ok(pid) = control2.GetProcessId() else { continue };
-                if pid == 0 || pid == own {
-                    continue;
-                }
-                if let Some(path) = process_path(pid) {
-                    apps.push(display_name(&path, false));
-                }
+        let sessions = manager.GetSessionEnumerator()?;
+        for i in 0..sessions.GetCount()? {
+            let Ok(control) = sessions.GetSession(i) else { continue };
+            if !control.GetState().is_ok_and(|s| s == AudioSessionStateActive) {
+                continue;
+            }
+            let Ok(control2) = control.cast::<IAudioSessionControl2>() else { continue };
+            if control2.IsSystemSoundsSession() == S_OK {
+                continue;
+            }
+            let Ok(pid) = control2.GetProcessId() else { continue };
+            if pid == 0 || pid == own {
+                continue;
+            }
+            if let Some(path) = process_path(pid) {
+                apps.push(display_name(&path, false));
             }
         }
     }
-    tidy(apps)
+    Ok(())
 }
 
 /// Apps the registry says are using the camera.
@@ -399,6 +464,18 @@ mod tests {
         assert!(!is_in_use(None, None));
         assert!(!is_in_use(Some(0), Some(0)));
         assert!(!is_in_use(Some(134_390_120_681_007_133), None));
+    }
+
+    #[test]
+    fn microphones_are_listed_again_only_when_needed() {
+        let listed = |ago, changes| Microphones {
+            managers: Vec::new(),
+            listed: Some((Instant::now().checked_sub(ago).expect("the clock goes back far enough"), changes)),
+        };
+        assert!(Microphones::default().outdated(0), "never listed");
+        assert!(!listed(Duration::from_secs(1), 3).outdated(3));
+        assert!(listed(Duration::from_secs(1), 3).outdated(4), "a device was plugged in");
+        assert!(listed(RELIST, 3).outdated(3), "now and then anyway");
     }
 
     #[test]

@@ -196,6 +196,8 @@ src-tauri/src/
   system_volume.rs           default output device volume/mute and microphone mute watcher (Core Audio callbacks),
                              mute / unmute every microphone
   privacy.rs                 apps using the microphone (recording sessions, read once a second) and camera (registry, watched)
+  lock_keys.rs               Caps Lock / Num Lock watcher
+  gate.rs                    lets a watcher sleep while its setting is off
   system_status.rs           battery alerts and Windows' Do Not Disturb (read once a second)
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
   shelf.rs                   file shelf: dropped paths (saved in shelf.json), shell icons/thumbnails, open / show in folder,
@@ -267,8 +269,9 @@ ignored.
 
 Which apps are using the microphone comes from Core Audio too: an app
 recording has a session on the recording device that is active while it
-records. Those sessions are read once a second; the app's name is its
-program's description ("Zoom Meetings"), else its file name.
+records. Those sessions are read once a second (the list of recording devices
+only again when a device changes, as that is the slow part); the app's name is
+its program's description ("Zoom Meetings"), else its file name.
 
 Windows has no public API for who is using the camera. The notch reads the
 record Windows keeps for its own privacy settings (`ConsentStore\webcam` in
@@ -276,6 +279,10 @@ the registry: a stop time of 0 means in use), watched for changes. Insider
 build 26300 stopped updating that record (for every app and capability), so
 there the camera dot never appears. The microphone's record in the same place
 stopped too, which is why the microphone doesn't use it.
+
+While *Microphone and camera* is off in Settings → Alerts, neither is read: the
+watcher sleeps until the setting is turned on again. The Caps Lock and Num Lock
+watcher does the same for its setting.
 
 ### Visibility
 
@@ -296,8 +303,8 @@ whole window becomes click-through; it returns as soon as playback starts.
 The native window has one fixed size (large enough for the biggest state) and
 never moves or resizes while the pill animates — resizing a transparent
 WebView2 window mid-animation makes its content jump for a frame. The UI
-reports the pill's rectangle to Rust, and a cursor watcher (~30 Hz,
-`GetCursorPos`) makes the window click-through whenever the pointer is outside
+reports the pill's rectangle to Rust, and a cursor watcher (~30 Hz, or 4 Hz
+while the notch is hidden, `GetCursorPos`) makes the window click-through whenever the pointer is outside
 it, so the transparent area never blocks the desktop. The same watcher drives
 hover (expand on hover, collapse when the pointer leaves), since the webview
 can't see the pointer while click-through. The window is centred on its

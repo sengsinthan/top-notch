@@ -79,12 +79,15 @@ struct DeviceCallback(Sender<Msg>);
 
 impl IMMNotificationClient_Impl for DeviceCallback_Impl {
     fn OnDeviceStateChanged(&self, _id: &PCWSTR, _state: DEVICE_STATE) -> Result<()> {
+        crate::privacy::devices_changed();
         Ok(())
     }
     fn OnDeviceAdded(&self, _id: &PCWSTR) -> Result<()> {
+        crate::privacy::devices_changed();
         Ok(())
     }
     fn OnDeviceRemoved(&self, _id: &PCWSTR) -> Result<()> {
+        crate::privacy::devices_changed();
         Ok(())
     }
     fn OnDefaultDeviceChanged(&self, flow: EDataFlow, role: ERole, _id: &PCWSTR) -> Result<()> {

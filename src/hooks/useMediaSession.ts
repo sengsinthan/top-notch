@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { getMediaBackend } from "../services/mediaService";
+import { appError } from "../services/windowService";
 import { useMediaStore } from "../stores/mediaStore";
 
 /** Subscribes the media store to backend events. Mount once at the root. */
@@ -18,7 +19,7 @@ export function useMediaSession(): void {
       try {
         applySnapshot(await backend.snapshot());
       } catch (e) {
-        console.error("media snapshot failed", e);
+        appError("media snapshot failed", e);
         useMediaStore.setState({ loaded: true });
       }
     })();

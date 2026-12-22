@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { appError } from "./windowService";
 
 const inTauri = isTauri();
 
@@ -42,7 +43,7 @@ export async function onFileDrag(cb: (e: FileDrag) => void): Promise<UnlistenFn>
 
 function call(cmd: string, args: Record<string, unknown>): void {
   if (!inTauri) return;
-  invoke(cmd, args).catch((e) => console.error(`${cmd} failed`, e));
+  invoke(cmd, args).catch((e) => appError(`${cmd} failed`, e));
 }
 
 export const removeShelfItem = (id: number) => call("shelf_remove", { id });
@@ -56,7 +57,7 @@ export async function dragShelfItems(ids: number[]): Promise<boolean> {
   try {
     return await invoke<boolean>("shelf_drag_out", { ids });
   } catch (e) {
-    console.error("shelf_drag_out failed", e);
+    appError("shelf_drag_out failed", e);
     return false;
   }
 }

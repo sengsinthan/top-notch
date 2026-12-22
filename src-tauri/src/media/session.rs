@@ -505,17 +505,21 @@ impl Worker {
 
     /// Stores the state and emits it when it differs from what the UI already has.
     fn publish(&mut self, state: MediaState, force: bool) {
-        let artwork = self.props.as_ref().and_then(|p| p.artwork.clone());
+        // Several MB at worst, and usually the same as last time: copied only when it's new.
+        let artwork = self.props.as_ref().and_then(|p| p.artwork.as_ref());
+        let artwork_id = artwork.map(|a| a.id.as_str());
 
         if let Ok(mut shared) = self.shared.lock() {
             shared.state = state.clone();
-            shared.artwork = artwork.clone();
+            if shared.artwork.as_ref().map(|a| a.id.as_str()) != artwork_id {
+                shared.artwork = artwork.cloned();
+            }
         }
 
         if let Some(a) = artwork
-            && self.last_artwork_id.as_deref() != Some(a.id.as_str()) {
+            && self.last_artwork_id.as_deref() != artwork_id {
                 self.last_artwork_id = Some(a.id.clone());
-                (self.emit)(Emit::Artwork(a));
+                (self.emit)(Emit::Artwork(a.clone()));
             }
 
         let changed = match &self.last_state {
@@ -821,6 +825,37 @@ mod tests {
         assert!(w.handle_unavailable(Msg::Command(Command::Next, Instant::now(), tx)));
         assert!(rx.try_recv().unwrap().unwrap_err().contains("unavailable"));
         assert!(!w.handle_unavailable(Msg::Shutdown));
+    }
+
+    #[test]
+    fn artwork_is_copied_and_sent_only_when_it_changes() {
+        let (tx, sent) = mpsc::channel();
+        let mut w = worker();
+        w.emit = Box::new(move |e| {
+            if let Emit::Artwork(a) = e {
+                let _ = tx.send(a.id);
+            }
+        });
+        let play = |w: &mut Worker, artwork: Option<&str>| {
+            let artwork = artwork.map(|id| Artwork { id: id.into(), data_url: "data:".into() });
+            w.props = Some(CachedProps { session_id: "Spotify.exe".into(), track: None, artwork });
+            w.publish(MediaState::empty(true, None), true);
+        };
+        // The stored copy's id, and where its data is: the same place as long as it isn't copied again.
+        let stored = |w: &Worker| {
+            let shared = w.shared.lock().unwrap();
+            shared.artwork.as_ref().map(|a| (a.id.clone(), a.data_url.as_ptr() as usize))
+        };
+
+        play(&mut w, Some("a"));
+        let first = stored(&w).expect("stored");
+        play(&mut w, Some("a"));
+        assert_eq!(stored(&w), Some(first), "not copied again");
+        play(&mut w, Some("b"));
+        assert_eq!(stored(&w).unwrap().0, "b");
+        play(&mut w, None);
+        assert_eq!(stored(&w), None, "a song without artwork doesn't keep the last one's");
+        assert_eq!(sent.try_iter().collect::<Vec<_>>(), ["a", "b"]);
     }
 
     #[test]

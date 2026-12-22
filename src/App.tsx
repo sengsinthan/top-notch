@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { NotchWindow } from "./components/notch/NotchWindow";
-import { appLog } from "./services/windowService";
+import { appError } from "./services/windowService";
 
 function describe(error: unknown): string {
   if (error instanceof Error) {
@@ -10,8 +10,8 @@ function describe(error: unknown): string {
   return String(error);
 }
 
-window.addEventListener("error", (e) => appLog(`error: ${describe(e.error ?? e.message)}`));
-window.addEventListener("unhandledrejection", (e) => appLog(`unhandled rejection: ${describe(e.reason)}`));
+window.addEventListener("error", (e) => appError("error", describe(e.error ?? e.message)));
+window.addEventListener("unhandledrejection", (e) => appError("unhandled rejection", describe(e.reason)));
 
 /**
  * A rendering error would otherwise unmount everything and leave an empty,
@@ -44,7 +44,7 @@ class Restart extends Component<{ children: ReactNode; onError(): void }, { fail
 
   componentDidCatch(error: unknown, info: { componentStack?: string | null }) {
     const component = info.componentStack?.trim().split("\n")[0]?.trim() ?? "";
-    appLog(`ui crashed: ${describe(error)} in ${component}`);
+    appError("ui crashed", `${describe(error)} in ${component}`);
     this.props.onError();
   }
 

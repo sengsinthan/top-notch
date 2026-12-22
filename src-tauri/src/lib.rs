@@ -1,3 +1,4 @@
+mod gate;
 mod hotkeys;
 mod lock_keys;
 mod lyrics;
@@ -86,6 +87,8 @@ pub fn run() {
         .manage(lyrics::LyricsState::default())
         .manage(hotkeys::Hotkeys::default())
         .manage(shelf::Shelf::default())
+        .manage(privacy::PrivacyGate::default())
+        .manage(lock_keys::LockKeysGate::default())
         .setup(|app| {
             let handle = app.handle().clone();
             build_tray(&handle)?;
@@ -132,7 +135,8 @@ pub fn run() {
             system_status::system_status,
             system_volume::mic_state,
             system_volume::set_mic_mute,
-            privacy::privacy_status,
+            privacy::watch_privacy,
+            lock_keys::watch_lock_keys,
             shelf::shelf_items,
             shelf::shelf_remove,
             shelf::shelf_clear,
@@ -152,9 +156,10 @@ pub fn run() {
     });
 }
 
-/// A line from the UI for the log file (update checks and the like).
+/// A line from the UI for the log file (update checks and the like, or an `error`).
 #[tauri::command]
-fn log_event(message: String) {
+fn log_event(message: String, error: bool) {
     let message: String = message.chars().filter(|c| !c.is_control()).take(300).collect();
-    log::info!("ui: {message}");
+    let level = if error { log::Level::Error } else { log::Level::Info };
+    log::log!(level, "ui: {message}");
 }

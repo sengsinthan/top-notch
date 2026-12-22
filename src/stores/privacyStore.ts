@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { appLog, setMicMute, type InUse, type MicState } from "../services/windowService";
+import { appError, setMicMute, type InUse, type MicState } from "../services/windowService";
 import { HUD_MS } from "./volumeStore";
 
 export type Device = "microphone" | "camera";
@@ -58,7 +58,7 @@ export const usePrivacyStore = create<PrivacyStore>((set, get) => ({
       },
       (e) => {
         pending--;
-        appLog(`microphone ${muted ? "mute" : "unmute"} failed: ${e}`);
+        appError(`microphone ${muted ? "mute" : "unmute"} failed`, e);
         if (pending === 0) set({ mic });
       },
     );

@@ -21,7 +21,7 @@ export function setWindowSize(width: number, height: number): Promise<void> {
       await invoke("set_notch_size", { width: w, height: h });
     } catch (e) {
       last = "";
-      console.error("set_notch_size failed", e);
+      appError("set_notch_size failed", e);
     }
   };
   const p = queue.then(run, run);
@@ -40,7 +40,7 @@ export function setDisplay(choice: string): Promise<void> {
     try {
       await invoke("set_notch_display", { choice });
     } catch (e) {
-      console.error("set_notch_display failed", e);
+      appError("set_notch_display failed", e);
     }
   };
   const p = queue.then(run, run);
@@ -72,7 +72,7 @@ export function setHitRect(x: number, y: number, width: number, height: number):
   lastHit = key;
   invoke("set_hit_rect", { x: r[0], y: r[1], width: r[2], height: r[3] }).catch((e) => {
     lastHit = "";
-    console.error("set_hit_rect failed", e);
+    appError("set_hit_rect failed", e);
   });
 }
 
@@ -163,7 +163,22 @@ export function appLog(message: string): void {
     console.info("[app log]", message);
     return;
   }
-  invoke("log_event", { message }).catch(() => undefined);
+  invoke("log_event", { message, error: false }).catch(() => undefined);
+}
+
+/** The same failure again and again (e.g. for every frame of an animation) is logged once in this time. */
+const REPEAT_MS = 10_000;
+let lastError = { message: "", at: -Infinity };
+
+/** Reports a failure: in the console and, as an error, in the app's log file. */
+export function appError(what: string, error: unknown): void {
+  console.error(what, error);
+  if (!inTauri) return;
+  const message = `${what}: ${String(error)}`;
+  const at = performance.now();
+  if (message === lastError.message && at - lastError.at < REPEAT_MS) return;
+  lastError = { message, at };
+  invoke("log_event", { message, error: true }).catch(() => undefined);
 }
 
 /** Opens the GitHub release notes for a version in the browser. */
@@ -175,7 +190,12 @@ export async function openReleaseNotes(version: string): Promise<void> {
   await invoke("open_release_notes", { version });
 }
 
-/** Caps Lock or Num Lock was turned on or off. */
+/** Turns the Caps Lock / Num Lock watcher on or off (it starts off). */
+export async function watchLockKeys(on: boolean): Promise<void> {
+  if (inTauri) await invoke("watch_lock_keys", { on });
+}
+
+/** Caps Lock or Num Lock was turned on or off (while watched). */
 export async function onLockKey(cb: (c: LockKeyChange) => void): Promise<UnlistenFn> {
   if (!inTauri) return () => {};
   return listen<LockKeyChange>("system://lock-key", (e) => cb(e.payload));
@@ -255,13 +275,22 @@ export interface InUse {
   camera: string[];
 }
 
-/** Which apps are using the microphone and camera right now. */
-export async function getPrivacyStatus(): Promise<InUse> {
-  if (!inTauri) return { microphone: [], camera: [] };
-  return invoke<InUse>("privacy_status");
+let privacyQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Turns the microphone and camera watcher on or off (it starts off). Returns the
+ * apps using them now (none when turned off); `onPrivacy` reports changes from there.
+ * One at a time, so turning it off can't overtake turning it on.
+ */
+export function watchPrivacy(on: boolean): Promise<InUse> {
+  if (!inTauri) return Promise.resolve({ microphone: [], camera: [] });
+  const run = () => invoke<InUse>("watch_privacy", { on });
+  const p = privacyQueue.then(run, run);
+  privacyQueue = p;
+  return p;
 }
 
-/** An app started or stopped using the microphone or camera. */
+/** An app started or stopped using the microphone or camera (while watched). */
 export async function onPrivacy(cb: (u: InUse) => void): Promise<UnlistenFn> {
   if (!inTauri) return () => {};
   return listen<InUse>("system://privacy", (e) => cb(e.payload));

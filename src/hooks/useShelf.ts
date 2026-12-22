@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { getShelfItems, onFileDrag, onShelfItems } from "../services/shelfService";
+import { appError } from "../services/windowService";
 import { useShelfStore, viewAfterDragLeave } from "../stores/shelfStore";
 import { useUiStore } from "../stores/uiStore";
 
@@ -17,7 +18,7 @@ export function useShelf() {
     offItems
       .then(() => getShelfItems())
       .then((items) => store.getState().setItems(items))
-      .catch((e) => console.error("shelf_items failed", e));
+      .catch((e) => appError("shelf_items failed", e));
     const offDrag = onFileDrag((e) => {
       const shelf = store.getState();
       if (shelf.draggingOut) return;

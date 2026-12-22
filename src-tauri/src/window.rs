@@ -33,6 +33,9 @@ const DISPLAY_CHECK: Duration = Duration::from_secs(2);
 const PARKED: i32 = -32000;
 /// Cursor sampling interval (~30 Hz): responsive, and negligible CPU.
 const CURSOR_POLL: Duration = Duration::from_millis(33);
+/// The same while the notch is hidden (e.g. during a full-screen game): often
+/// enough for follow-mouse mode.
+const CURSOR_POLL_HIDDEN: Duration = Duration::from_millis(250);
 /// In follow-mouse mode, how long the pointer must stay on another monitor
 /// before the notch moves there (so sweeping across a monitor doesn't drag it along).
 const FOLLOW_DELAY: Duration = Duration::from_millis(350);
@@ -299,8 +302,8 @@ pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
 
 /// Re-places the window when its monitor's resolution, work area or scale
 /// changes, when the chosen monitor is (dis)connected, or when something else
-/// moved the window (or parks it again, if it's hidden), and re-asserts topmost (Windows can drop it when the
-/// taskbar or a full-screen app is activated).
+/// moved the window (or parks it again, if it's hidden), and re-asserts topmost
+/// (Windows can drop it when the taskbar or a full-screen app is activated).
 pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
     std::thread::Builder::new()
         .name("display-watch".into())
@@ -357,10 +360,12 @@ pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
             let mut pressed_inside = false;
             // Follow mouse: since when the pointer has been on another monitor.
             let mut away_since: Option<Instant> = None;
+            let mut poll = CURSOR_POLL;
             loop {
-                std::thread::sleep(CURSOR_POLL);
+                std::thread::sleep(poll);
                 let Some(window) = main_window(&app) else { break };
                 let Some(p) = state(&app) else { continue };
+                poll = if p.origin.is_some() { CURSOR_POLL } else { CURSOR_POLL_HIDDEN };
                 let Some(pt) = cursor_pos() else { continue };
                 let button_down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000) != 0;
 

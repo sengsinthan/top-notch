@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  appError,
   getAutostart,
   hideNotch,
   listDisplays,
@@ -129,7 +130,7 @@ function GeneralSection() {
     try {
       await setAutostart(on);
     } catch (e) {
-      console.error(e);
+      appError(`autostart ${on ? "on" : "off"} failed`, e);
       setAutostartState(!on);
     }
   };
@@ -440,7 +441,7 @@ function WhatsNewRow() {
         type="button"
         className="value-button"
         onClick={() => {
-          void openReleaseNotes(version).catch((e) => console.error("open release notes failed", e));
+          void openReleaseNotes(version).catch((e) => appError("open release notes failed", e));
           markWhatsNewSeen();
         }}
       >
@@ -590,7 +591,7 @@ export function displayOptions(displays: DisplayInfo[], current: string): Array<
 function DisplayPicker({ value, onChange }: { value: string; onChange(v: string): void }) {
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
   useEffect(() => {
-    listDisplays().then(setDisplays, (e) => console.error("list_displays failed", e));
+    listDisplays().then(setDisplays, (e) => appError("list_displays failed", e));
   }, []);
 
   const options = displayOptions(displays, value);

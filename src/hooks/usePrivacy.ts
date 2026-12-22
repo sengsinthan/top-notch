@@ -1,24 +1,34 @@
 import { useEffect } from "react";
-import { getMicState, getPrivacyStatus, onMic, onPrivacy } from "../services/windowService";
+import { appError, getMicState, onMic, onPrivacy, watchPrivacy } from "../services/windowService";
 import { micChanged, newlyStarted, usePrivacyStore } from "../stores/privacyStore";
 import { useSystemStatusStore } from "../stores/systemStatusStore";
 import { useUiStore } from "../stores/uiStore";
 
 /**
  * The microphone's mute and which apps use the microphone and camera: reads
- * the starting state and follows Windows' reports. Pop-ups for changes made
- * outside the notch follow Settings → Alerts → Microphone and camera and Do
- * Not Disturb. Mount once at the root.
+ * the starting state and follows Windows' reports. Which apps is only watched
+ * while Settings → Alerts → Microphone and camera is on. Pop-ups for changes
+ * made outside the notch follow that setting and Do Not Disturb. Mount once at
+ * the root.
  */
 export function usePrivacy(): void {
+  const enabled = useUiStore((s) => s.settings.showMicCamera);
+
+  useEffect(() => {
+    let current = true;
+    watchPrivacy(enabled).then(
+      (inUse) => current && usePrivacyStore.setState(inUse),
+      (e) => appError("watch_privacy failed", e),
+    );
+    return () => {
+      current = false;
+    };
+  }, [enabled]);
+
   useEffect(() => {
     getMicState().then(
       (mic) => usePrivacyStore.setState({ mic }),
-      (e) => console.error("mic_state failed", e),
-    );
-    getPrivacyStatus().then(
-      (inUse) => usePrivacyStore.setState(inUse),
-      (e) => console.error("privacy_status failed", e),
+      (e) => appError("mic_state failed", e),
     );
     const allowed = () => useUiStore.getState().settings.showMicCamera && !useSystemStatusStore.getState().dndActive;
 

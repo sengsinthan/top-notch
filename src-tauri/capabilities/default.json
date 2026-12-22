@@ -1,13 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the notch window",
+  "description": "Only what the notch window uses. The developer tools' command exists in debug builds only.",
   "windows": ["main"],
   "permissions": [
-    "core:default",
+    "core:event:default",
+    "core:app:allow-version",
+    "core:webview:allow-internal-toggle-devtools",
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
-    "updater:default"
+    "updater:allow-check",
+    "updater:allow-download-and-install"
   ]
 }

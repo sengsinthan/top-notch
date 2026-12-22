@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { getUpdateBackend, type AvailableUpdate, type UpdateBackend } from "../services/updateService";
-import { appLog } from "../services/windowService";
+import { appError, appLog } from "../services/windowService";
 
 export type UpdateStatus = "idle" | "checking" | "upToDate" | "available" | "downloading" | "installing" | "error";
 
@@ -106,8 +106,7 @@ export function createUpdateStore(
         // On Windows the installer takes over and the app exits; reaching here means it didn't.
         set({ status: "installing", progress: 1 });
       } catch (e) {
-        console.error("update install failed", e);
-        log(`update install failed: ${String(e)}`);
+        appError("update install failed", e);
         // Keep the update on offer, so Update can be tried again.
         set({ status: "available", progress: null, error: "Update failed. Try again later." });
       }

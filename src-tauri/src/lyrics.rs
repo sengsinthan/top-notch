@@ -1,5 +1,5 @@
 //! Synced lyrics from LRCLIB (https://lrclib.net), a free lyrics database that
-//! needs no account or key. Only the track's title, artist and album are sent.
+//! needs no account or key. Only the track's title and artist are sent.
 //!
 //! Players, browsers especially, often report titles like
 //! "Artist - Song (Official Video)" with the channel as the artist, so a few
@@ -180,17 +180,23 @@ fn pick(records: Vec<Record>, duration_s: Option<f64>) -> Option<Record> {
         })
 }
 
+/// A failed request, without its address: that has the song's title and artist
+/// in it, and the text goes to the log.
+fn describe(e: reqwest::Error) -> String {
+    e.without_url().to_string()
+}
+
 async fn search(client: &reqwest::Client, artist: &str, title: &str) -> Result<Vec<Record>, String> {
     let mut params = vec![("track_name", title)];
     if !artist.is_empty() {
         params.push(("artist_name", artist));
     }
     let url = reqwest::Url::parse_with_params(SEARCH_URL, &params).map_err(|e| e.to_string())?;
-    let response = client.get(url).send().await.map_err(|e| e.to_string())?;
+    let response = client.get(url).send().await.map_err(describe)?;
     if !response.status().is_success() {
         return Err(format!("LRCLIB answered {}", response.status()));
     }
-    response.json::<Vec<Record>>().await.map_err(|e| e.to_string())
+    response.json::<Vec<Record>>().await.map_err(describe)
 }
 
 fn cache_key(title: &str, artist: &str, album: &str, duration_s: Option<f64>) -> String {
@@ -262,6 +268,16 @@ mod tests {
             plain_lyrics: Some("words".into()),
             synced_lyrics: synced.then(|| "[00:01.00] words".into()),
         }
+    }
+
+    #[test]
+    fn errors_do_not_name_the_song() {
+        // An address that can't be requested, so nothing is sent.
+        let client = LyricsState::default().client().unwrap();
+        let request = client.get("nowhere://lrclib.net/api/search?track_name=Secret");
+        let error = tauri::async_runtime::block_on(request.send()).unwrap_err();
+        assert!(error.to_string().contains("Secret"), "reqwest names the address: {error}");
+        assert!(!describe(error).contains("Secret"));
     }
 
     #[test]

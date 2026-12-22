@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { getMediaBackend } from "../services/mediaService";
+import { appError } from "../services/windowService";
 import { useMediaStore } from "../stores/mediaStore";
 import { useUiStore } from "../stores/uiStore";
 
@@ -40,7 +41,7 @@ export function usePlayers(): void {
   useEffect(() => {
     getMediaBackend()
       .then((b) => b.setIgnored(ignored))
-      .catch((e) => console.error("set ignored players failed", e));
+      .catch((e) => appError("set ignored players failed", e));
   }, [ignored]);
 
   useEffect(() => {
