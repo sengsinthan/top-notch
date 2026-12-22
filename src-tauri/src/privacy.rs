@@ -41,10 +41,7 @@ use windows::Win32::System::Registry::{
     RegCloseKey, RegEnumKeyExW, RegGetValueW, RegNotifyChangeKeyValue, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER,
     KEY_READ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, RRF_RT_REG_QWORD,
 };
-use windows::Win32::System::Threading::{
-    CreateEventW, OpenProcess, QueryFullProcessImageNameW, WaitForSingleObject, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION,
-};
+use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 
 use crate::gate::Gate;
 
@@ -104,24 +101,18 @@ pub async fn watch_privacy(app: AppHandle, on: bool) -> InUse {
 
 /// Starts the watcher thread for the life of the app.
 pub fn watch<R: Runtime>(app: AppHandle<R>) {
-    let spawned = thread::Builder::new().name("privacy".into()).spawn(move || {
+    crate::start_thread("privacy", move || {
         // Core Audio and package names. Lives for the whole thread.
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         if let Err(e) = run(&app) {
             log::warn!("microphone/camera watcher stopped: {e}");
         }
     });
-    if let Err(e) = spawned {
-        log::warn!("microphone/camera watcher not started: {e}");
-    }
 }
 
 fn run<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let event = Event::new().ok_or("no event")?;
-    // Without the key (it appears once any app has used the camera) only the microphone is followed.
-    let store = Key::open(HKEY_CURRENT_USER, WEBCAM_STORE);
-    let arm = || {
-        let Some(store) = &store else { return };
+    let arm = |store: &Key| {
         let filter = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
         let r = unsafe { RegNotifyChangeKeyValue(store.0, true, filter, Some(event.0), true) };
         if r != ERROR_SUCCESS {
@@ -129,7 +120,7 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         }
     };
 
-    arm();
+    let mut store: Option<Key> = None;
     let gate = app.state::<PrivacyGate>();
     let mut microphones = Microphones::default();
     let mut camera = Vec::new();
@@ -137,11 +128,21 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         if gate.wait() {
             camera = camera_apps();
         }
+        if store.is_none() {
+            // The key only appears once any app has used the camera.
+            store = Key::open(HKEY_CURRENT_USER, WEBCAM_STORE);
+            if let Some(store) = &store {
+                arm(store);
+                camera = camera_apps();
+            }
+        }
         let woke = unsafe { WaitForSingleObject(event.0, MIC_POLL_MS) };
         if woke == WAIT_OBJECT_0 {
             thread::sleep(SETTLE);
             // Re-armed before reading, so a change made while reading isn't missed.
-            arm();
+            if let Some(store) = &store {
+                arm(store);
+            }
             camera = camera_apps();
         } else if woke != WAIT_TIMEOUT {
             return Err("wait failed".into());
@@ -219,7 +220,7 @@ fn recording_apps(manager: &IAudioSessionManager2, apps: &mut Vec<String>) -> Wi
             if pid == 0 || pid == own {
                 continue;
             }
-            if let Some(path) = process_path(pid) {
+            if let Some(path) = crate::process::path(pid) {
                 apps.push(display_name(&path, false));
             }
         }
@@ -259,18 +260,6 @@ fn in_use(key: &Key) -> bool {
 /// Started at some point and not stopped since.
 pub(crate) fn is_in_use(start: Option<u64>, stop: Option<u64>) -> bool {
     start.is_some_and(|t| t != 0) && stop == Some(0)
-}
-
-fn process_path(pid: u32) -> Option<String> {
-    unsafe {
-        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut buf = [0u16; 1024];
-        let mut len = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len);
-        let _ = CloseHandle(process);
-        ok.ok()?;
-        Some(String::from_utf16_lossy(&buf[..len as usize]))
-    }
 }
 
 /// Display names, looked up once per program or package.

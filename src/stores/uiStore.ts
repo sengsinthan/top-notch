@@ -38,7 +38,7 @@ export interface Settings {
   showLockKeys: boolean;
   /** The last version whose "What's new" was seen; null until the first launch records it. */
   lastSeenVersion: string | null;
-  /** Look for a new release on GitHub at startup and about once a day. */
+  /** Look for a new release on GitHub at startup and every 6 hours. */
   checkForUpdates: boolean;
   /** Look up synced lyrics online (LRCLIB). */
   lyrics: boolean;

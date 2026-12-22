@@ -60,7 +60,8 @@ export function createVolumeStore(api: VolumeApi) {
         .catch(() => undefined)
         .finally(() => {
           inFlight = false;
-          if (sid === session) flush();
+          // Also when the player was switched meanwhile: its change waited for this one.
+          flush();
         });
     };
 
@@ -81,9 +82,13 @@ export function createVolumeStore(api: VolumeApi) {
           set({ level: target, unavailable: false });
           flush();
         })
-        .catch(() => set({ unavailable: true }))
+        .catch(() => {
+          if (sid === session) set({ unavailable: true });
+        })
         .finally(() => {
           reading = false;
+          // The player was switched meanwhile: its scroll waits for a read too.
+          if (session !== null && sid !== session) read(session);
         });
     };
 

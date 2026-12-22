@@ -305,34 +305,31 @@ pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
 /// moved the window (or parks it again, if it's hidden), and re-asserts topmost
 /// (Windows can drop it when the taskbar or a full-screen app is activated).
 pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
-    std::thread::Builder::new()
-        .name("display-watch".into())
-        .spawn(move || loop {
-            std::thread::sleep(DISPLAY_CHECK);
-            let Some(window) = main_window(&app) else { break };
-            if !crate::visibility::is_visible(&app) {
-                // Asked again last: it may have been shown just now.
-                if on_screen(&window) && !crate::visibility::is_visible(&app) {
-                    log::info!("notch is hidden but on screen, parking it");
-                    park(&app);
-                }
-                continue;
+    crate::start_thread("display-watch", move || loop {
+        std::thread::sleep(DISPLAY_CHECK);
+        let Some(window) = main_window(&app) else { break };
+        if !crate::visibility::is_visible(&app) {
+            // Asked again last: it may have been shown just now.
+            if on_screen(&window) && !crate::visibility::is_visible(&app) {
+                log::info!("notch is hidden but on screen, parking it");
+                park(&app);
             }
-            let Some(current) = state(&app) else { continue };
-            if current.logical.0 <= 0.0 {
-                continue;
+            continue;
+        }
+        let Some(current) = state(&app) else { continue };
+        if current.logical.0 <= 0.0 {
+            continue;
+        }
+        let Some(monitor) = target_monitor(&window, &current.choice) else { continue };
+        if current.display != Some(display_of(&monitor)) || misplaced(&window, &current) {
+            log::info!("display changed, repositioning notch");
+            let _ = apply(&window, current.logical);
+        } else if let Ok(hwnd) = window.hwnd() {
+            unsafe {
+                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
-            let Some(monitor) = target_monitor(&window, &current.choice) else { continue };
-            if current.display != Some(display_of(&monitor)) || misplaced(&window, &current) {
-                log::info!("display changed, repositioning notch");
-                let _ = apply(&window, current.logical);
-            } else if let Ok(hwnd) = window.hwnd() {
-                unsafe {
-                    let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                }
-            }
-        })
-        .expect("failed to spawn display watcher");
+        }
+    });
 }
 
 /// Whole rectangle of the monitor under `pt` (cheap: no Tauri round trip).
@@ -351,63 +348,60 @@ fn monitor_under(pt: (i32, i32)) -> Option<MonRect> {
 /// pointer enters or leaves it (the webview can't see the pointer while
 /// click-through, so this replaces DOM hover events).
 pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
-    std::thread::Builder::new()
-        .name("cursor-watch".into())
-        .spawn(move || {
-            let mut inside_last: Option<bool> = None;
-            // The left button, at the last sample, and whether it was pressed over the pill.
-            let mut was_down = false;
-            let mut pressed_inside = false;
-            // Follow mouse: since when the pointer has been on another monitor.
-            let mut away_since: Option<Instant> = None;
-            let mut poll = CURSOR_POLL;
-            loop {
-                std::thread::sleep(poll);
-                let Some(window) = main_window(&app) else { break };
-                let Some(p) = state(&app) else { continue };
-                poll = if p.origin.is_some() { CURSOR_POLL } else { CURSOR_POLL_HIDDEN };
-                let Some(pt) = cursor_pos() else { continue };
-                let button_down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000) != 0;
+    crate::start_thread("cursor-watch", move || {
+        let mut inside_last: Option<bool> = None;
+        // The left button, at the last sample, and whether it was pressed over the pill.
+        let mut was_down = false;
+        let mut pressed_inside = false;
+        // Follow mouse: since when the pointer has been on another monitor.
+        let mut away_since: Option<Instant> = None;
+        let mut poll = CURSOR_POLL;
+        loop {
+            std::thread::sleep(poll);
+            let Some(window) = main_window(&app) else { break };
+            let Some(p) = state(&app) else { continue };
+            poll = if p.origin.is_some() { CURSOR_POLL } else { CURSOR_POLL_HIDDEN };
+            let Some(pt) = cursor_pos() else { continue };
+            let button_down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000) != 0;
 
-                if p.choice == DisplayChoice::FollowCursor && p.logical.0 > 0.0 {
-                    let current = p.display.map(|d| d.monitor);
-                    // Not while a button is held: a drag that started on the pill keeps it put.
-                    let away = !button_down && monitor_under(pt).is_some_and(|m| Some(m) != current);
-                    match away_since {
-                        _ if !away => away_since = None,
-                        None => away_since = Some(Instant::now()),
-                        Some(t) if t.elapsed() >= FOLLOW_DELAY => {
-                            away_since = None;
-                            log::info!("pointer rests on another monitor, moving notch");
-                            let _ = apply(&window, p.logical);
-                            continue;
-                        }
-                        Some(_) => {}
+            if p.choice == DisplayChoice::FollowCursor && p.logical.0 > 0.0 {
+                let current = p.display.map(|d| d.monitor);
+                // Not while a button is held: a drag that started on the pill keeps it put.
+                let away = !button_down && monitor_under(pt).is_some_and(|m| Some(m) != current);
+                match away_since {
+                    _ if !away => away_since = None,
+                    None => away_since = Some(Instant::now()),
+                    Some(t) if t.elapsed() >= FOLLOW_DELAY => {
+                        away_since = None;
+                        log::info!("pointer rests on another monitor, moving notch");
+                        let _ = apply(&window, p.logical);
+                        continue;
                     }
-                }
-
-                let (Some(origin), Some(display), Some(hit)) = (p.origin, p.display, p.hit) else {
-                    continue;
-                };
-                let (x, y) = to_window_logical(pt, origin, display.scale);
-                let in_rect = hit.contains(x, y);
-                if button_down && !was_down {
-                    pressed_inside = in_rect;
-                }
-                was_down = button_down;
-                // Keep receiving input while a drag that started on the pill continues
-                // (e.g. scrubbing the progress bar past its end, or dragging a file off
-                // the shelf). Not for a drag that started elsewhere and only passes over
-                // the pill (files dragged from Explorer): it must be let go as it leaves.
-                let inside = in_rect || (button_down && pressed_inside && inside_last == Some(true));
-                if inside_last != Some(inside) {
-                    inside_last = Some(inside);
-                    let _ = window.set_ignore_cursor_events(!inside);
-                    let _ = app.emit(HOVER_EVENT, inside);
+                    Some(_) => {}
                 }
             }
-        })
-        .expect("failed to spawn cursor watcher");
+
+            let (Some(origin), Some(display), Some(hit)) = (p.origin, p.display, p.hit) else {
+                continue;
+            };
+            let (x, y) = to_window_logical(pt, origin, display.scale);
+            let in_rect = hit.contains(x, y);
+            if button_down && !was_down {
+                pressed_inside = in_rect;
+            }
+            was_down = button_down;
+            // Keep receiving input while a drag that started on the pill continues
+            // (e.g. scrubbing the progress bar past its end, or dragging a file off
+            // the shelf). Not for a drag that started elsewhere and only passes over
+            // the pill (files dragged from Explorer): it must be let go as it leaves.
+            let inside = in_rect || (button_down && pressed_inside && inside_last == Some(true));
+            if inside_last != Some(inside) {
+                inside_last = Some(inside);
+                let _ = window.set_ignore_cursor_events(!inside);
+                let _ = app.emit(HOVER_EVENT, inside);
+            }
+        }
+    });
 }
 
 /// Sets the (fixed) notch window size in logical px, kept at the top centre.

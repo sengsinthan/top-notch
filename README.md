@@ -24,9 +24,10 @@ SmartScreen may say "Windows protected your PC": choose **More info → Run
 anyway**. After that, Top Notch tells you when a new version is ready and
 installs it in one click.
 
-The portable copy doesn't update itself: to update it, download the new zip and
-replace the old file. Choosing **Update** inside it installs the regular version
-instead and leaves the portable file as it was.
+The portable copy doesn't update itself. When a new version is ready, Settings
+→ General → **Download** opens its page: download the new zip and replace the
+old file. (In versions up to 1.11.1 that button says **Update** and installs the
+regular version next to the portable one.)
 
 ## A closer look
 
@@ -111,7 +112,7 @@ before sharing it.
 
 ## Development
 
-Prerequisites: Node.js, pnpm, Rust (MSVC toolchain), Visual Studio C++ build
+Prerequisites: Node.js, pnpm, Rust 1.92 or newer (MSVC toolchain), Visual Studio C++ build
 tools with the Windows SDK, and WebView2 (preinstalled on Windows 11).
 
 ```sh
@@ -190,6 +191,7 @@ src-tauri/src/
   media/controls.rs          play / pause / toggle / next / previous / seek
   media/models.rs            serialisable state shared with the UI
   media/volume.rs            per-app volume (Core Audio sessions matched to the player)
+  media/meter.rs             the player's loudness, for the waveform
   window.rs                  top-centre placement, click-through hit-testing, display-change handling
   visibility.rs              when the notch is shown: user hide, full-screen detection
   hotkeys.rs                 system-wide shortcuts (bindings from the UI), forwarded to it
@@ -198,6 +200,8 @@ src-tauri/src/
   privacy.rs                 apps using the microphone (recording sessions, read once a second) and camera (registry, watched)
   lock_keys.rs               Caps Lock / Num Lock watcher
   gate.rs                    lets a watcher sleep while its setting is off
+  process.rs                 the program a process runs (shared by volume.rs and privacy.rs)
+  release_notes.rs           opens a version's release page; tells a portable copy from an installed one
   system_status.rs           battery alerts and Windows' Do Not Disturb (read once a second)
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
   shelf.rs                   file shelf: dropped paths (saved in shelf.json), shell icons/thumbnails, open / show in folder,

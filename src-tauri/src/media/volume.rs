@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use windows::core::{Interface, BOOL, GUID, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, PROPERTYKEY, S_OK, TRUE};
+use windows::Win32::Foundation::{HWND, LPARAM, PROPERTYKEY, S_OK, TRUE};
 use windows::Win32::Media::Audio::{
     eRender, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
     ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
@@ -23,9 +23,6 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible};
-use windows::Win32::System::Threading::{
-    OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-};
 
 /// Reads the volume of `aumid`'s audio, or sets it first when `level` is given
 /// (0.0–1.0; unmutes when above 0). `None` when the app has no audio session
@@ -217,20 +214,9 @@ unsafe fn take_pwstr(p: PWSTR) -> String {
 
 /// The executable name without extension, e.g. "msedge" for a pid.
 fn exe_stem(pid: u32) -> Option<String> {
-    if pid == 0 {
-        return None;
-    }
-    unsafe {
-        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut buf = [0u16; 1024];
-        let mut len = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len);
-        let _ = CloseHandle(process);
-        ok.ok()?;
-        let path = String::from_utf16_lossy(&buf[..len as usize]);
-        let file = path.rsplit(['\\', '/']).next()?;
-        Some(file.rsplit_once('.').map_or(file, |(stem, _)| stem).to_string())
-    }
+    let path = crate::process::path(pid)?;
+    let file = path.rsplit(['\\', '/']).next()?;
+    Some(file.rsplit_once('.').map_or(file, |(stem, _)| stem).to_string())
 }
 
 /// Whether an audio session belongs to the media session's app.

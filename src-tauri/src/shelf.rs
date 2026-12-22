@@ -120,7 +120,7 @@ impl Shelf {
 
 /// Runs `f` on a worker thread (see the module notes on the file system).
 fn in_background(f: impl FnOnce() + Send + 'static) {
-    let _ = std::thread::Builder::new().name("shelf".into()).spawn(f);
+    crate::start_thread("shelf", f);
 }
 
 /// Those of `paths` that exist, each with whether it's a folder. Worker threads only.
@@ -329,7 +329,7 @@ fn wide(path: &Path) -> Vec<u16> {
 
 /// Runs `f` on a new thread with COM (single-threaded apartment), as the shell expects.
 fn on_sta_thread(f: impl FnOnce() + Send + 'static) {
-    let _ = std::thread::Builder::new().name("shelf-shell".into()).spawn(move || {
+    crate::start_thread("shelf-shell", move || {
         let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
         f();
         if com {

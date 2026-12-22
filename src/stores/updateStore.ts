@@ -18,6 +18,8 @@ export interface UpdateStore {
   currentVersion: string | null;
   /** The newer version on offer. */
   version: string | null;
+  /** The update has to be downloaded by hand: this is the portable copy. */
+  portable: boolean;
   /** Download progress 0–1, null when the size is unknown. */
   progress: number | null;
   /** A failed check (status "error") or a failed install (status back to "available"). */
@@ -33,7 +35,10 @@ export interface UpdateStore {
    * quiet when it fails, so being offline never shows an error.
    */
   check(manual: boolean): Promise<void>;
-  /** Downloads and installs the update found by `check`; the app then restarts. */
+  /**
+   * Downloads and installs the update found by `check`; the app then restarts.
+   * In the portable copy: opens its release page.
+   */
   install(): Promise<void>;
   /** Reads the running version (for Settings). */
   loadVersion(): void;
@@ -52,6 +57,7 @@ export function createUpdateStore(
     status: "idle",
     currentVersion: null,
     version: null,
+    portable: false,
     progress: null,
     error: null,
     lastChecked: null,
@@ -69,6 +75,7 @@ export function createUpdateStore(
         set({
           status: pending ? "available" : "upToDate",
           version: pending?.version ?? null,
+          portable: pending?.portable ?? false,
           lastChecked: now(),
           lastFailed: false,
         });
@@ -97,6 +104,17 @@ export function createUpdateStore(
 
     async install() {
       if (!pending || get().status !== "available") return;
+      if (pending.portable) {
+        log(`opening the release page of ${pending.version}`);
+        set({ error: null });
+        try {
+          await pending.install(() => undefined);
+        } catch (e) {
+          appError("open release page failed", e);
+          set({ error: "Couldn't open the download page" });
+        }
+        return;
+      }
       set({ status: "downloading", progress: 0, error: null });
       log(`installing update ${pending.version}`);
       try {

@@ -13,7 +13,6 @@
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Runtime, State};
@@ -46,10 +45,7 @@ pub struct Meter(Mutex<Sender<Option<String>>>);
 
 pub fn start<R: Runtime>(app: AppHandle<R>) -> Meter {
     let (tx, rx) = mpsc::channel();
-    let spawned = thread::Builder::new().name("audio-meter".into()).spawn(move || run(app, rx));
-    if let Err(e) = spawned {
-        log::warn!("audio meter not started: {e}");
-    }
+    crate::start_thread("audio-meter", move || run(app, rx));
     Meter(Mutex::new(tx))
 }
 

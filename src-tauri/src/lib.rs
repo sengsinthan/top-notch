@@ -3,6 +3,7 @@ mod hotkeys;
 mod lock_keys;
 mod lyrics;
 pub mod privacy;
+mod process;
 mod release_notes;
 pub mod media;
 mod shelf;
@@ -64,6 +65,14 @@ fn log_panics() {
         log::logger().flush();
         default(info);
     }));
+}
+
+/// Runs one of the app's features on its own thread. If the thread can't start,
+/// that feature doesn't work but the rest does.
+pub(crate) fn start_thread(name: &str, f: impl FnOnce() + Send + 'static) {
+    if let Err(e) = std::thread::Builder::new().name(name.into()).spawn(f) {
+        log::error!("{name} not started: {e}");
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -132,6 +141,7 @@ pub fn run() {
             hotkeys::set_hotkeys,
             hotkeys::focus_notch,
             release_notes::open_release_notes,
+            release_notes::is_portable,
             system_status::system_status,
             system_volume::mic_state,
             system_volume::set_mic_mute,

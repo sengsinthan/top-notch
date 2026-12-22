@@ -57,7 +57,7 @@ pub fn watch_lock_keys(gate: State<'_, LockKeysGate>, on: bool) {
 }
 
 pub fn watch<R: Runtime>(app: AppHandle<R>) {
-    let spawned = thread::Builder::new().name("lock-keys".into()).spawn(move || {
+    crate::start_thread("lock-keys", move || {
         let gate = app.state::<LockKeysGate>();
         let read = || KEYS.map(|(_, vk)| is_on(vk));
         let mut last = read();
@@ -74,9 +74,6 @@ pub fn watch<R: Runtime>(app: AppHandle<R>) {
             last = now;
         }
     });
-    if let Err(e) = spawned {
-        log::warn!("lock key watcher not started: {e}");
-    }
 }
 
 #[cfg(test)]

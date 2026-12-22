@@ -1,8 +1,11 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { openReleaseNotes } from "./windowService";
 
 export interface AvailableUpdate {
   version: string;
   notes: string | null;
+  /** This is the portable copy, which can't replace itself: `install` opens the release page, to download it from. */
+  portable: boolean;
   /** Downloads the update, then installs it: the app closes and the installer restarts it. */
   install(onProgress: (fraction: number | null) => void): Promise<void>;
 }
@@ -23,10 +26,13 @@ const tauriBackend: UpdateBackend = {
     const { check } = await import("@tauri-apps/plugin-updater");
     const update = await check();
     if (!update) return null;
+    const portable = await invoke<boolean>("is_portable");
     return {
       version: update.version,
       notes: update.body ?? null,
+      portable,
       async install(onProgress) {
+        if (portable) return openReleaseNotes(update.version);
         let total: number | null = null;
         let done = 0;
         await update.downloadAndInstall((e) => {
@@ -47,18 +53,23 @@ const tauriBackend: UpdateBackend = {
 
 /**
  * DEV-ONLY, in a plain browser (`pnpm dev`): add `?mockUpdate` to the URL to
- * pretend 9.9.9 is available, so the update UI can be seen without a release.
+ * pretend 9.9.9 is available, so the update UI can be seen without a release
+ * (with `&portable`, as the portable copy shows it).
  * `?mockVersion=1.4.0` sets the running version (e.g. to see "What's new").
  */
 const mockBackend: UpdateBackend = {
   currentVersion: async () => new URLSearchParams(location.search).get("mockVersion") ?? "dev",
   async check() {
     await new Promise((r) => setTimeout(r, 600));
-    if (!new URLSearchParams(location.search).has("mockUpdate")) return null;
+    const params = new URLSearchParams(location.search);
+    if (!params.has("mockUpdate")) return null;
+    const portable = params.has("portable");
     return {
       version: "9.9.9",
       notes: "Mock update",
+      portable,
       async install(onProgress) {
+        if (portable) return openReleaseNotes("9.9.9");
         for (let i = 0; i <= 10; i++) {
           onProgress(i / 10);
           await new Promise((r) => setTimeout(r, 250));

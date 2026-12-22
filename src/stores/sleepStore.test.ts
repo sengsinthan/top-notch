@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MediaState } from "../types/media";
-import { FADE_MS, fadeLevel, nextSleepTimer, sleepLabel, sleepRemaining, songKey } from "./sleepStore";
+import { createFader, FADE_MS, fadeLevel, nextSleepTimer, sleepLabel, sleepRemaining, songKey } from "./sleepStore";
 
 const NOW = 1_000_000;
 
@@ -54,6 +54,56 @@ describe("sleepRemaining", () => {
     expect(sleepRemaining(timer, s, NOW + 40_000)).toBe(100_000);
     expect(sleepRemaining(timer, state({ track: { title: "Next", artist: "Artist", album: "" } }), NOW)).toBe(0);
     expect(sleepRemaining(timer, state({ status: "paused" }), NOW)).toBeNull();
+  });
+});
+
+describe("createFader", () => {
+  /** Players' volumes; requests are answered in turn, a moment later. */
+  function players(levels: Record<string, number | null>) {
+    const volume = async (id: string, level?: number) => {
+      await new Promise((r) => setTimeout(r, 1));
+      if (level !== undefined && levels[id] !== null) levels[id] = level;
+      return levels[id];
+    };
+    return { levels, fader: createFader(volume) };
+  }
+
+  it("fades from where the volume was, and puts it back", async () => {
+    const { levels, fader } = players({ spotify: 0.8 });
+    await fader.fade("spotify", FADE_MS / 2);
+    expect(levels.spotify).toBeCloseTo(0.4);
+    await fader.fade("spotify", FADE_MS / 4);
+    expect(levels.spotify).toBeCloseTo(0.2);
+    await fader.restore();
+    expect(levels.spotify).toBe(0.8);
+  });
+
+  it("follows a switch to another player", async () => {
+    const { levels, fader } = players({ spotify: 0.8, chrome: 0.6 });
+    await fader.fade("spotify", FADE_MS / 2);
+    await fader.fade("chrome", FADE_MS / 4);
+    expect(levels.spotify).toBe(0.8);
+    expect(levels.chrome).toBeCloseTo(0.15);
+    await fader.restore();
+    expect(levels).toEqual({ spotify: 0.8, chrome: 0.6 });
+  });
+
+  it("puts the volume back when cancelled while a step is still on its way", async () => {
+    const { levels, fader } = players({ spotify: 0.8 });
+    void fader.fade("spotify", FADE_MS / 2);
+    await fader.restore();
+    expect(levels.spotify).toBe(0.8);
+    // Nothing left to put back: a change made since then stays.
+    levels.spotify = 0.3;
+    await fader.restore();
+    expect(levels.spotify).toBe(0.3);
+  });
+
+  it("leaves a player without audio alone", async () => {
+    const { levels, fader } = players({ spotify: null });
+    await fader.fade("spotify", 100);
+    await fader.restore();
+    expect(levels.spotify).toBeNull();
   });
 });
 

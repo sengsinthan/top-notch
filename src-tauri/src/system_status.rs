@@ -8,11 +8,15 @@
 //!
 //! The first reading only sets the baseline: nothing is shown at startup.
 
+use std::ffi::c_void;
+use std::sync::LazyLock;
 use std::thread;
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime};
+use windows::core::{s, w};
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 
 pub const BATTERY_EVENT: &str = "system://battery";
@@ -79,25 +83,26 @@ fn read_battery() -> Option<Battery> {
 // Disturb): 0 = off, 1 = priority only, 2 = alarms only.
 const WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED: u64 = 0x0D83_063E_A3BF_1C75;
 
-#[link(name = "ntdll")]
-unsafe extern "system" {
-    fn NtQueryWnfStateData(
-        state_name: *const u64,
-        type_id: *const core::ffi::c_void,
-        explicit_scope: *const core::ffi::c_void,
-        change_stamp: *mut u32,
-        buffer: *mut core::ffi::c_void,
-        buffer_size: *mut u32,
-    ) -> i32;
-}
+/// `NtQueryWnfStateData(state_name, type_id, explicit_scope, change_stamp, buffer, buffer_size)`
+type QueryWnf =
+    unsafe extern "system" fn(*const u64, *const c_void, *const c_void, *mut u32, *mut c_void, *mut u32) -> i32;
+
+/// Looked up while running, not linked to: if a future Windows drops it, only
+/// this feature is lost, instead of the app not starting.
+static QUERY_WNF: LazyLock<Option<QueryWnf>> = LazyLock::new(|| unsafe {
+    let ntdll = GetModuleHandleW(w!("ntdll.dll")).ok()?;
+    let f = GetProcAddress(ntdll, s!("NtQueryWnfStateData"))?;
+    Some(std::mem::transmute::<unsafe extern "system" fn() -> isize, QueryWnf>(f))
+});
 
 fn read_windows_dnd() -> Option<bool> {
+    let query = (*QUERY_WNF)?;
     let name = WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED;
     let mut stamp = 0u32;
     let mut value = 0u32;
     let mut size = std::mem::size_of::<u32>() as u32;
     let status = unsafe {
-        NtQueryWnfStateData(
+        query(
             &name,
             std::ptr::null(),
             std::ptr::null(),
@@ -175,7 +180,7 @@ pub fn system_status() -> SystemStatus {
 }
 
 pub fn watch<R: Runtime>(app: AppHandle<R>) {
-    let spawned = thread::Builder::new().name("system-status".into()).spawn(move || {
+    crate::start_thread("system-status", move || {
         let mut tracker = Tracker::default();
         let mut dnd = read_windows_dnd();
         log::info!(
@@ -201,9 +206,6 @@ pub fn watch<R: Runtime>(app: AppHandle<R>) {
             thread::sleep(POLL);
         }
     });
-    if let Err(e) = spawned {
-        log::warn!("system status watcher not started: {e}");
-    }
 }
 
 #[cfg(test)]
@@ -215,6 +217,12 @@ mod tests {
     }
     fn kinds(t: &mut Tracker, now: Battery) -> Vec<BatteryKind> {
         t.update(now).into_iter().map(|a| a.kind).collect()
+    }
+
+    #[test]
+    fn finds_the_do_not_disturb_function() {
+        assert!(QUERY_WNF.is_some());
+        read_windows_dnd(); // calls it: on or off, but no crash
     }
 
     #[test]

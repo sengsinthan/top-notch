@@ -88,29 +88,26 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
 
 /// Watches for full-screen apps in the foreground on the notch's monitor.
 pub fn watch_fullscreen<R: Runtime>(app: AppHandle<R>) {
-    std::thread::Builder::new()
-        .name("fullscreen-watch".into())
-        .spawn(move || {
-            let mut last = false;
-            loop {
-                std::thread::sleep(FULLSCREEN_POLL);
-                let Some(window) = main_window(&app) else { break };
-                let Ok(own) = window.hwnd() else { continue };
-                let fullscreen = foreground_is_fullscreen(own, window::notch_monitor(&app));
-                if fullscreen != last {
-                    last = fullscreen;
-                    log::info!("full-screen app {}", if fullscreen { "detected, hiding notch" } else { "gone, showing notch" });
-                    update(&app, "full screen changed", |s| {
-                        s.fullscreen = fullscreen;
-                        if !fullscreen {
-                            s.override_fullscreen = false;
-                        }
-                    });
-                    let _ = app.emit(FULLSCREEN_EVENT, fullscreen);
-                }
+    crate::start_thread("fullscreen-watch", move || {
+        let mut last = false;
+        loop {
+            std::thread::sleep(FULLSCREEN_POLL);
+            let Some(window) = main_window(&app) else { break };
+            let Ok(own) = window.hwnd() else { continue };
+            let fullscreen = foreground_is_fullscreen(own, window::notch_monitor(&app));
+            if fullscreen != last {
+                last = fullscreen;
+                log::info!("full-screen app {}", if fullscreen { "detected, hiding notch" } else { "gone, showing notch" });
+                update(&app, "full screen changed", |s| {
+                    s.fullscreen = fullscreen;
+                    if !fullscreen {
+                        s.override_fullscreen = false;
+                    }
+                });
+                let _ = app.emit(FULLSCREEN_EVENT, fullscreen);
             }
-        })
-        .expect("failed to spawn full-screen watcher");
+        }
+    });
 }
 
 const SHELL_CLASSES: &[&str] = &["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"];

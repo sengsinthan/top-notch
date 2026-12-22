@@ -16,8 +16,9 @@ A GitHub release named **Top Notch x.y.z**, tagged `vx.y.z`, with four files:
 
 Installed copies (1.3.0 and later) check
 `https://github.com/sengsinthan/top-notch/releases/latest/download/latest.json`
-at startup and once a day. **Publishing the release is what makes the update
-appear for everyone.** There is no separate switch.
+at startup, every 6 hours and when Settings opens. **Publishing the release is
+what makes the update appear for everyone.** There is no separate switch.
+Portable copies see it too, but offer the release page instead of installing it.
 
 ## The signing key (already set up)
 

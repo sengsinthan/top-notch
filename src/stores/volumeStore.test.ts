@@ -77,6 +77,46 @@ describe("volume store", () => {
     expect(store.getState().visible).toBe(false);
   });
 
+  /** Players whose answers come when the test says so. */
+  function slowApps(levels: Record<string, number>) {
+    const waiting: Array<() => void> = [];
+    const api: VolumeApi = (id, next) =>
+      new Promise((resolve) => {
+        waiting.push(() => {
+          if (next !== undefined) levels[id] = next;
+          resolve(levels[id]);
+        });
+      });
+    const answer = async () => {
+      waiting.shift()?.();
+      await settle();
+    };
+    return { api, levels, answer, waiting };
+  }
+
+  it("keeps the first step after switching player while the old one is being read", async () => {
+    const apps = slowApps({ spotify: 0.5, chrome: 0.8 });
+    const store = createVolumeStore(apps.api);
+    store.getState().nudge("spotify", 0.05);
+    store.getState().nudge("chrome", 0.05);
+    while (apps.waiting.length > 0) await apps.answer();
+    expect(apps.levels.chrome).toBeCloseTo(0.85);
+    expect(store.getState().level).toBeCloseTo(0.85);
+    expect(apps.levels.spotify).toBe(0.5);
+  });
+
+  it("keeps the first step after switching player while the old one is being set", async () => {
+    const apps = slowApps({ spotify: 0.5, chrome: 0.8 });
+    const store = createVolumeStore(apps.api);
+    store.getState().nudge("spotify", 0.05);
+    await apps.answer(); // read; its change is on the way now
+    store.getState().nudge("chrome", 0.05);
+    // Chrome's read is answered before Spotify's change.
+    apps.waiting.push(apps.waiting.shift()!);
+    while (apps.waiting.length > 0) await apps.answer();
+    expect(apps.levels).toEqual({ spotify: 0.55, chrome: 0.85 });
+  });
+
   it("re-reads the level on the next scroll (picks up outside changes)", async () => {
     const app = fakeApp(0.5);
     const store = createVolumeStore(app.api);

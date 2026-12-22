@@ -417,14 +417,14 @@ export function dndHint(mode: DndMode, windowsDnd: boolean | null, active: boole
 }
 
 /** What the Updates row says (it only shows while there is an update to install). */
-export function updateHint(s: Pick<UpdateStore, "status" | "version" | "progress" | "error">): string {
+export function updateHint(s: Pick<UpdateStore, "status" | "version" | "portable" | "progress" | "error">): string {
   switch (s.status) {
     case "downloading":
       return s.progress === null ? "Downloading…" : `Downloading… ${Math.round(s.progress * 100)}%`;
     case "installing":
       return "Installing. Top Notch will restart";
     default:
-      return s.error ?? `Version ${s.version} is ready to install`;
+      return s.error ?? `Version ${s.version} is ready to ${s.portable ? "download" : "install"}`;
   }
 }
 
@@ -459,7 +459,7 @@ function UpdateRow() {
     <Row label="Update available" hint={updateHint(state)} warn={state.error !== null}>
       {state.status === "available" ? (
         <button type="button" className="update-button" onClick={() => void state.install()}>
-          Update
+          {state.portable ? "Download" : "Update"}
         </button>
       ) : state.status === "downloading" && state.progress !== null ? (
         <span className="update-progress" aria-hidden="true">

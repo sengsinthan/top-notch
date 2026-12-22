@@ -122,7 +122,6 @@ export async function setAutostart(enabled: boolean): Promise<void> {
   await (enabled ? enable() : disable());
 }
 
-/** Registers or removes the system-wide shortcuts; returns those another app already uses. */
 /**
  * Registers the system-wide shortcuts (none when `enabled` is false). Returns the
  * bindings that couldn't be registered, as written: another app already uses them.

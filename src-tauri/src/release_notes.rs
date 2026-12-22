@@ -1,5 +1,8 @@
-//! Opens a version's release notes on GitHub in the default browser. The URL
-//! is built here from a plain version number, so the UI can't open anything else.
+//! Opens a version's release page (its notes and downloads) on GitHub in the
+//! default browser. The URL is built here from a plain version number, so the UI
+//! can't open anything else.
+
+use std::path::Path;
 
 use windows::core::{w, HSTRING};
 use windows::Win32::UI::Shell::ShellExecuteW;
@@ -26,9 +29,32 @@ pub fn open_release_notes(version: String) -> Result<(), String> {
     }
 }
 
+/// Whether this is the portable copy. An update would install a second copy and
+/// leave this one as it is, so the UI opens the release page instead.
+#[tauri::command]
+pub fn is_portable() -> bool {
+    std::env::current_exe().is_ok_and(|exe| !installed(&exe))
+}
+
+/// The installer puts its uninstaller next to the app.
+fn installed(exe: &Path) -> bool {
+    exe.with_file_name("uninstall.exe").exists()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_an_installed_copy_from_a_portable_one() {
+        let dir = std::env::temp_dir().join(format!("top-notch-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("TopNotch.exe");
+        assert!(!installed(&exe));
+        std::fs::write(dir.join("uninstall.exe"), "").unwrap();
+        assert!(installed(&exe));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn builds_urls_only_for_plain_versions() {

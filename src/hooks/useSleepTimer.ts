@@ -1,36 +1,29 @@
 import { useEffect, useState } from "react";
 import { getMediaBackend } from "../services/mediaService";
 import { appLog } from "../services/windowService";
-import { FADE_MS, fadeLevel, sleepLabel, sleepRemaining, useSleepStore } from "../stores/sleepStore";
+import { createFader, FADE_MS, sleepLabel, sleepRemaining, useSleepStore } from "../stores/sleepStore";
 import { useMediaStore } from "../stores/mediaStore";
 
 const TICK_MS = 250;
 /** After pausing, wait this long before putting the volume back (so the player has stopped). */
 const RESTORE_AFTER_MS = 700;
 
+const fader = createFader(async (sessionId, level) => (await getMediaBackend()).volume(sessionId, level));
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Runs the sleep timer: in its last seconds fades the player's own volume
- * out, then pauses and puts the volume back where it was. Cancelling during
- * the fade also puts it back. Mount once at the root.
+ * Runs the sleep timer: in its last seconds fades the current player's own
+ * volume out, then pauses and puts the volume back where it was. Cancelling
+ * during the fade also puts it back. Mount once at the root.
  */
 export function useSleepTimer(): void {
   const timer = useSleepStore((s) => s.timer);
 
   useEffect(() => {
     if (!timer) return;
-    const sessionId = useMediaStore.getState().state.sessionId;
-    let original: number | null | undefined; // undefined: not read yet; null: no volume to fade
     let done = false;
     let busy = false;
-
-    const restore = async () => {
-      if (original != null && sessionId) {
-        const backend = await getMediaBackend();
-        await backend.volume(sessionId, original).catch(() => null);
-      }
-    };
 
     const tick = async () => {
       if (busy || done) return;
@@ -44,16 +37,14 @@ export function useSleepTimer(): void {
           done = true;
           if (playing) await media.send({ type: media.state.controls.pause ? "pause" : "toggle" });
           await wait(RESTORE_AFTER_MS);
-          await restore();
+          await fader.restore();
           appLog(`sleep timer: ${playing ? "paused" : "ended (nothing playing)"}`);
           useSleepStore.getState().set(null);
           return;
         }
-        if (left < FADE_MS && playing && sessionId) {
-          const backend = await getMediaBackend();
-          if (original === undefined) original = await backend.volume(sessionId).catch(() => null);
-          if (original != null) await backend.volume(sessionId, fadeLevel(original, left)).catch(() => null);
-        }
+        // The current player, which may have changed since the timer was set: it's the one that will pause.
+        const { sessionId } = media.state;
+        if (left < FADE_MS && playing && sessionId) await fader.fade(sessionId, left);
       } finally {
         busy = false;
       }
@@ -64,7 +55,7 @@ export function useSleepTimer(): void {
     return () => {
       window.clearInterval(id);
       // Cancelled (or changed) during the fade: put the volume back.
-      if (!done) void restore();
+      if (!done) void fader.restore();
     };
   }, [timer]);
 }

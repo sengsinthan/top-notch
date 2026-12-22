@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { MediaState } from "../types/media";
 import { positionAt } from "../utils/timeline";
+import type { VolumeApi } from "./volumeStore";
 
 /** The volume fades out over this long before the music pauses. */
 export const FADE_MS = 8000;
@@ -59,6 +60,36 @@ export function sleepRemaining(timer: SleepTimer, state: MediaState, now: number
 export function fadeLevel(original: number, remainingMs: number): number {
   if (remainingMs >= FADE_MS) return original;
   return Math.max(0, original * (remainingMs / FADE_MS));
+}
+
+/**
+ * Fades a player's own volume out and puts it back where it was. Switching to
+ * another player during the fade puts the first one back and fades the new one.
+ * One step at a time, in order: a late step must not undo putting it back.
+ */
+export function createFader(volume: VolumeApi) {
+  /** The player being faded, and its volume before; null when it has none to fade. */
+  let faded: { sessionId: string; original: number | null } | null = null;
+  let last: Promise<void> = Promise.resolve();
+  const inOrder = (step: () => Promise<void>) => (last = last.then(step));
+
+  const putBack = async () => {
+    const f = faded;
+    faded = null;
+    if (f !== null && f.original !== null) await volume(f.sessionId, f.original).catch(() => null);
+  };
+  return {
+    fade: (sessionId: string, remainingMs: number) =>
+      inOrder(async () => {
+        if (faded?.sessionId !== sessionId) {
+          await putBack();
+          faded = { sessionId, original: await volume(sessionId).catch(() => null) };
+        }
+        const { original } = faded;
+        if (original !== null) await volume(sessionId, fadeLevel(original, remainingMs)).catch(() => null);
+      }),
+    restore: () => inOrder(putBack),
+  };
 }
 
 /** Short time left for the pill and the button: "23m", "45s"; "song" for end of song. */

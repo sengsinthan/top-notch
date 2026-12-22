@@ -8,7 +8,8 @@
 //! The per-app player volume (`media::volume`) is separate and never raises
 //! these events.
 
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime};
@@ -27,6 +28,9 @@ use crate::media::volume::Com;
 
 pub const SYSTEM_VOLUME_EVENT: &str = "system://volume";
 pub const MIC_EVENT: &str = "system://mic";
+/// Try again this often while there's no Core Audio (it may still be starting
+/// when Top Notch launches with Windows) or no output device.
+const RETRY: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct SystemVolume {
@@ -139,14 +143,17 @@ impl Drop for Endpoint {
 
 /// Starts the watcher thread for the life of the app.
 pub fn watch<R: Runtime>(app: AppHandle<R>) {
-    std::thread::Builder::new()
-        .name("system-volume".into())
-        .spawn(move || {
-            if let Err(e) = run(&app) {
-                log::warn!("system volume watcher stopped: {e}");
+    crate::start_thread("system-volume", move || {
+        let mut warned = false;
+        // It only fails before it has started watching.
+        while let Err(e) = run(&app) {
+            if !warned {
+                log::warn!("system volume can't be watched yet, trying again: {e}");
+                warned = true;
             }
-        })
-        .expect("failed to spawn system volume watcher");
+            std::thread::sleep(RETRY);
+        }
+    });
 }
 
 fn run<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
@@ -158,7 +165,8 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
     unsafe { enumerator.RegisterEndpointNotificationCallback(&devices)? };
 
     let mut last: Option<SystemVolume> = None;
-    let open = |last: &mut Option<SystemVolume>| {
+    // `had`: there was one until now, so losing it is worth a line in the log.
+    let open = |last: &mut Option<SystemVolume>, had: bool| {
         match Endpoint::open(&enumerator, eRender, VolumeCallback { tx: tx.clone(), mic: false }.into()) {
             Ok((e, current)) => {
                 // A new device's level is the baseline, not a change to show.
@@ -166,12 +174,14 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
                 Some(e)
             }
             Err(e) => {
-                log::warn!("no default output device to watch: {e}");
+                if had {
+                    log::warn!("no default output device to watch: {e}");
+                }
                 None
             }
         }
     };
-    let mut endpoint = open(&mut last);
+    let mut endpoint = open(&mut last, true);
 
     // No microphone is normal on a desktop PC: nothing to warn about.
     let open_mic = || match Endpoint::open(&enumerator, eCapture, VolumeCallback { tx: tx.clone(), mic: true }.into()) {
@@ -180,8 +190,21 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
     };
     let (mut mic, mut mic_state) = open_mic();
     log::info!("microphone: {mic_state:?}");
+    // The UI may have asked before Core Audio was ready.
+    let _ = app.emit(MIC_EVENT, mic_state);
 
-    while let Ok(msg) = rx.recv() {
+    loop {
+        let msg = if endpoint.is_some() { rx.recv().map_err(RecvTimeoutError::from) } else { rx.recv_timeout(RETRY) };
+        let msg = match msg {
+            Ok(msg) => msg,
+            Err(RecvTimeoutError::Timeout) => {
+                // Still no output device: look for both devices again.
+                let _ = tx.send(Msg::DefaultDeviceChanged(eRender));
+                let _ = tx.send(Msg::DefaultDeviceChanged(eCapture));
+                continue;
+            }
+            Err(RecvTimeoutError::Disconnected) => return Ok(()),
+        };
         match msg {
             Msg::Volume(v) => {
                 if is_visible_change(last, v) {
@@ -207,12 +230,11 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
                 }
             }
             Msg::DefaultDeviceChanged(_) => {
-                drop(endpoint.take());
-                endpoint = open(&mut last);
+                let had = endpoint.take().is_some();
+                endpoint = open(&mut last, had);
             }
         }
     }
-    Ok(())
 }
 
 /// The default microphone's mute.

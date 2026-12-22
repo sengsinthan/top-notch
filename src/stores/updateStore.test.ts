@@ -14,8 +14,8 @@ function backend(result: AvailableUpdate | null | Error): UpdateBackend {
   };
 }
 
-function update(install: AvailableUpdate["install"]): AvailableUpdate {
-  return { version: "1.3.1", notes: null, install };
+function update(install: AvailableUpdate["install"], portable = false): AvailableUpdate {
+  return { version: "1.3.1", notes: null, portable, install };
 }
 
 describe("update store", () => {
@@ -85,6 +85,23 @@ describe("update store", () => {
     expect(failed.getState()).toMatchObject({ status: "idle", lastFailed: true });
   });
 
+  it("only opens the release page in the portable copy", async () => {
+    let fail = false;
+    const install = vi.fn(async () => {
+      if (fail) throw new Error("no browser");
+    });
+    const store = createUpdateStore(backend(update(install, true)));
+    await store.getState().check(false);
+    expect(updateHint(store.getState())).toBe("Version 1.3.1 is ready to download");
+    await store.getState().install();
+    expect(install).toHaveBeenCalledOnce();
+    // Nothing is being installed: it stays on offer, for another click.
+    expect(store.getState()).toMatchObject({ status: "available", progress: null, error: null });
+    fail = true;
+    await store.getState().install();
+    expect(store.getState()).toMatchObject({ status: "available", error: "Couldn't open the download page" });
+  });
+
   it("reports a failed install", async () => {
     const store = createUpdateStore(backend(update(async () => Promise.reject(new Error("bad signature")))));
     await store.getState().check(false);
@@ -118,7 +135,7 @@ describe("update display", () => {
     expect(showsUpdateRow("installing")).toBe(true);
   });
 
-  const base = { version: null, progress: null, error: null, lastChecked: null };
+  const base = { version: null, portable: false, progress: null, error: null, lastChecked: null };
   it("describes each state", () => {
     expect(updateHint({ ...base, status: "available", version: "1.3.1" })).toBe("Version 1.3.1 is ready to install");
     expect(updateHint({ ...base, status: "available", version: "1.3.1", error: "Update failed. Try again later." })).toBe(
