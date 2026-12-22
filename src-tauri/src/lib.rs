@@ -53,8 +53,21 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Writes crashes to the log: a release build has no console, and a panic on any
+/// thread ends the app (`panic = "abort"`), which would otherwise leave no trace.
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current();
+        log::error!("crashed on thread {}: {info}", thread.name().unwrap_or("(unnamed)"));
+        log::logger().flush();
+        default(info);
+    }));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    log_panics();
     let app = tauri::Builder::default()
         // Must be first: a second launch just reveals the running notch.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| visibility::show(app)))

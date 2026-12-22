@@ -7,6 +7,7 @@
 //! the app's local data folder. Files that no longer exist are dropped from it
 //! at startup, after a drag out (which can move them away: checked for a while,
 //! as Explorer moves them a moment after the drop) and when one is opened.
+//! Files on a drive or share that isn't connected just now are kept.
 //!
 //! The file system is only touched on worker threads, outside the list's lock:
 //! a file on a sleeping drive or an offline share can take seconds to answer,
@@ -16,6 +17,8 @@
 //! thread, so Explorer, mail clients, browsers and chat apps all accept the
 //! files and the usual drag image is shown.
 
+use std::collections::HashMap;
+use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -125,6 +128,55 @@ fn existing(paths: Vec<PathBuf>) -> Vec<(PathBuf, bool)> {
     paths.into_iter().filter_map(|p| std::fs::metadata(&p).ok().map(|m| (p, m.is_dir()))).collect()
 }
 
+/// Whether `path` is a folder, or why that can't be told. Worker threads only.
+fn probe(path: &Path) -> io::Result<bool> {
+    std::fs::metadata(path).map(|m| m.is_dir())
+}
+
+/// The drive or share a path is on: "C:\", "\\server\share\".
+fn root_of(path: &Path) -> &Path {
+    path.ancestors().last().unwrap_or(path)
+}
+
+/// What became of a file on the shelf.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Found {
+    There { is_dir: bool },
+    /// Moved away, renamed or deleted: its drive answers, but it isn't there.
+    Gone,
+    /// Its drive or share isn't connected (or can't be read) just now.
+    Offline,
+}
+
+/// Looks for a file on the shelf. `roots` remembers which drives and shares
+/// answer, so one that's offline (which can take seconds to tell) is asked once.
+fn look(path: &Path, roots: &mut HashMap<PathBuf, bool>, probe: impl Fn(&Path) -> io::Result<bool>) -> Found {
+    let root = root_of(path);
+    if !*roots.entry(root.to_path_buf()).or_insert_with(|| probe(root).is_ok()) {
+        return Found::Offline;
+    }
+    match probe(path) {
+        Ok(is_dir) => Found::There { is_dir },
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Found::Gone,
+        Err(_) => Found::Offline,
+    }
+}
+
+/// The saved files to put back on the shelf, each with whether it's a folder:
+/// all but the ones that are gone. (An offline one counts as a file; that only
+/// decides which icon stands in until its own can be read.)
+fn still_shelved(saved: Vec<PathBuf>, probe: impl Fn(&Path) -> io::Result<bool>) -> Vec<(PathBuf, bool)> {
+    let mut roots = HashMap::new();
+    saved
+        .into_iter()
+        .filter_map(|p| match look(&p, &mut roots, &probe) {
+            Found::There { is_dir } => Some((p, is_dir)),
+            Found::Offline => Some((p, false)),
+            Found::Gone => None,
+        })
+        .collect()
+}
+
 /// Paths compared as Windows compares them: case-insensitively, either slash.
 fn same_path(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase();
@@ -201,11 +253,17 @@ pub fn load<R: Runtime>(app: &AppHandle<R>) {
     in_background(move || {
         let Some(file) = store_path(&app) else { return };
         let Ok(bytes) = std::fs::read(&file) else { return };
-        let saved: Vec<String> = serde_json::from_slice(&bytes).unwrap_or_default();
+        let saved: Vec<String> = match serde_json::from_slice(&bytes) {
+            Ok(saved) => saved,
+            Err(e) => {
+                log::warn!("saved shelf not readable: {e}");
+                return;
+            }
+        };
         let saved: Vec<PathBuf> = saved.into_iter().map(PathBuf::from).take(MAX_ITEMS).collect();
         let count = saved.len();
-        let found = existing(saved);
-        log::info!("shelf: {count} saved file(s), {} still there", found.len());
+        let found = still_shelved(saved, probe);
+        log::info!("shelf: {count} saved file(s), {} kept", found.len());
         let Some(shelf) = app.try_state::<Shelf>() else { return };
         // Files dropped while this ran are newer: they stay first.
         shelf.put(found, false);
@@ -240,7 +298,9 @@ fn drop_missing<R: Runtime>(app: &AppHandle<R>, ids: &[u64]) -> usize {
     let Some(shelf) = app.try_state::<Shelf>() else { return 0 };
     let check: Vec<(u64, PathBuf)> =
         shelf.items().iter().filter(|i| ids.contains(&i.id)).map(|i| (i.id, i.path.clone())).collect();
-    let gone: Vec<u64> = check.iter().filter(|(_, p)| !p.exists()).map(|(id, _)| *id).collect();
+    let mut roots = HashMap::new();
+    let gone: Vec<u64> =
+        check.iter().filter(|(_, p)| look(p, &mut roots, probe) == Found::Gone).map(|(id, _)| *id).collect();
     if !gone.is_empty() {
         shelf.items().retain(|i| !gone.contains(&i.id));
         log::info!("shelf: {} file(s) no longer there", gone.len());
@@ -279,25 +339,32 @@ fn on_sta_thread(f: impl FnOnce() + Send + 'static) {
 }
 
 /// Fills in the icons (thumbnails for pictures and videos) that are missing.
+/// Each drive or share has its own thread, so one that's offline doesn't hold up
+/// the other files' icons.
 fn load_icons<R: Runtime>(app: AppHandle<R>) {
     let Some(shelf) = app.try_state::<Shelf>() else { return };
-    let missing: Vec<(u64, PathBuf)> =
-        shelf.items().iter().filter(|i| i.icon.is_none()).map(|i| (i.id, i.path.clone())).collect();
-    if missing.is_empty() {
-        return;
+    let mut missing: HashMap<PathBuf, Vec<(u64, PathBuf)>> = HashMap::new();
+    for i in shelf.items().iter().filter(|i| i.icon.is_none()) {
+        missing.entry(root_of(&i.path).to_path_buf()).or_default().push((i.id, i.path.clone()));
     }
-    on_sta_thread(move || {
-        let icons: Vec<(u64, String)> =
-            missing.into_iter().filter_map(|(id, path)| icon_data_url(&path).map(|icon| (id, icon))).collect();
-        if let Some(shelf) = app.try_state::<Shelf>() {
-            for item in shelf.items().iter_mut() {
-                if let Some((_, icon)) = icons.iter().find(|(id, _)| *id == item.id) {
-                    item.icon = Some(icon.clone());
+    for files in missing.into_values() {
+        let app = app.clone();
+        on_sta_thread(move || {
+            let icons: Vec<(u64, String)> =
+                files.into_iter().filter_map(|(id, path)| icon_data_url(&path).map(|icon| (id, icon))).collect();
+            if icons.is_empty() {
+                return;
+            }
+            if let Some(shelf) = app.try_state::<Shelf>() {
+                for item in shelf.items().iter_mut() {
+                    if let Some((_, icon)) = icons.iter().find(|(id, _)| *id == item.id) {
+                        item.icon = Some(icon.clone());
+                    }
                 }
             }
-        }
-        emit(&app);
-    });
+            emit(&app);
+        });
+    }
 }
 
 /// The file's thumbnail or icon, as Explorer shows it, as a PNG data URL.
@@ -357,8 +424,8 @@ unsafe fn bitmap_png(bitmap: HBITMAP) -> Option<Vec<u8>> {
 /// Shell bitmaps are BGRA with premultiplied alpha (or no alpha at all, all
 /// zero): to straight RGBA, as PNG wants.
 pub(crate) fn to_rgba(pixels: &mut [u8]) {
-    let has_alpha = pixels.chunks_exact(4).any(|p| p[3] != 0);
-    for p in pixels.chunks_exact_mut(4) {
+    let has_alpha = pixels.as_chunks::<4>().0.iter().any(|p| p[3] != 0);
+    for p in pixels.as_chunks_mut::<4>().0 {
         p.swap(0, 2);
         if !has_alpha {
             p[3] = 255;
@@ -442,7 +509,16 @@ pub fn shelf_reveal(app: AppHandle, id: u64) -> Result<(), String> {
 pub async fn shelf_drag_out(app: AppHandle, window: WebviewWindow, ids: Vec<u64>) -> Result<bool, String> {
     let shelf = app.try_state::<Shelf>().ok_or("no shelf")?;
     let paths: Vec<PathBuf> = shelf.items().iter().filter(|i| ids.contains(&i.id)).map(|i| i.path.clone()).collect();
+    // Only what's there now: on the main thread, the shell would wait for an offline share.
+    let paths = tauri::async_runtime::spawn_blocking(move || {
+        let mut roots = HashMap::new();
+        let there = |p: &PathBuf| matches!(look(p, &mut roots, probe), Found::There { .. });
+        paths.into_iter().filter(there).collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     if paths.is_empty() {
+        recheck_dragged(app.clone(), ids);
         return Ok(false);
     }
     // HWND isn't Send: pass its value.
@@ -534,6 +610,59 @@ mod tests {
     fn oldest_fall_off() {
         let existing = [p(r"C:\1"), p(r"C:\2"), p(r"C:\3")];
         assert_eq!(merge(&existing, &[p(r"C:\4")], 3), vec![p(r"C:\4"), p(r"C:\1"), p(r"C:\2")]);
+    }
+
+    /// A PC with C: and a connected share; D: and the other share aren't connected.
+    fn fake_probe(path: &Path) -> io::Result<bool> {
+        match path.to_str().unwrap() {
+            r"C:\" | r"C:\folder" | r"\\nas\on\" => Ok(true),
+            r"C:\a.txt" | r"\\nas\on\b.txt" => Ok(false),
+            r"C:\locked\c.txt" => Err(io::ErrorKind::PermissionDenied.into()),
+            // Windows says "path not found" for a missing drive too.
+            _ => Err(io::ErrorKind::NotFound.into()),
+        }
+    }
+
+    #[test]
+    fn tells_gone_files_from_offline_drives() {
+        let found = |path: &str| look(&p(path), &mut HashMap::new(), fake_probe);
+        assert_eq!(found(r"C:\a.txt"), Found::There { is_dir: false });
+        assert_eq!(found(r"C:\folder"), Found::There { is_dir: true });
+        assert_eq!(found(r"C:\deleted.txt"), Found::Gone);
+        assert_eq!(found(r"\\nas\on\deleted.txt"), Found::Gone);
+        assert_eq!(found(r"D:\usb.txt"), Found::Offline);
+        assert_eq!(found(r"\\nas\off\d.txt"), Found::Offline);
+        assert_eq!(found(r"C:\locked\c.txt"), Found::Offline, "can't tell: keep it");
+    }
+
+    #[test]
+    fn startup_keeps_files_on_offline_drives() {
+        let saved = vec![p(r"D:\usb.txt"), p(r"C:\folder"), p(r"C:\deleted.txt"), p(r"\\nas\off\d.txt"), p(r"C:\a.txt")];
+        let kept = still_shelved(saved, fake_probe);
+        assert_eq!(
+            kept,
+            vec![(p(r"D:\usb.txt"), false), (p(r"C:\folder"), true), (p(r"\\nas\off\d.txt"), false), (p(r"C:\a.txt"), false)]
+        );
+    }
+
+    #[test]
+    fn an_offline_share_is_asked_only_once() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let probe = |path: &Path| {
+            asked.borrow_mut().push(path.to_path_buf());
+            fake_probe(path)
+        };
+        still_shelved(vec![p(r"\\nas\off\1"), p(r"\\nas\off\2"), p(r"\\nas\off\3")], probe);
+        assert_eq!(*asked.borrow(), vec![p(r"\\nas\off\")]);
+    }
+
+    #[test]
+    fn finds_real_files() {
+        let dir = std::env::temp_dir();
+        let mut roots = HashMap::new();
+        assert_eq!(look(&dir, &mut roots, probe), Found::There { is_dir: true });
+        assert_eq!(look(&dir.join("top-notch-no-such-file"), &mut roots, probe), Found::Gone);
+        assert_eq!(look(&dir.join("no-such-folder").join("file"), &mut roots, probe), Found::Gone);
     }
 
     #[test]

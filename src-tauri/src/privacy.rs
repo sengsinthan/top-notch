@@ -102,7 +102,7 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     arm();
     let mut camera = camera_apps();
     let mut last = InUse { microphone: mic_apps(), camera: camera.clone() };
-    log::info!("microphone/camera in use: {last:?}");
+    log_in_use(&last);
     loop {
         let woke = unsafe { WaitForSingleObject(event.0, MIC_POLL_MS) };
         if woke == WAIT_OBJECT_0 {
@@ -115,11 +115,16 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         }
         let now = InUse { microphone: mic_apps(), camera: camera.clone() };
         if now != last {
-            log::info!("microphone/camera in use: {now:?}");
+            log_in_use(&now);
             let _ = app.emit(PRIVACY_EVENT, &now);
             last = now;
         }
     }
+}
+
+/// How many apps, not which: the log would otherwise be a history of calls and recordings.
+fn log_in_use(now: &InUse) {
+    log::info!("in use: microphone by {} app(s), camera by {} app(s)", now.microphone.len(), now.camera.len());
 }
 
 /// Apps with an active session on any microphone.

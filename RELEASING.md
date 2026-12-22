@@ -121,6 +121,9 @@ the update, e.g. "Fixes the volume display on a second monitor".
 pnpm release -Notes release\1.3.1-notes.md -Summary "Your one-line summary" -Publish
 ```
 
+- It first checks that nothing is uncommitted, that the three versions agree and
+  that you're on the commit tagged on GitHub, then runs the tests. If anything
+  is wrong it says so and stops: nothing has been built or published yet.
 - It asks for the **signing key password** (typing shows nothing; that's
   normal).
 - It builds for about 5 minutes, then packages everything in `release\1.3.1\`
@@ -149,6 +152,10 @@ pnpm release -Notes release\1.3.1-notes.md -Summary "Your one-line summary" -Pub
 | `No signing key` | The key file isn't at `%USERPROFILE%\.tauri\top-notch.key`. Restore it from your backup. |
 | Build fails with a password or key error | Wrong password. Run the command again. |
 | `Tag v… isn't on GitHub yet` | You skipped `git push origin v1.3.1` in step 4. |
+| `There are uncommitted changes` | Commit them as part of the release (then tag again, step 4), or undo them. |
+| `Versions differ` | Set the same version in all three files (step 3), then commit and tag again. |
+| `Tag v… on GitHub is commit …, but this is …` | You committed something after tagging. To release what's tagged: `git switch --detach v1.3.1`, run step 6 again, then `git switch main`. To release the newer code instead, use the next version number. |
+| `Type check failed`, `UI tests failed` or `Rust tests failed` | Fix the problem, then commit and use the next version number (or, if nobody has the tag yet, move it). |
 | `Release v… is already published` | It worked the first time (check the releases page). Don't run it again for the same version. |
 | `gh release create failed` | Run `gh auth status`; if logged out, run `gh auth login`, then run step 6 again. If the release half-exists on GitHub, delete it there first. |
 | You published a release with a bug | **Don't** delete it and reuse the number: some copies may already have updated. Fix the bug and release the next version (e.g. 1.3.2). |

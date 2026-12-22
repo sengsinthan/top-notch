@@ -121,10 +121,10 @@ fn clean_title(title: &str) -> String {
     }
     // "Song - Remastered 2011" / "Song - 2011 Remaster"
     let mut s = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    if let Some(pos) = s.rfind(" - ") {
-        if s[pos + 3..].to_lowercase().contains("remaster") {
-            s.truncate(pos);
-        }
+    if let Some(pos) = s.rfind(" - ")
+        && s[pos + 3..].to_lowercase().contains("remaster")
+    {
+        s.truncate(pos);
     }
     s.trim().to_string()
 }

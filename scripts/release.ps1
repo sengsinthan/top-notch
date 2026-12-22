@@ -21,8 +21,9 @@
   One line shown to users by auto-update. Defaults to "Top Notch <version>".
 
 .PARAMETER Publish
-  Create the GitHub release v<version> with the files above. The tag must
-  already be pushed.
+  Create the GitHub release v<version> with the files above. Stops before
+  building unless what would be built is exactly what the tag v<version> on
+  GitHub shows (nothing uncommitted, same version everywhere) and the tests pass.
 
 .EXAMPLE
   pnpm release
@@ -53,6 +54,42 @@ if ($Publish) {
   cmd /c "gh release view v$version --repo $repo >nul 2>&1"
   if ($LASTEXITCODE -eq 0) {
     throw "Release v$version is already published. To release again, use a new version number (see RELEASING.md)."
+  }
+
+  # The same version everywhere (cargo test --locked below covers Cargo.lock).
+  $package = (Get-Content (Join-Path $root "package.json") -Raw | ConvertFrom-Json).version
+  $cargo = [regex]::Match((Get-Content (Join-Path $root "src-tauri\Cargo.toml") -Raw), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+  if ($package -ne $version -or $cargo -ne $version) {
+    throw "Versions differ: tauri.conf.json $version, package.json $package, Cargo.toml $cargo. Set the same one in all three."
+  }
+
+  # Every installed copy will trust this build: it must be the code the tag shows.
+  $changes = git -C $root status --porcelain
+  if ($LASTEXITCODE -ne 0) { throw "git status failed." }
+  if ($changes) { throw "There are uncommitted changes. Commit or undo them first:`n$($changes -join "`n")" }
+  $head = git -C $root rev-parse HEAD
+  if ($LASTEXITCODE -ne 0) { throw "git rev-parse failed." }
+  $refs = @(git -C $root ls-remote origin "refs/tags/v$version" "refs/tags/v$version^{}")
+  if ($LASTEXITCODE -ne 0) { throw "Couldn't read the tags on GitHub." }
+  if (-not $refs) { throw "Tag v$version isn't on GitHub yet: push it first (git push origin v$version)." }
+  # An annotated tag has a second line, ending in ^{}, with the commit it points to.
+  $tagged = ($refs[-1] -split "\s+")[0]
+  if ($tagged -ne $head) {
+    throw "Tag v$version on GitHub is commit $($tagged.Substring(0, 7)), but this is $($head.Substring(0, 7)). Switch to the tagged commit (git switch --detach v$version)."
+  }
+
+  # Before the signing key is loaded below: the tests have no use for it.
+  Write-Host "Running the checks..." -ForegroundColor Cyan
+  Push-Location $root
+  try {
+    pnpm typecheck
+    if ($LASTEXITCODE -ne 0) { throw "Type check failed." }
+    pnpm test
+    if ($LASTEXITCODE -ne 0) { throw "UI tests failed." }
+    cargo test --locked --manifest-path src-tauri\Cargo.toml
+    if ($LASTEXITCODE -ne 0) { throw "Rust tests failed (or Cargo.lock needs updating: see RELEASING.md, step 3)." }
+  } finally {
+    Pop-Location
   }
 }
 
@@ -130,8 +167,6 @@ Get-ChildItem $out | Format-Table Name, Length -AutoSize | Out-Host
 # --- Publish ------------------------------------------------------------------
 if ($Publish) {
   $tag = "v$version"
-  git -C $root ls-remote --exit-code --tags origin $tag | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "Tag $tag isn't on GitHub yet: push it first (git push origin $tag)." }
   gh release create $tag --repo $repo --title "Top Notch $version" --notes-file $Notes --verify-tag `
     (Join-Path $out $setupName) (Join-Path $out $zipName) (Join-Path $out "SHA256SUMS.txt") (Join-Path $out "latest.json")
   if ($LASTEXITCODE -ne 0) { throw "gh release create failed." }

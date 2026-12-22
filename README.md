@@ -24,6 +24,10 @@ SmartScreen may say "Windows protected your PC": choose **More info → Run
 anyway**. After that, Top Notch tells you when a new version is ready and
 installs it in one click.
 
+The portable copy doesn't update itself: to update it, download the new zip and
+replace the old file. Choosing **Update** inside it installs the regular version
+instead and leaves the portable file as it was.
+
 ## A closer look
 
 **Black, Glass or Light**, with an accent colour taken from the song's artwork
@@ -68,7 +72,7 @@ them later.
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
 | Waveform | The bars follow the player's real loudness, rippling out from the middle on each beat. They adjust to each track's loudness; if the player's audio can't be found they show a simple animation |
 | Shuffle / repeat | Either side of the playback buttons in the expanded notch (shuffle left, repeat right); white with a dot when on. Repeat cycles off → all → this track. Shown only when the player supports them |
-| Lyrics | Synced lyrics from [LRCLIB](https://lrclib.net) appear under the track in the expanded notch, the line being sung and the next one. The speech-bubble button (bottom right) shows or hides them; it is dimmed when the song has no synced lyrics. Settings → Players → *Lyrics in the collapsed notch* shows the current line in the pill instead of the title. Settings → Players → *Lyrics* turns lookups off (only the song's title, artist and album are sent) |
+| Lyrics | Synced lyrics from [LRCLIB](https://lrclib.net) appear under the track in the expanded notch, the line being sung and the next one. The speech-bubble button (bottom right) shows or hides them; it is dimmed when the song has no synced lyrics. Settings → Players → *Lyrics in the collapsed notch* shows the current line in the pill instead of the title. Settings → Players → *Lyrics* turns lookups off (only the title and artist are sent, see [Privacy](#privacy)) |
 | Players | Settings → Players lists every app that is playing or has played before (most recent 12), under the lyrics settings. Turn one off to leave it out of the notch entirely: it is never shown, followed or controlled, and the notch follows another player instead. *Forget* removes a closed player from the list |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
@@ -80,7 +84,7 @@ them later.
 | Caps Lock / Num Lock | Turning either on or off shows it in the notch for a moment. Settings → Alerts → Caps Lock and Num Lock |
 | Battery | On a laptop, the notch shows plugging in ("Charging · 64%"), unplugging, low battery (20%, amber), very low battery (10%, red) and "Fully charged". Each shows once until the situation changes; nothing is shown at startup. Settings → Alerts → Battery and charging (only on PCs with a battery) |
 | Do Not Disturb | Settings → Alerts → Do Not Disturb: *Off*, *Windows* (whenever Windows' own Do Not Disturb is on) or *Hours* (daily quiet hours, which may run past midnight). While it's on, the notch shows no pop-ups (new song, system volume, microphone and camera, Caps Lock / Num Lock, battery; the mute shortcut still says what it did); low and very low battery still show. A small moon on the collapsed notch shows it's on; the player itself works as usual |
-| File shelf | Drag files or folders from Explorer (or anywhere) onto the notch: it opens as a shelf and keeps them there, across restarts, until you need them. Drag a file off the shelf into any folder, email, chat or browser (*Drag all* takes every file at once); like dragging from Explorer, that moves it within a drive and copies it to another. Double-click opens a file, right-click shows it in its folder, × takes it off the shelf (the file itself is kept), *Clear* empties it. The shelf holds references, not copies: files moved or deleted elsewhere drop off. While it holds files, a tray icon shows on the collapsed notch and a shelf button (with the count) in the expanded one |
+| File shelf | Drag files or folders from Explorer (or anywhere) onto the notch: it opens as a shelf and keeps them there, across restarts, until you need them. Drag a file off the shelf into any folder, email, chat or browser (*Drag all* takes every file at once); like dragging from Explorer, that moves it within a drive and copies it to another. Double-click opens a file, right-click shows it in its folder, × takes it off the shelf (the file itself is kept), *Clear* empties it. The shelf holds references, not copies: files moved or deleted elsewhere drop off, while files on a drive that isn't connected stay for when it's back. While it holds files, a tray icon shows on the collapsed notch and a shelf button (with the count) in the expanded one |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
@@ -88,6 +92,22 @@ them later.
 | Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
+
+## Privacy
+
+Top Notch has no account, no analytics and no ads. It connects to two services:
+
+- **LRCLIB** (lyrics): while *Lyrics* is on, which is the default, the title and
+  artist of what is playing are sent to [lrclib.net](https://lrclib.net). That
+  includes videos playing in a browser. Turn it off in Settings → Players →
+  *Lyrics*, or turn off a single player there.
+- **GitHub** (updates): checks for and downloads new versions. Settings →
+  Behaviour turns the automatic checks off.
+
+Settings, the file shelf's list and the log stay on your PC. The log is in
+`%LOCALAPPDATA%\com.topnotch.player\logs`. Versions up to 1.11.1 wrote the names
+of apps that used the microphone or camera to it, so look through an older log
+before sharing it.
 
 ## Development
 
@@ -287,3 +307,7 @@ one the pointer has stayed on for 350 ms (checked by the same cursor watcher;
 not while a mouse button is held, so a drag never drags the notch along).
 Moving between monitors with different scaling triggers a DPI change while the
 window moves, so the position is set a second time afterwards.
+
+## Licence
+
+[MIT](LICENSE)

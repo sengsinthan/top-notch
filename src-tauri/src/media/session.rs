@@ -36,7 +36,7 @@ const DRIFT_THRESHOLD_MS: f64 = 1500.0;
 const MAX_ARTWORK_BYTES: u64 = 8 * 1024 * 1024;
 
 pub enum Emit {
-    State(MediaState),
+    State(Box<MediaState>),
     Artwork(Artwork),
 }
 
@@ -483,7 +483,7 @@ impl Worker {
         };
         if changed {
             self.last_state = Some(state.clone());
-            (self.emit)(Emit::State(state));
+            (self.emit)(Emit::State(Box::new(state)));
         }
     }
 }
