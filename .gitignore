@@ -25,3 +25,7 @@ dist-ssr
 
 # Release builds (pnpm release)
 release/
+
+# Claude files: instructions, specs, plans and reviews
+.claude/
+CLAUDE.md
