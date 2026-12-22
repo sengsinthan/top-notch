@@ -31,6 +31,12 @@ const FALLBACK_TICK: Duration = Duration::from_secs(5);
 const RECONNECT_DELAY: Duration = Duration::from_secs(10);
 const POST_COMMAND_REFRESH: Duration = Duration::from_millis(400);
 const ASYNC_TIMEOUT: Duration = Duration::from_secs(3);
+/// A command the worker hasn't got to within this long is dropped: a hung player
+/// can keep it busy, and a click carried out much later would only surprise.
+const COMMAND_START: Duration = Duration::from_secs(4);
+/// How long a command's result is waited for: its start, then the player's answer.
+/// Longer than both, so a command reported as timed out doesn't still happen.
+const COMMAND_REPLY: Duration = Duration::from_secs(COMMAND_START.as_secs() + ASYNC_TIMEOUT.as_secs() + 1);
 /// Timeline drift (ms) beyond which a corrected position is pushed to the UI.
 const DRIFT_THRESHOLD_MS: f64 = 1500.0;
 const MAX_ARTWORK_BYTES: u64 = 8 * 1024 * 1024;
@@ -43,7 +49,8 @@ pub enum Emit {
 pub type Reply = Sender<Result<bool, String>>;
 
 pub enum Msg {
-    Command(Command, Reply),
+    /// A command, and when it was sent (see `COMMAND_START`).
+    Command(Command, Instant, Reply),
     Select(Option<String>),
     /// Apps (display names) the notch never shows or controls.
     SetIgnored(Vec<String>),
@@ -70,10 +77,10 @@ impl MediaHandle {
     pub fn command(&self, command: Command) -> Result<bool, String> {
         let (reply_tx, reply_rx) = mpsc::channel();
         self.tx
-            .send(Msg::Command(command, reply_tx))
+            .send(Msg::Command(command, Instant::now(), reply_tx))
             .map_err(|_| "media worker is not running".to_string())?;
         reply_rx
-            .recv_timeout(ASYNC_TIMEOUT + Duration::from_secs(1))
+            .recv_timeout(COMMAND_REPLY)
             .map_err(|_| "media command timed out".to_string())?
     }
 
@@ -148,22 +155,7 @@ fn run(rx: Receiver<Msg>, tx: Sender<Msg>, shared: Arc<Mutex<MediaSnapshot>>, em
     // proxies and event callbacks work without a message pump.
     let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
 
-    let mut w = Worker {
-        tx,
-        emit,
-        shared,
-        manager: None,
-        sessions: Vec::new(),
-        pinned: None,
-        ignored: Vec::new(),
-        props: None,
-        last_state: None,
-        last_artwork_id: None,
-        refresh_at: None,
-        sessions_dirty: true,
-        props_dirty: true,
-        state_dirty: true,
-    };
+    let mut w = Worker::new(tx, emit, shared);
 
     loop {
         if w.manager.is_none()
@@ -171,17 +163,22 @@ fn run(rx: Receiver<Msg>, tx: Sender<Msg>, shared: Arc<Mutex<MediaSnapshot>>, em
                 log::warn!("media session manager unavailable: {e}");
                 w.publish(MediaState::empty(false, Some(e)), true);
                 match rx.recv_timeout(RECONNECT_DELAY) {
-                    Ok(Msg::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
-                    Ok(Msg::Command(_, reply)) => {
-                        let _ = reply.send(Err("Windows media sessions are unavailable".into()));
+                    Ok(m) => {
+                        if !w.handle_unavailable(m) {
+                            break;
+                        }
                     }
-                    _ => {}
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => break,
                 }
                 continue;
             }
 
         if w.sessions_dirty || w.props_dirty || w.state_dirty {
             w.refresh();
+            if w.manager.is_none() {
+                continue; // the connection was lost: connect again
+            }
         }
 
         let timeout = w.next_timeout();
@@ -195,6 +192,7 @@ fn run(rx: Receiver<Msg>, tx: Sender<Msg>, shared: Arc<Mutex<MediaSnapshot>>, em
                 // Fallback tick or scheduled post-command refresh.
                 w.refresh_at = None;
                 w.state_dirty = true;
+                w.check_connection();
             }
             Some(Msg::Shutdown) => break,
             Some(m) => {
@@ -220,9 +218,30 @@ fn run(rx: Receiver<Msg>, tx: Sender<Msg>, shared: Arc<Mutex<MediaSnapshot>>, em
 }
 
 impl Worker {
+    fn new(tx: Sender<Msg>, emit: Box<dyn Fn(Emit) + Send>, shared: Arc<Mutex<MediaSnapshot>>) -> Self {
+        Self {
+            tx,
+            emit,
+            shared,
+            manager: None,
+            sessions: Vec::new(),
+            pinned: None,
+            ignored: Vec::new(),
+            props: None,
+            last_state: None,
+            last_artwork_id: None,
+            refresh_at: None,
+            sessions_dirty: true,
+            props_dirty: true,
+            state_dirty: true,
+        }
+    }
+
     fn connect(&mut self) -> Result<(), String> {
         let op = Manager::RequestAsync().map_err(|e| e.message())?;
         let manager = wait(op).map_err(|e| format!("could not open media session manager: {e}"))?;
+        // A manager that can't list its sessions is no use: try again later instead.
+        manager.GetSessions().map_err(|e| format!("could not list media sessions: {e}"))?;
 
         let tx = self.tx.clone();
         let t1 = manager
@@ -252,6 +271,32 @@ impl Worker {
             let _ = m.RemoveSessionsChanged(t1);
             let _ = m.RemoveCurrentSessionChanged(t2);
         }
+        self.props = None;
+    }
+
+    /// If Windows' media service fails (e.g. it restarted), nothing says so and
+    /// the manager is no use any more: lets go of it, so the worker connects again.
+    fn check_connection(&mut self) {
+        let Some((manager, _)) = &self.manager else { return };
+        if let Err(e) = manager.GetSessions() {
+            self.connection_lost(&e);
+        }
+    }
+
+    fn connection_lost(&mut self, e: &windows::core::Error) {
+        log::warn!("lost the media session manager, connecting again: {e}");
+        self.disconnect();
+    }
+
+    /// Handles a message while media sessions are unavailable: settings still
+    /// count (the UI sends them only once), commands can't be carried out.
+    /// Returns false when the worker should stop.
+    fn handle_unavailable(&mut self, msg: Msg) -> bool {
+        if let Msg::Command(_, _, reply) = msg {
+            let _ = reply.send(Err("Windows media sessions are unavailable".into()));
+            return true;
+        }
+        self.handle(msg)
     }
 
     /// Returns false when the worker should stop.
@@ -282,7 +327,11 @@ impl Worker {
                 log::info!("ignored players: {}", apps.len());
                 self.state_dirty = true;
             }
-            Msg::Command(cmd, reply) => {
+            Msg::Command(_, sent, reply) if sent.elapsed() >= COMMAND_START => {
+                log::warn!("media command dropped: the player kept the worker busy for {:.1?}", sent.elapsed());
+                let _ = reply.send(Err("The player took too long to answer".into()));
+            }
+            Msg::Command(cmd, _, reply) => {
                 // Apply pending session changes first so the command hits the right target.
                 if self.sessions_dirty {
                     self.resubscribe();
@@ -328,10 +377,7 @@ impl Worker {
         let Some((manager, _)) = &self.manager else { return };
         let list = match manager.GetSessions() {
             Ok(l) => l,
-            Err(e) => {
-                log::warn!("GetSessions failed: {e}");
-                return;
-            }
+            Err(e) => return self.connection_lost(&e),
         };
         let count = list.Size().unwrap_or(0);
         let mut tracked = Vec::with_capacity(count as usize);
@@ -363,25 +409,17 @@ impl Worker {
 
     /// The session the notch shows and controls.
     fn current(&self) -> Option<&Tracked> {
-        if let Some(p) = &self.pinned
-            && let Some(t) = self.visible().find(|s| &s.id == p) {
-                return Some(t);
-            }
-        if let Some((manager, _)) = &self.manager
-            && let Ok(cur) = manager.GetCurrentSession() {
-                if let Some(t) = self.visible().find(|s| s.session == cur) {
-                    return Some(t);
-                }
-                let aumid = cur.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
-                if let Some(t) = self.visible().find(|s| s.id == aumid) {
-                    return Some(t);
-                }
-            }
-        // Windows reports no current session, or it belongs to an ignored app:
-        // prefer anything that is playing.
-        self.visible()
-            .find(|s| status_of(&s.session) == PlaybackStatus::Playing)
-            .or_else(|| self.visible().next())
+        let visible: Vec<&Tracked> = self.visible().collect();
+        let ids: Vec<&str> = visible.iter().map(|t| t.id.as_str()).collect();
+        let windows_current = || {
+            let cur = self.manager.as_ref()?.0.GetCurrentSession().ok()?;
+            visible.iter().position(|t| t.session == cur).or_else(|| {
+                let aumid = cur.SourceAppUserModelId().ok()?.to_string();
+                ids.iter().position(|id| *id == aumid)
+            })
+        };
+        let playing = |i: usize| status_of(&visible[i].session) == PlaybackStatus::Playing;
+        choose(&ids, self.pinned.as_deref(), windows_current, playing).map(|i| visible[i])
     }
 
     // --- state ---------------------------------------------------------------
@@ -389,6 +427,9 @@ impl Worker {
     fn refresh(&mut self) {
         if self.sessions_dirty {
             self.resubscribe();
+            if self.manager.is_none() {
+                return; // lost just now: what's on screen stays until it's back
+            }
         }
         self.state_dirty = false;
 
@@ -488,6 +529,23 @@ impl Worker {
     }
 }
 
+/// Which of the sessions that aren't ignored (by id) the notch shows: the pinned
+/// one, else Windows' current one, else (there is none, or it's ignored) one that
+/// is playing, else the first. `windows_current` and `playing` ask Windows, so
+/// they're only called when needed.
+fn choose(
+    ids: &[&str],
+    pinned: Option<&str>,
+    windows_current: impl FnOnce() -> Option<usize>,
+    playing: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    pinned
+        .and_then(|p| ids.iter().position(|id| *id == p))
+        .or_else(windows_current)
+        .or_else(|| (0..ids.len()).find(|&i| playing(i)))
+        .or_else(|| (!ids.is_empty()).then_some(0))
+}
+
 fn subscribe(session: &Session, id: &str, tx: &Sender<Msg>) -> windows::core::Result<[i64; 3]> {
     let (tx1, id1) = (tx.clone(), id.to_string());
     let t1 = session.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
@@ -520,12 +578,12 @@ fn subscribe(session: &Session, id: &str, tx: &Sender<Msg>) -> windows::core::Re
     Ok([t1, t2, t3])
 }
 
-/// Session ids are the app's AUMID, suffixed when one app exposes several sessions.
 /// `ignored` is lower case already.
 fn is_ignored(ignored: &[String], app_name: &str) -> bool {
     !ignored.is_empty() && ignored.contains(&app_name.to_lowercase())
 }
 
+/// Session ids are the app's AUMID, suffixed when one app exposes several sessions.
 fn unique_id(aumid: &str, existing: &[Tracked]) -> String {
     let base = if aumid.is_empty() { "unknown" } else { aumid };
     let mut id = base.to_string();
@@ -723,6 +781,68 @@ mod tests {
     use super::*;
 
     const SEC: i64 = 10_000_000;
+
+    /// A worker that isn't connected to Windows, as at startup.
+    fn worker() -> Worker {
+        let shared = MediaSnapshot { state: MediaState::empty(true, None), artwork: None };
+        Worker::new(mpsc::channel().0, Box::new(|_| {}), Arc::new(Mutex::new(shared)))
+    }
+
+    /// The worker's answer to a command sent `ago`.
+    fn answer(w: &mut Worker, ago: Duration) -> String {
+        let (tx, rx) = mpsc::channel();
+        let sent = Instant::now().checked_sub(ago).expect("the clock goes back far enough");
+        assert!(w.handle(Msg::Command(Command::Toggle, sent, tx)));
+        rx.try_recv().expect("answered").unwrap_err()
+    }
+
+    #[test]
+    fn commands_that_waited_too_long_are_dropped() {
+        let mut w = worker();
+        assert!(answer(&mut w, COMMAND_START).contains("too long"));
+        assert!(w.refresh_at.is_none(), "nothing was sent to the player");
+        // In time: carried out (here there's nothing to control).
+        assert!(answer(&mut w, Duration::from_secs(1)).contains("No media session"));
+        assert!(w.refresh_at.is_some());
+    }
+
+    #[test]
+    fn a_timed_out_command_can_no_longer_start() {
+        assert!(COMMAND_REPLY > COMMAND_START + ASYNC_TIMEOUT);
+    }
+
+    #[test]
+    fn settings_count_while_sessions_are_unavailable() {
+        let mut w = worker();
+        assert!(w.handle_unavailable(Msg::SetIgnored(vec!["Chrome".into()])));
+        assert!(is_ignored(&w.ignored, "Chrome"));
+
+        let (tx, rx) = mpsc::channel();
+        assert!(w.handle_unavailable(Msg::Command(Command::Next, Instant::now(), tx)));
+        assert!(rx.try_recv().unwrap().unwrap_err().contains("unavailable"));
+        assert!(!w.handle_unavailable(Msg::Shutdown));
+    }
+
+    #[test]
+    fn chooses_the_session_to_show() {
+        let ids = ["Spotify.exe", "Chrome", "vlc.exe"];
+        let none = || None;
+        let quiet = |_| false;
+        // Pinned first, then Windows' choice, then whatever plays, then the first.
+        assert_eq!(choose(&ids, Some("vlc.exe"), || Some(1), |i| i == 0), Some(2));
+        assert_eq!(choose(&ids, None, || Some(1), |i| i == 0), Some(1));
+        assert_eq!(choose(&ids, None, none, |i| i == 2), Some(2));
+        assert_eq!(choose(&ids, None, none, quiet), Some(0));
+        // A pinned player that closed (or is ignored, so not listed) doesn't count.
+        assert_eq!(choose(&ids, Some("foobar2000.exe"), || Some(1), quiet), Some(1));
+        assert_eq!(choose(&[], Some("Chrome"), none, quiet), None);
+    }
+
+    #[test]
+    fn a_pinned_session_does_not_ask_windows() {
+        let asked = || panic!("not needed");
+        assert_eq!(choose(&["Chrome"], Some("Chrome"), asked, |_| panic!("not needed")), Some(0));
+    }
 
     #[test]
     fn ignores_apps_by_name_in_any_case() {

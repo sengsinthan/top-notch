@@ -274,9 +274,10 @@ fn file_description(path: &str) -> Option<String> {
         let mut ptr = std::ptr::null_mut();
         let mut len = 0u32;
         let query = wide(r"\VarFileInfo\Translation");
-        if VerQueryValueW(data.as_ptr().cast(), PCWSTR(query.as_ptr()), &mut ptr, &mut len).as_bool() && len >= 4 {
-            let pair = std::slice::from_raw_parts(ptr as *const u16, 2);
-            translations.push((pair[0], pair[1]));
+        if VerQueryValueW(data.as_ptr().cast(), PCWSTR(query.as_ptr()), &mut ptr, &mut len).as_bool()
+            && let [lang, codepage] = words(&data, offset_in(&data, ptr), (len as usize / 2).min(2))[..]
+        {
+            translations.push((lang, codepage));
         }
         translations.push((0x0409, 0x04B0));
 
@@ -284,16 +285,33 @@ fn file_description(path: &str) -> Option<String> {
             let query = wide(&format!(r"\StringFileInfo\{lang:04x}{codepage:04x}\FileDescription"));
             let mut ptr = std::ptr::null_mut();
             let mut len = 0u32;
-            if VerQueryValueW(data.as_ptr().cast(), PCWSTR(query.as_ptr()), &mut ptr, &mut len).as_bool() && len > 0 {
-                let text = String::from_utf16_lossy(std::slice::from_raw_parts(ptr as *const u16, len as usize));
-                let text = text.trim_end_matches('\0').trim();
+            if VerQueryValueW(data.as_ptr().cast(), PCWSTR(query.as_ptr()), &mut ptr, &mut len).as_bool() {
+                let text = text_of(&words(&data, offset_in(&data, ptr), len as usize));
                 if !text.is_empty() {
-                    return Some(text.to_owned());
+                    return Some(text);
                 }
             }
         }
         None
     }
+}
+
+/// Where `ptr`, given by `VerQueryValueW`, points in `data`.
+fn offset_in(data: &[u8], ptr: *const core::ffi::c_void) -> usize {
+    (ptr as usize).wrapping_sub(data.as_ptr() as usize)
+}
+
+/// Up to `count` 16-bit values at `offset` in `data`. The count comes from the
+/// program's own file, which can be wrong: never reads past the end.
+fn words(data: &[u8], offset: usize, count: usize) -> Vec<u16> {
+    let rest = data.get(offset..).unwrap_or_default();
+    rest.as_chunks::<2>().0.iter().take(count).map(|b| u16::from_le_bytes(*b)).collect()
+}
+
+/// The text up to the first NUL, without spaces around it.
+fn text_of(words: &[u16]) -> String {
+    let end = words.iter().position(|w| *w == 0).unwrap_or(words.len());
+    String::from_utf16_lossy(&words[..end]).trim().to_owned()
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -381,6 +399,28 @@ mod tests {
         assert!(!is_in_use(None, None));
         assert!(!is_in_use(Some(0), Some(0)));
         assert!(!is_in_use(Some(134_390_120_681_007_133), None));
+    }
+
+    #[test]
+    fn version_text_never_reads_past_the_end() {
+        let data: Vec<u8> = "xxZoom \0junk".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(text_of(&words(&data, 4, 6)), "Zoom");
+        // A length that's far too long, as some programs' files have.
+        assert_eq!(text_of(&words(&data, 4, 60_000)), "Zoom");
+        assert_eq!(words(&data, 4, usize::MAX).len(), data.len() / 2 - 2);
+        // At, past and nowhere near the end; an odd byte left over.
+        assert!(words(&data, data.len(), 5).is_empty());
+        assert!(words(&data, data.len() + 1, 5).is_empty());
+        assert!(words(&data, offset_in(&data, std::ptr::null()), 5).is_empty());
+        assert!(words(&data, data.len() - 1, 5).is_empty());
+        assert_eq!(text_of(&[]), "");
+    }
+
+    #[test]
+    fn reads_a_real_program_description() {
+        let windows = std::env::var("SystemRoot").unwrap_or(r"C:\Windows".into());
+        assert!(file_description(&format!(r"{windows}\explorer.exe")).is_some_and(|d| !d.is_empty()));
+        assert_eq!(file_description(r"C:\no\such\program.exe"), None);
     }
 
     #[test]

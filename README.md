@@ -221,8 +221,11 @@ API (via the `windows` crate) — the same source the Windows volume flyout uses
 * Artwork is read once per track, base64-encoded and sent separately
   (`media://artwork`) so state updates stay small.
 * All async WinRT calls have a 3 s timeout so a hung player can't freeze the
-  worker. Missing metadata and unsupported controls are reported as such and
-  the matching buttons are disabled.
+  worker. A command that had to wait longer than 4 s for its turn is dropped,
+  so a late click never surprises. Missing metadata and unsupported controls are
+  reported as such and the matching buttons are disabled.
+* If the session manager stops working, the worker notices at its next refresh
+  (at most a minute later) and connects again.
 * Event handlers are unregistered when sessions change and on exit.
 
 ### Shortcuts and system volume

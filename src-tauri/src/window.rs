@@ -17,7 +17,9 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Monitor, Runtime, WebviewWindow};
 use windows::Win32::Foundation::{POINT, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, GetSystemMetrics, GetWindowRect, SetWindowPos, HWND_TOPMOST, SM_SWAPBUTTON, SWP_NOACTIVATE, SWP_NOMOVE,
@@ -222,13 +224,26 @@ fn apply<R: Runtime>(window: &WebviewWindow<R>, logical: (f64, f64)) -> Result<(
 
 /// Whether the visible window is no longer where `apply` put it.
 fn misplaced<R: Runtime>(window: &WebviewWindow<R>, p: &PlacementInner) -> bool {
-    let (Some((x, y)), Some(d), Ok(hwnd)) = (p.origin, p.display, window.hwnd()) else { return false };
-    let want = top_center(d.work.0, d.work.1, d.work.2, d.scale, p.logical);
+    let Ok(hwnd) = window.hwnd() else { return false };
     let mut rect = RECT::default();
     if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
         return false;
     }
-    (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top) != (x, y, want.w, want.h)
+    is_misplaced(p, Rect { x: rect.left, y: rect.top, w: rect.right - rect.left, h: rect.bottom - rect.top })
+}
+
+/// `misplaced` for a window that is at `now`. No origin means it's still parked
+/// although the notch is shown: showing and hiding it at the same moment (from two
+/// threads) can end in the wrong order, and placing it can fail.
+fn is_misplaced(p: &PlacementInner, now: Rect) -> bool {
+    let (Some((x, y)), Some(d)) = (p.origin, p.display) else { return true };
+    let want = top_center(d.work.0, d.work.1, d.work.2, d.scale, p.logical);
+    now != Rect { x, y, ..want }
+}
+
+/// Whether any of the window is on a monitor (it isn't while parked).
+fn on_screen<R: Runtime>(window: &WebviewWindow<R>) -> bool {
+    window.hwnd().is_ok_and(|hwnd| !unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL) }.is_invalid())
 }
 
 /// Where the visible pill and its shadow are in the notch window (see
@@ -284,7 +299,7 @@ pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
 
 /// Re-places the window when its monitor's resolution, work area or scale
 /// changes, when the chosen monitor is (dis)connected, or when something else
-/// moved the window, and re-asserts topmost (Windows can drop it when the
+/// moved the window (or parks it again, if it's hidden), and re-asserts topmost (Windows can drop it when the
 /// taskbar or a full-screen app is activated).
 pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
     std::thread::Builder::new()
@@ -293,6 +308,11 @@ pub fn watch_display<R: Runtime>(app: AppHandle<R>) {
             std::thread::sleep(DISPLAY_CHECK);
             let Some(window) = main_window(&app) else { break };
             if !crate::visibility::is_visible(&app) {
+                // Asked again last: it may have been shown just now.
+                if on_screen(&window) && !crate::visibility::is_visible(&app) {
+                    log::info!("notch is hidden but on screen, parking it");
+                    park(&app);
+                }
                 continue;
             }
             let Some(current) = state(&app) else { continue };
@@ -475,6 +495,20 @@ mod tests {
         // 150% scaling on a 2560 px wide monitor that sits right of the primary.
         let r = top_center(1920, 40, 2560, 1.5, (300.0, 60.0));
         assert_eq!(r, Rect { x: 1920 + (2560 - 450) / 2, y: 40, w: 450, h: 90 });
+    }
+
+    #[test]
+    fn notices_a_window_that_is_not_in_its_place() {
+        let display = Display { work: (0, 0, 1920), monitor: (0, 0, 1920, 1080), scale: 1.0 };
+        let placed =
+            PlacementInner { logical: (300.0, 60.0), display: Some(display), origin: Some((810, 0)), ..Default::default() };
+        let at = |x, y| Rect { x, y, w: 300, h: 60 };
+        assert!(!is_misplaced(&placed, at(810, 0)));
+        assert!(is_misplaced(&placed, at(700, 0)), "moved by something else");
+        assert!(is_misplaced(&placed, Rect { x: 810, y: 0, w: 450, h: 90 }), "resized");
+        assert!(is_misplaced(&placed, at(PARKED, PARKED)), "parked, but believed to be in place");
+        let parked = PlacementInner { origin: None, ..placed };
+        assert!(is_misplaced(&parked, at(PARKED, PARKED)), "shown, but still parked");
     }
 
     #[test]
