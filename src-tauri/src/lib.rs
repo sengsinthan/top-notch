@@ -129,6 +129,7 @@ pub fn run() {
             media::media_command,
             media::media_select_session,
             media::media_set_ignored,
+            media::media_open_player,
             media::media_volume,
             media::meter::set_audio_meter,
             lyrics::fetch_lyrics,

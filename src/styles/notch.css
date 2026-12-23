@@ -221,6 +221,18 @@
   color: var(--color-notch-fg);
 }
 
+/* The artwork: opens the player. */
+.artwork-button {
+  flex-shrink: 0;
+  border-radius: 14px;
+  outline: none;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.artwork-button:hover {
+  filter: brightness(1.12);
+}
+
 /* Shuffle / repeat: white with a dot underneath when on (both animate). */
 .mode-slot {
   display: flex;
@@ -247,6 +259,7 @@
 }
 .control-button:focus-visible,
 .icon-button:focus-visible,
+.artwork-button:focus-visible,
 .session-chip:focus-visible,
 .pill-button:focus-visible,
 .switch:focus-visible,

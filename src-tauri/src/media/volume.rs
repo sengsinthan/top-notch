@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use windows::core::{Interface, BOOL, GUID, PWSTR};
-use windows::Win32::Foundation::{HWND, LPARAM, PROPERTYKEY, S_OK, TRUE};
+use windows::core::{Interface, GUID, PWSTR};
+use windows::Win32::Foundation::S_OK;
 use windows::Win32::Media::Audio::{
     eRender, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
     ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
@@ -20,9 +20,9 @@ use windows::Win32::Media::Audio::{
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
 };
-use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
-use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible};
+use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+
+use super::player_window;
 
 /// Reads the volume of `aumid`'s audio, or sets it first when `level` is given
 /// (0.0–1.0; unmutes when above 0). `None` when the app has no audio session
@@ -135,34 +135,12 @@ fn app_exe(aumid: &str) -> Option<String> {
     exe
 }
 
-/// System.AppUserModel.ID
-const APP_ID_KEY: PROPERTYKEY =
-    PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
-
 fn find_window_exe(aumid: &str) -> Option<String> {
-    unsafe extern "system" fn collect(hwnd: HWND, list: LPARAM) -> BOOL {
-        unsafe {
-            if IsWindowVisible(hwnd).as_bool() {
-                (*(list.0 as *mut Vec<HWND>)).push(hwnd);
-            }
-        }
-        TRUE
-    }
-    let mut windows: Vec<HWND> = Vec::new();
-    unsafe {
-        let _ = EnumWindows(Some(collect), LPARAM(&mut windows as *mut _ as isize));
-        for hwnd in windows {
-            let Ok(store) = SHGetPropertyStoreForWindow::<IPropertyStore>(hwnd) else { continue };
-            let Ok(value) = store.GetValue(&APP_ID_KEY) else { continue };
-            let Ok(id) = PropVariantToStringAlloc(&value) else { continue };
-            if take_pwstr(id).eq_ignore_ascii_case(aumid) {
-                let mut pid = 0u32;
-                GetWindowThreadProcessId(hwnd, Some(&mut pid));
-                return exe_stem(pid);
-            }
-        }
-    }
-    None
+    player_window::all_windows()
+        .into_iter()
+        .filter(|&w| unsafe { IsWindowVisible(w) }.as_bool())
+        .find(|&w| player_window::app_id(w).is_some_and(|id| id.eq_ignore_ascii_case(aumid)))
+        .and_then(|w| exe_stem(player_window::pid(w)))
 }
 
 fn each_session(mut f: impl FnMut(&str, Option<&str>, ISimpleAudioVolume)) -> windows::core::Result<()> {
@@ -201,7 +179,7 @@ fn each_control(mut f: impl FnMut(&str, Option<&str>, &IAudioSessionControl2)) -
 }
 
 /// Copies and frees a COM-allocated string.
-unsafe fn take_pwstr(p: PWSTR) -> String {
+pub(crate) unsafe fn take_pwstr(p: PWSTR) -> String {
     if p.is_null() {
         return String::new();
     }
@@ -213,7 +191,7 @@ unsafe fn take_pwstr(p: PWSTR) -> String {
 }
 
 /// The executable name without extension, e.g. "msedge" for a pid.
-fn exe_stem(pid: u32) -> Option<String> {
+pub(super) fn exe_stem(pid: u32) -> Option<String> {
     let path = crate::process::path(pid)?;
     let file = path.rsplit(['\\', '/']).next()?;
     Some(file.rsplit_once('.').map_or(file, |(stem, _)| stem).to_string())
@@ -226,7 +204,7 @@ fn exe_stem(pid: u32) -> Option<String> {
 /// * Desktop apps report their executable (`Spotify.exe`) or a short name
 ///   (`Chrome`, `MSEdge.<site>` for an installed web app): compare the part
 ///   before the first dot with the process name.
-fn matches(aumid: &str, identifier: &str, exe: Option<&str>) -> bool {
+pub(super) fn matches(aumid: &str, identifier: &str, exe: Option<&str>) -> bool {
     let aumid = aumid.trim();
     if aumid.is_empty() {
         return false;

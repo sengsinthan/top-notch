@@ -64,6 +64,8 @@ interface MediaStore {
   addArtwork(a: Artwork): void;
   send(c: MediaCommand): Promise<void>;
   selectSession(id: string | null): Promise<void>;
+  /** Brings the player's own window to the front. */
+  openPlayer(): Promise<void>;
 }
 
 export const useMediaStore = create<MediaStore>((set, get) => ({
@@ -111,10 +113,7 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
       // The player said no: show what it really has.
       delete held.shuffle;
       delete held.repeat;
-      set({ commandError: message });
-      window.setTimeout(() => {
-        if (get().commandError === message) set({ commandError: null });
-      }, 3000);
+      showError(message);
     };
     try {
       const backend = await getMediaBackend();
@@ -137,7 +136,20 @@ export const useMediaStore = create<MediaStore>((set, get) => ({
   async selectSession(id) {
     await (await getMediaBackend()).selectSession(id);
   },
+
+  async openPlayer() {
+    const opened = await (await getMediaBackend()).openPlayer().catch(() => false);
+    if (!opened) showError("Couldn't open the player");
+  },
 }));
+
+/** Says for a moment that something didn't work. */
+function showError(message: string): void {
+  useMediaStore.setState({ commandError: message });
+  window.setTimeout(() => {
+    if (useMediaStore.getState().commandError === message) useMediaStore.setState({ commandError: null });
+  }, 3000);
+}
 
 /** Artwork data URL for the current track, if it has arrived. */
 export function useCurrentArtwork(): string | null {

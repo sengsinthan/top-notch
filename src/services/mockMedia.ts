@@ -128,6 +128,7 @@ export const mockBackend: MediaBackend = {
     if (level !== undefined) volume = level;
     return volume;
   },
+  openPlayer: async () => false,
   // A fresh wrapper per registration, like Tauri's listen: the same callback
   // registered twice (React's dev double mount) must not share one Set entry.
   async onState(cb) {

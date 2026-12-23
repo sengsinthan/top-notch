@@ -599,6 +599,14 @@ fn unique_id(aumid: &str, existing: &[Tracked]) -> String {
     id
 }
 
+/// The app's AUMID in a session id made by `unique_id`.
+pub(super) fn aumid_of(session_id: &str) -> &str {
+    match session_id.rsplit_once('#') {
+        Some((aumid, n)) if n.parse::<u32>().is_ok() => aumid,
+        _ => session_id,
+    }
+}
+
 fn status_of(session: &Session) -> PlaybackStatus {
     session
         .GetPlaybackInfo()
@@ -886,6 +894,13 @@ mod tests {
         assert!(is_ignored(&ignored, "YouTube Music"));
         assert!(!is_ignored(&ignored, "Spotify"));
         assert!(!is_ignored(&[], "Chrome"));
+    }
+
+    #[test]
+    fn reads_the_app_in_a_session_id() {
+        assert_eq!(aumid_of("vlc.exe"), "vlc.exe");
+        assert_eq!(aumid_of("vlc.exe#2"), "vlc.exe");
+        assert_eq!(aumid_of("Some#App"), "Some#App");
     }
 
     #[test]

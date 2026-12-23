@@ -36,6 +36,24 @@ export const PreviousIcon = (p: P) => (
   </Svg>
 );
 
+/** A circular arrow around the seconds it skips. */
+export const SkipIcon = ({ back, ...p }: P & { back?: boolean }) => (
+  <Svg {...p}>
+    <path
+      d="M18.9 9A8 8 0 1 1 12 5M9.9 2.2 12.8 5 9.9 7.8"
+      transform={back ? "matrix(-1 0 0 1 24 0)" : undefined}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <text x="12" y="16" textAnchor="middle" fontSize="8.4" fontWeight="700">
+      10
+    </text>
+  </Svg>
+);
+
 export const MusicIcon = (p: P) => (
   <Svg {...p}>
     <path d="M19 3.2v11.3a3 3 0 1 1-1.8-2.8V7.4l-8 1.7v7.6a3 3 0 1 1-1.8-2.8V5.6c0-.5.3-.9.8-1l9.6-2.2c.6-.1 1.2.3 1.2.8Z" />

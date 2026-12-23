@@ -25,6 +25,7 @@ interface Props {
 export function ExpandedView({ artwork, accent }: Props) {
   const state = useMediaStore((s) => s.state);
   const send = useMediaStore((s) => s.send);
+  const openPlayer = useMediaStore((s) => s.openPlayer);
   const commandError = useMediaStore((s) => s.commandError);
   const { positionMs, durationMs, hasTimeline, isPlaying } = usePlayback(true, 250);
 
@@ -35,19 +36,16 @@ export function ExpandedView({ artwork, accent }: Props) {
   const lyricsButton = useUiStore((s) => s.settings.lyrics);
   const crowded = shelfButton && lyricsButton;
 
-  const label = state.track ? `${state.track.title} by ${state.track.artist}` : "Album artwork";
+  const openLabel = `Open ${state.appName ?? "the player"}`;
+  const canSkip = state.controls.seek && durationMs > 0;
+  const skip = (ms: number) => send({ type: "seek", positionMs: Math.min(Math.max(0, positionMs + ms), durationMs) });
 
   return (
     <div className="flex h-full w-full flex-col px-[18px] pb-3 pt-4">
       <div className="flex h-16 items-center gap-3.5">
-        <AlbumArtwork
-          src={artwork}
-          size={64}
-          radius={14}
-          dimmed={!isPlaying}
-          loading={state.status === "changing"}
-          label={label}
-        />
+        <button type="button" className="artwork-button" aria-label={openLabel} title={openLabel} onClick={openPlayer}>
+          <AlbumArtwork src={artwork} size={64} radius={14} dimmed={!isPlaying} loading={state.status === "changing"} />
+        </button>
         <TrackInformation track={state.track} appName={state.appName} active />
         {/* Waveform at the top (the mic/camera indicators beside it), sleep timer at the bottom of the header's right edge. */}
         <div className="flex h-16 min-w-7 shrink-0 flex-col items-end justify-between pb-0.5 pt-1.5">
@@ -81,7 +79,7 @@ export function ExpandedView({ artwork, accent }: Props) {
         </div>
         <div className="flex items-center gap-2">
           <ShuffleButton supported={state.controls.shuffle} on={state.shuffle} onCommand={send} />
-          <PlaybackControls playing={isPlaying} controls={state.controls} onCommand={send} />
+          <PlaybackControls playing={isPlaying} controls={state.controls} onSkip={canSkip ? skip : undefined} onCommand={send} />
           <RepeatButton supported={state.controls.repeat} mode={state.repeat} onCommand={send} />
         </div>
         <div className={`absolute right-0 flex items-center ${crowded ? "icon-group-tight" : ""}`}>

@@ -26,6 +26,7 @@ import { useSystemStatus } from "../../hooks/useSystemStatus";
 import { usePrivacy } from "../../hooks/usePrivacy";
 import { usePrivacyStore } from "../../stores/privacyStore";
 import { useSleepTimer } from "../../hooks/useSleepTimer";
+import { useAutoPause } from "../../hooks/useAutoPause";
 import { useShelf } from "../../hooks/useShelf";
 import { useShelfStore } from "../../stores/shelfStore";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
@@ -59,6 +60,7 @@ export function NotchWindow() {
   useSystemStatus();
   usePrivacy();
   useSleepTimer();
+  useAutoPause();
   useShelf();
 
   const view = useUiStore((s) => s.view);

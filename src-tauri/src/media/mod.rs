@@ -4,6 +4,7 @@
 pub mod controls;
 pub mod meter;
 pub mod models;
+mod player_window;
 pub mod session;
 pub mod volume;
 
@@ -61,6 +62,20 @@ pub fn media_select_session(media: State<'_, MediaHandle>, session_id: Option<St
 pub fn media_set_ignored(media: State<'_, MediaHandle>, apps: Vec<String>) {
     let apps = apps.into_iter().filter(|a| !a.is_empty()).take(100).map(|a| a.chars().take(200).collect()).collect();
     media.set_ignored(apps);
+}
+
+/// Brings the window of the player the notch shows to the front (clicking the
+/// artwork). False when that didn't work.
+#[tauri::command]
+pub async fn media_open_player(app: AppHandle) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<MediaHandle>().snapshot().state;
+        let (Some(id), Some(name)) = (state.session_id, state.app_name) else { return false };
+        let song = state.track.map(|t| t.title).unwrap_or_default();
+        player_window::open(session::aumid_of(&id), &name, &song)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Reads (and with `level`, first sets) the volume of a media session's app.

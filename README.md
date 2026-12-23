@@ -59,7 +59,7 @@ them later.
 
 <p align="center">
   <img src="doc/screenshots/settings-general.png" alt="Settings, General tab: style, display, theme, accent colour and launch at startup" width="32%">
-  <img src="doc/screenshots/settings-behaviour.png" alt="Settings, Behaviour tab in the Light theme: expand on hover, collapse when the pointer leaves, hide when nothing is playing, and automatic update checks" width="32%">
+  <img src="doc/screenshots/settings-behaviour.png" alt="Settings, Behaviour tab in the Light theme: expand on hover, collapse when the pointer leaves, hide when nothing is playing, pause when headphones disconnect, pause during calls, and automatic update checks" width="32%">
   <img src="doc/screenshots/settings-shortcuts.png" alt="Settings, Shortcuts tab: a key combination for each action, such as Ctrl Alt Space for play and pause" width="32%">
 </p>
 
@@ -69,13 +69,15 @@ them later.
 | --- | --- |
 | Expand / collapse | Click the pill, or focus it and press Enter. Esc collapses. Clicking anywhere else collapses. |
 | Play / pause | Play button, or Space / K while the notch is focused |
-| Previous / next | Buttons (disabled when the player doesn't support them) |
+| Previous / next | Buttons. Where the player doesn't support one, as with many videos and podcasts, it skips 10 seconds back or forward instead (or is disabled, if the player can't do that either) |
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
 | Waveform | The bars follow the player's real loudness, rippling out from the middle on each beat. They adjust to each track's loudness; if the player's audio can't be found they show a simple animation |
 | Shuffle / repeat | Either side of the playback buttons in the expanded notch (shuffle left, repeat right); white with a dot when on. Repeat cycles off → all → this track. Shown only when the player supports them |
 | Lyrics | Synced lyrics from [LRCLIB](https://lrclib.net) appear under the track in the expanded notch, the line being sung and the next one. The speech-bubble button (bottom right) shows or hides them; it is dimmed when the song has no synced lyrics. Settings → Players → *Lyrics in the collapsed notch* shows the current line in the pill instead of the title. Settings → Players → *Lyrics* turns lookups off (only the title and artist are sent, see [Privacy](#privacy)) |
 | Players | Settings → Players lists every app that is playing or has played before (most recent 12), under the lyrics settings. Turn one off to leave it out of the notch entirely: it is never shown, followed or controlled, and the notch follows another player instead. *Forget* removes a closed player from the list |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
+| Open the player | Click the artwork in the expanded notch to bring the player's window to the front. In a browser, that's the window, not the tab |
+| Pausing by itself | When the headphones you're using disconnect (cable, USB or Bluetooth), the music pauses instead of playing on through the speakers. It can also pause during calls: while an app uses the microphone, playing on two seconds after it stops. That is off at first, as some apps use the microphone all the time. Both are in Settings → Behaviour |
 | Volume | Scroll over the notch (or ↑ / ↓ when it has focus) to change the player's own volume, not the system volume. Browser web apps share the browser's volume, as in the Windows mixer |
 | Keyboard shortcuts | Work from any app: Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous / next, Ctrl+Alt+↑ / ↓ player volume, Ctrl+Alt+N open / close the notch, Ctrl+Alt+M mute / unmute the microphone. Change any of them in Settings → Shortcuts: click one and press the new keys (Ctrl, Alt or Win with a key; Esc cancels, Backspace clears). If another app already uses one, Settings says which |
 | Sleep timer | The z z button in the expanded player: each click picks 15, 30 or 60 minutes, the end of this song, then off. The time left shows on the button and the collapsed notch; the player's volume fades out over the last 8 seconds, then it pauses and the volume goes back to where it was |
@@ -90,7 +92,7 @@ them later.
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Themes | Settings → General → **Theme**: **Black** (the default), **Glass** (see-through: the desktop shows through the pill) or **Light**. **Accent** colours the progress bar, waveform, volume bar and every control that is on (switches, shuffle and repeat, lyrics, the sleep timer): **Artwork** (taken from the song playing, and shown in its swatch), **None** (the theme's own colour), or blue, purple, pink, red, orange or green. Each is tuned to read on both dark and light |
-| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
+| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, pause when headphones disconnect or during calls, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
@@ -172,6 +174,7 @@ src/                         React UI
                              useSystemStatus (battery alerts, Do Not Disturb),
                              usePrivacy (microphone mute, apps using the microphone and camera),
                              useSleepTimer (fade out and pause),
+                             useAutoPause (pause when headphones disconnect and during calls),
                              useLyrics (lookup on track change, current line),
                              usePlayers (ignored players to Rust, remembered players),
                              useShelf (shelf items from Rust, opening the shelf while files are dragged over)
@@ -184,23 +187,25 @@ src/                         React UI
                              shelfStore (shelf items, files being dragged over or out)
   services/                  mediaService (Tauri commands/events), windowService (native window),
                              mockMedia (dev-only mock player for `pnpm dev`)
-  utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing)
+  utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing),
+                             autoPause (when to pause, and to play on after a call)
 src-tauri/examples/          media_probe, volume_probe, privacy_probe (diagnostics, see above)
 src-tauri/src/
   media/session.rs           GSMTC worker thread: discovery, subscriptions, state building, ignored players
   media/controls.rs          play / pause / toggle / next / previous / seek
   media/models.rs            serialisable state shared with the UI
   media/volume.rs            per-app volume (Core Audio sessions matched to the player)
+  media/player_window.rs     finds the player's window and brings it to the front
   media/meter.rs             the player's loudness, for the waveform
   window.rs                  top-centre placement, click-through hit-testing, display-change handling
   visibility.rs              when the notch is shown: user hide, full-screen detection
   hotkeys.rs                 system-wide shortcuts (bindings from the UI), forwarded to it
   system_volume.rs           default output device volume/mute and microphone mute watcher (Core Audio callbacks),
-                             mute / unmute every microphone
+                             mute / unmute every microphone, headphones disconnecting
   privacy.rs                 apps using the microphone (recording sessions, read once a second) and camera (registry, watched)
   lock_keys.rs               Caps Lock / Num Lock watcher
   gate.rs                    lets a watcher sleep while its setting is off
-  process.rs                 the program a process runs (shared by volume.rs and privacy.rs)
+  process.rs                 the program a process runs (shared by volume.rs, player_window.rs and privacy.rs)
   release_notes.rs           opens a version's release page; tells a portable copy from an installed one
   system_status.rs           battery alerts and Windows' Do Not Disturb (read once a second)
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
@@ -252,6 +257,14 @@ polled. Only changes to the rounded percentage or mute state are sent
 (`system://volume`); balance-only changes and a new device's starting level are
 not shown.
 
+When the default output changes, the watcher also looks at the device that was
+in use until then. If that one is now unplugged or gone, rather than switched
+away from, it sends `system://output-lost` and the UI pauses the player. Two
+kinds of device don't count, as they also go for other reasons: monitors (when
+they sleep) and the PC's built-in speakers (after sleep, or while headphones are
+plugged in), which are the ones whose container ID is the PC's own. What a
+device calls itself is no guide: USB headphones often say they are speakers.
+
 ### Volume
 
 The media session only names the app (its AppUserModelID); the volume lives
@@ -261,6 +274,15 @@ app ID, or its process is named after it (`Spotify.exe`, `MSEdge`,
 process name is used, which covers web apps installed from a browser. Players
 that are paused often have no audio session at all: the notch then says
 "No audio from …".
+
+### Opening the player
+
+Clicking the artwork looks for the player's windows by app ID or process name,
+as above, and prefers one with the song in its title: a browser has several.
+Windows allows bringing it to the front because the notch was just clicked. If
+there is no window (closed to the tray), the app is started again through its
+Start menu entry (`shell:AppsFolder\<app ID>`) or its program, and an app that
+is already running then shows itself.
 
 ### Microphone and camera
 
@@ -284,9 +306,10 @@ build 26300 stopped updating that record (for every app and capability), so
 there the camera dot never appears. The microphone's record in the same place
 stopped too, which is why the microphone doesn't use it.
 
-While *Microphone and camera* is off in Settings → Alerts, neither is read: the
-watcher sleeps until the setting is turned on again. The Caps Lock and Num Lock
-watcher does the same for its setting.
+While *Microphone and camera* (Settings → Alerts) and *Pause during calls*
+(Settings → Behaviour) are both off, neither is read: the watcher sleeps until
+one of them is turned on. The Caps Lock and Num Lock watcher does the same for
+its setting.
 
 ### Visibility
 

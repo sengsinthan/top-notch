@@ -3,16 +3,17 @@ import { appError, getMicState, onMic, onPrivacy, watchPrivacy } from "../servic
 import { micChanged, newlyStarted, usePrivacyStore } from "../stores/privacyStore";
 import { useSystemStatusStore } from "../stores/systemStatusStore";
 import { useUiStore } from "../stores/uiStore";
+import { autoPause } from "./useAutoPause";
 
 /**
  * The microphone's mute and which apps use the microphone and camera: reads
  * the starting state and follows Windows' reports. Which apps is only watched
- * while Settings → Alerts → Microphone and camera is on. Pop-ups for changes
- * made outside the notch follow that setting and Do Not Disturb. Mount once at
- * the root.
+ * while Settings → Alerts → Microphone and camera or Settings → Behaviour →
+ * Pause during calls is on. Pop-ups for changes made outside the notch follow
+ * the first one and Do Not Disturb. Mount once at the root.
  */
 export function usePrivacy(): void {
-  const enabled = useUiStore((s) => s.settings.showMicCamera);
+  const enabled = useUiStore((s) => s.settings.showMicCamera || s.settings.pauseDuringCalls);
 
   useEffect(() => {
     let current = true;
@@ -40,6 +41,7 @@ export function usePrivacy(): void {
       const store = usePrivacyStore.getState();
       const started = newlyStarted(store, now);
       usePrivacyStore.setState({ microphone: now.microphone, camera: now.camera });
+      if (useUiStore.getState().settings.pauseDuringCalls) autoPause.micChanged(store.microphone, now.microphone);
       if (started && allowed()) store.showStarted(started.device, started.app);
     });
     return () => {

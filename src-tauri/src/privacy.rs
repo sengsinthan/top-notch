@@ -18,7 +18,8 @@
 //! for the microphone, which is why it isn't read from here.)
 //!
 //! `system://privacy` is sent only when the apps in use change. Nothing is read
-//! while the setting (Settings → Alerts → Microphone and camera) is off.
+//! while both settings that need it are off (Settings → Alerts → Microphone and
+//! camera, Settings → Behaviour → Pause during calls).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};

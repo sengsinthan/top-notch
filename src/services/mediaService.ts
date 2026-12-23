@@ -10,6 +10,8 @@ export interface MediaBackend {
   setIgnored(apps: string[]): Promise<void>;
   /** Reads, or with `level` sets, the session app's volume (0–1); null when it has no audio. */
   volume(sessionId: string, level?: number): Promise<number | null>;
+  /** Brings the window of the player shown to the front; false when that didn't work. */
+  openPlayer(): Promise<boolean>;
   onState(cb: (state: MediaState) => void): Promise<UnlistenFn>;
   onArtwork(cb: (artwork: Artwork) => void): Promise<UnlistenFn>;
 }
@@ -20,6 +22,7 @@ const tauriBackend: MediaBackend = {
   selectSession: (sessionId) => invoke("media_select_session", { sessionId }),
   setIgnored: (apps) => invoke("media_set_ignored", { apps }),
   volume: (sessionId, level) => invoke<number | null>("media_volume", { sessionId, level: level ?? null }),
+  openPlayer: () => invoke<boolean>("media_open_player"),
   onState: (cb) => listen<MediaState>("media://state", (e) => cb(e.payload)),
   onArtwork: (cb) => listen<Artwork>("media://artwork", (e) => cb(e.payload)),
 };

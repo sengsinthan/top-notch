@@ -9,18 +9,15 @@ interface Props {
   /** Shrink slightly while paused, like Apple Music. */
   dimmed?: boolean;
   loading?: boolean;
-  label?: string;
 }
 
-export function AlbumArtwork({ src, size, radius, dimmed = false, loading = false, label }: Props) {
+export function AlbumArtwork({ src, size, radius, dimmed = false, loading = false }: Props) {
   return (
     <motion.div
       className="relative shrink-0 overflow-hidden bg-notch-2"
       style={{ width: size, height: size, borderRadius: radius }}
       animate={{ scale: dimmed ? 0.92 : 1, opacity: loading ? 0.6 : 1 }}
       transition={{ duration: 0.35, ease: EASE_OUT }}
-      role={label ? "img" : undefined}
-      aria-label={label}
     >
       <AnimatePresence initial={false}>
         {src ? (

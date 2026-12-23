@@ -26,6 +26,10 @@ export interface Settings {
   peekOnTrackChange: boolean;
   /** Hide the pill entirely while nothing is playing. */
   hideWhenIdle: boolean;
+  /** Pause when the headphones disconnect, instead of playing on through the speakers. */
+  pauseOnDisconnect: boolean;
+  /** Pause while an app uses the microphone, then play on. Off by default: some apps use it all the time. */
+  pauseDuringCalls: boolean;
   /** Monitor: "primary", "cursor" (follow the mouse) or a monitor id from `listDisplays`. */
   display: string;
   /** System-wide shortcuts (Ctrl+Alt+…), which work while another app has focus. */
@@ -70,6 +74,8 @@ export const DEFAULT_SETTINGS: Settings = {
   expandOnHover: false,
   peekOnTrackChange: true,
   hideWhenIdle: false,
+  pauseOnDisconnect: true,
+  pauseDuringCalls: false,
   display: "primary",
   globalHotkeys: true,
   showSystemVolume: true,

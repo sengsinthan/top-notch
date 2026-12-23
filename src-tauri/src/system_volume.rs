@@ -5,6 +5,9 @@
 //! The default microphone's mute is watched the same way (`system://mic`), and
 //! `set_mic_mute` mutes or unmutes every microphone (the mute shortcut).
 //!
+//! `system://output-lost` says that the output device in use has disconnected
+//! (headphones, usually), so that the music can pause.
+//!
 //! The per-app player volume (`media::volume`) is separate and never raises
 //! these events.
 
@@ -13,24 +16,34 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime};
-use windows::core::{implement, Result, PCWSTR};
+use windows::core::{implement, Result, GUID, HSTRING, PCWSTR};
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
 };
 use windows::Win32::Media::Audio::{
-    eCapture, eConsole, eRender, EDataFlow, ERole, IMMDeviceEnumerator, IMMNotificationClient,
-    IMMNotificationClient_Impl, MMDeviceEnumerator, AUDIO_VOLUME_NOTIFICATION_DATA, DEVICE_STATE, DEVICE_STATE_ACTIVE,
+    eCapture, eConsole, eRender, DigitalAudioDisplayDevice, EDataFlow, ERole, IMMDeviceEnumerator,
+    IMMNotificationClient, IMMNotificationClient_Impl, MMDeviceEnumerator, PKEY_AudioEndpoint_FormFactor,
+    AUDIO_VOLUME_NOTIFICATION_DATA, DEVICE_STATE, DEVICE_STATE_ACTIVE, DEVICE_STATE_NOTPRESENT, DEVICE_STATE_UNPLUGGED,
 };
-use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::StructuredStorage::PropVariantToGUID;
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ};
 
-use crate::media::volume::Com;
+use crate::media::volume::{take_pwstr, Com};
 
 pub const SYSTEM_VOLUME_EVENT: &str = "system://volume";
 pub const MIC_EVENT: &str = "system://mic";
+pub const OUTPUT_LOST_EVENT: &str = "system://output-lost";
 /// Try again this often while there's no Core Audio (it may still be starting
 /// when Top Notch launches with Windows) or no output device.
 const RETRY: Duration = Duration::from_secs(30);
+/// Windows may name the new output device before it marks the old one as gone.
+const SETTLE: Duration = Duration::from_millis(250);
+/// System.Devices.ContainerId: the thing a device is part of (a headset, say).
+const CONTAINER_KEY: PROPERTYKEY =
+    PROPERTYKEY { fmtid: GUID::from_u128(0x8c7ed206_3f8a_4827_b3ab_ae9e1faefc6c), pid: 2 };
+/// The container of what is built into the PC.
+const BUILT_IN: GUID = GUID::from_u128(0x00000000_0000_0000_ffff_ffffffffffff);
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct SystemVolume {
@@ -114,6 +127,7 @@ pub(crate) fn is_visible_change(last: Option<SystemVolume>, new: SystemVolume) -
 
 /// The default output or recording device's volume control, subscribed to `callback`.
 struct Endpoint {
+    id: HSTRING,
     volume: IAudioEndpointVolume,
     callback: IAudioEndpointVolumeCallback,
 }
@@ -126,11 +140,12 @@ impl Endpoint {
     ) -> Result<(Self, SystemVolume)> {
         unsafe {
             let device = enumerator.GetDefaultAudioEndpoint(flow, eConsole)?;
+            let id = HSTRING::from(take_pwstr(device.GetId()?));
             let volume: IAudioEndpointVolume = device.Activate(CLSCTX_ALL, None)?;
             let current =
                 SystemVolume { level: volume.GetMasterVolumeLevelScalar()?, muted: volume.GetMute()?.as_bool() };
             volume.RegisterControlChangeNotify(&callback)?;
-            Ok((Self { volume, callback }, current))
+            Ok((Self { id, volume, callback }, current))
         }
     }
 }
@@ -138,6 +153,34 @@ impl Endpoint {
 impl Drop for Endpoint {
     fn drop(&mut self) {
         let _ = unsafe { self.volume.UnregisterControlChangeNotify(&self.callback) };
+    }
+}
+
+/// Whether an output device disconnected: unplugged or out of reach, not just
+/// switched away from. The built-in speakers don't count, as they go for a moment
+/// after sleep, and on some PCs while headphones are plugged in. Nor does a
+/// monitor, which goes whenever it sleeps. The rest does, whatever it says it is:
+/// USB headphones often call themselves speakers.
+fn has_disconnected(state: DEVICE_STATE, container: GUID, form: u32) -> bool {
+    (state == DEVICE_STATE_UNPLUGGED || state == DEVICE_STATE_NOTPRESENT)
+        && container != BUILT_IN
+        && form != DigitalAudioDisplayDevice.0 as u32
+}
+
+/// `has_disconnected` for the output device with this id, now or in a moment.
+fn is_lost(enumerator: &IMMDeviceEnumerator, id: &HSTRING) -> bool {
+    let look = || -> Result<bool> {
+        unsafe {
+            let device = enumerator.GetDevice(id)?;
+            let about = device.OpenPropertyStore(STGM_READ)?;
+            let container = PropVariantToGUID(&about.GetValue(&CONTAINER_KEY)?)?;
+            let form = u32::try_from(&about.GetValue(&PKEY_AudioEndpoint_FormFactor)?)?;
+            Ok(has_disconnected(device.GetState()?, container, form))
+        }
+    };
+    look().unwrap_or(false) || {
+        std::thread::sleep(SETTLE);
+        look().unwrap_or(false)
     }
 }
 
@@ -230,8 +273,12 @@ fn run<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
                 }
             }
             Msg::DefaultDeviceChanged(_) => {
-                let had = endpoint.take().is_some();
-                endpoint = open(&mut last, had);
+                let old = endpoint.take().map(|e| e.id.clone());
+                endpoint = open(&mut last, old.is_some());
+                if old.is_some_and(|id| is_lost(&enumerator, &id)) {
+                    log::info!("the output device disconnected");
+                    let _ = app.emit(OUTPUT_LOST_EVENT, ());
+                }
             }
         }
     }
@@ -311,6 +358,22 @@ mod tests {
     fn ignores_repeats_and_balance_only_changes() {
         assert!(!is_visible_change(Some(v(0.5, false)), v(0.5, false)));
         assert!(!is_visible_change(Some(v(0.5, false)), v(0.501, false)));
+    }
+
+    #[test]
+    fn tells_a_disconnect_from_other_changes_of_device() {
+        use windows::Win32::Media::Audio::{Headphones, Speakers, DEVICE_STATE_DISABLED};
+        let (headphones, speakers) = (Headphones.0 as u32, Speakers.0 as u32);
+        let external = GUID::from_u128(1);
+        assert!(has_disconnected(DEVICE_STATE_UNPLUGGED, external, headphones));
+        assert!(has_disconnected(DEVICE_STATE_NOTPRESENT, external, speakers), "USB headphones");
+        // Another device was picked in Windows, or this one turned off there.
+        assert!(!has_disconnected(DEVICE_STATE_ACTIVE, external, headphones));
+        assert!(!has_disconnected(DEVICE_STATE_DISABLED, external, headphones));
+        // Headphones were plugged in, the PC woke up, a monitor went to sleep.
+        assert!(!has_disconnected(DEVICE_STATE_UNPLUGGED, BUILT_IN, speakers));
+        assert!(!has_disconnected(DEVICE_STATE_NOTPRESENT, BUILT_IN, speakers));
+        assert!(!has_disconnected(DEVICE_STATE_NOTPRESENT, external, DigitalAudioDisplayDevice.0 as u32));
     }
 
     #[test]

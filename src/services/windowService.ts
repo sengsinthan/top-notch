@@ -206,6 +206,12 @@ export async function onSystemVolume(cb: (v: SystemVolume) => void): Promise<Unl
   return listen<SystemVolume>("system://volume", (e) => cb(e.payload));
 }
 
+/** The output device in use disconnected (headphones, usually). */
+export async function onOutputLost(cb: () => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen("system://output-lost", () => cb());
+}
+
 export type BatteryKind = "pluggedIn" | "unplugged" | "low" | "critical" | "full";
 
 /** Mirrors src-tauri/src/system_status.rs. */

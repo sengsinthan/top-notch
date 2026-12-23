@@ -210,7 +210,7 @@ function GeneralSection() {
 function BehaviourSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
-  // How the notch behaves, then (apart, as it is about the app) update checks.
+  // How the notch behaves, what it does to the music, and (about the app) update checks.
   return (
     <>
       <Card>
@@ -224,6 +224,20 @@ function BehaviourSection() {
           <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
         </Row>
       </Card>
+      <div className="mt-3">
+        <Card>
+          <Row label="Pause when headphones disconnect" hint="Instead of playing on through the speakers">
+            <Switch
+              checked={settings.pauseOnDisconnect}
+              onChange={(v) => update({ pauseOnDisconnect: v })}
+              label="Pause when headphones disconnect"
+            />
+          </Row>
+          <Row label="Pause during calls" hint="While an app uses the microphone; plays on afterwards">
+            <Switch checked={settings.pauseDuringCalls} onChange={(v) => update({ pauseDuringCalls: v })} label="Pause during calls" />
+          </Row>
+        </Card>
+      </div>
       <div className="mt-3">
         <Card>
           <Row label="Check for updates automatically" hint="At startup, every 6 hours and when Settings opens">

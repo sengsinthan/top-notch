@@ -1,21 +1,32 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
 import type { ControlSupport, MediaCommand } from "../../types/media";
-import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from "./icons";
+import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, SkipIcon } from "./icons";
+
+const SKIP_MS = 10_000;
 
 interface Props {
   playing: boolean;
   controls: ControlSupport;
+  /** Moves this far within the track; undefined when the player can't. */
+  onSkip?(ms: number): void;
   onCommand(c: MediaCommand): void;
 }
 
-export function PlaybackControls({ playing, controls, onCommand }: Props) {
+/** Where the player can't change track (many videos and podcasts), that button skips 10 seconds instead. */
+export function PlaybackControls({ playing, controls, onSkip, onCommand }: Props) {
   const canToggle = controls.toggle || (playing ? controls.pause : controls.play);
   return (
     <div className="flex items-center justify-center gap-4">
-      <ControlButton label="Previous track" disabled={!controls.previous} onClick={() => onCommand({ type: "previous" })}>
-        <PreviousIcon size={24} />
-      </ControlButton>
+      {onSkip && !controls.previous ? (
+        <ControlButton label="Back 10 seconds" onClick={() => onSkip(-SKIP_MS)}>
+          <SkipIcon back size={24} />
+        </ControlButton>
+      ) : (
+        <ControlButton label="Previous track" disabled={!controls.previous} onClick={() => onCommand({ type: "previous" })}>
+          <PreviousIcon size={24} />
+        </ControlButton>
+      )}
       <ControlButton
         label={playing ? "Pause" : "Play"}
         disabled={!canToggle}
@@ -35,9 +46,15 @@ export function PlaybackControls({ playing, controls, onCommand }: Props) {
           </motion.span>
         </AnimatePresence>
       </ControlButton>
-      <ControlButton label="Next track" disabled={!controls.next} onClick={() => onCommand({ type: "next" })}>
-        <NextIcon size={24} />
-      </ControlButton>
+      {onSkip && !controls.next ? (
+        <ControlButton label="Forward 10 seconds" onClick={() => onSkip(SKIP_MS)}>
+          <SkipIcon size={24} />
+        </ControlButton>
+      ) : (
+        <ControlButton label="Next track" disabled={!controls.next} onClick={() => onCommand({ type: "next" })}>
+          <NextIcon size={24} />
+        </ControlButton>
+      )}
     </div>
   );
 }

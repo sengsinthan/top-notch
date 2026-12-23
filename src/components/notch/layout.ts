@@ -23,7 +23,7 @@ export const SIZES = {
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 358, // 3 cards (Notch style) + footer; + DISTANCE_ROW_HEIGHT for Island, + UPDATE_ROW_HEIGHT per update row
-  behaviour: 298, // 3 notch rows + gap + update checks; each row with a hint is UPDATE_ROW_HEIGHT
+  behaviour: 416, // 3 notch rows + 2 music rows + update checks, with gaps; each row is UPDATE_ROW_HEIGHT
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
   alerts: 352, // 4 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
   shortcuts: 442, // switch + 7 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
