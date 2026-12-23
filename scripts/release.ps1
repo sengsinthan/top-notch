@@ -27,7 +27,7 @@
 
 .EXAMPLE
   pnpm release
-  pnpm release -Notes release-notes.md -Summary "Faster startup" -Publish
+  pnpm release -Notes release\<version>-notes.md -Summary "Faster startup" -Publish
 #>
 [CmdletBinding()]
 param(

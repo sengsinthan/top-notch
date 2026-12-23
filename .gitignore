@@ -29,3 +29,4 @@ release/
 # Claude files: instructions, specs, plans and reviews
 .claude/
 CLAUDE.md
+CLAUDE.local.md

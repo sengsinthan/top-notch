@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --dir src",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "app:dev": "tauri dev",
     "app:build": "tauri build",
