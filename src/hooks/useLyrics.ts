@@ -4,7 +4,7 @@ import { useLyricsStore } from "../stores/lyricsStore";
 import { useMediaStore } from "../stores/mediaStore";
 import { useUiStore } from "../stores/uiStore";
 import type { TrackInfo } from "../types/media";
-import { lineIndexAt, parseLrc, type LyricLine } from "../utils/lyrics";
+import { lineIndexAt, parseLrc, plainLines, type LyricLine } from "../utils/lyrics";
 import { positionAt } from "../utils/timeline";
 
 /** Wait this long after a track change, so skipping quickly doesn't look up every song, and the duration has arrived. */
@@ -37,7 +37,7 @@ export function useLyrics(): void {
         const set = useLyricsStore.getState().set;
         if (lines.length > 0) set(key, "synced", lines);
         else if (result?.instrumental) set(key, "instrumental");
-        else if (result?.plain) set(key, "unsynced");
+        else if (result?.plain) set(key, "unsynced", plainLines(result.plain));
         else set(key, "none");
       } catch (e) {
         if (cancelled) return;

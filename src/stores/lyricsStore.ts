@@ -7,7 +7,7 @@ interface LyricsStore {
   /** Which track these are for (see lyricsKey). */
   key: string | null;
   status: LyricsStatus;
-  /** Timed lines; non-empty only when status is "synced". */
+  /** Empty unless status is "synced" or "unsynced"; the times count only when it's "synced". */
   lines: LyricLine[];
   set(key: string | null, status: LyricsStatus, lines?: LyricLine[]): void;
 }
@@ -19,7 +19,7 @@ export const useLyricsStore = create<LyricsStore>((set) => ({
   set: (key, status, lines = []) => set({ key, status, lines }),
 }));
 
-/** The lines to show, or null when the track has no synced lyrics. */
+/** The timed lines, or null when the track has no synced lyrics. */
 export function useSyncedLines(): LyricLine[] | null {
   return useLyricsStore((s) => (s.status === "synced" ? s.lines : null));
 }

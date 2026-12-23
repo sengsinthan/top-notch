@@ -82,6 +82,33 @@ export async function onHover(cb: (inside: boolean) => void): Promise<UnlistenFn
   return listen<boolean>("notch://hover", (e) => cb(e.payload));
 }
 
+/**
+ * Watches for windows under the collapsed pill, `width` wide and down to `bottom`
+ * (logical px): see `onOverWindow` and `onTopEdge`. A width of 0 stops that.
+ */
+export function watchOverWindow(width: number, bottom: number): void {
+  if (!inTauri) return;
+  invoke("watch_over_window", { width, bottom }).catch((e) => appError("watch_over_window failed", e));
+}
+
+/** The collapsed pill would cover the top of another app's window (a maximised one, usually), or no longer. */
+export async function onOverWindow(cb: (over: boolean) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<boolean>("notch://over-window", (e) => cb(e.payload));
+}
+
+/** The pointer rests at the top of the screen, where the collapsed pill belongs, or has left. */
+export async function onTopEdge(cb: (resting: boolean) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<boolean>("notch://top-edge", (e) => cb(e.payload));
+}
+
+/** The user asked to see the notch: the tray icon, or starting Top Notch again. */
+export async function onShow(cb: () => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen("notch://show", () => cb());
+}
+
 /** A full-screen app came to the front / went away (the native side hides the window). */
 export async function onFullscreen(cb: (fullscreen: boolean) => void): Promise<UnlistenFn> {
   if (!inTauri) return () => {};

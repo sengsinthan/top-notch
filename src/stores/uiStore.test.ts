@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { nameList } from "./uiStore";
+import { nameList, useUiStore } from "./uiStore";
+
+describe("the whole song's lyrics", () => {
+  it("stay through Settings, and close when the notch collapses", () => {
+    const ui = useUiStore.getState();
+    ui.setView("expanded");
+    ui.setFullLyrics(true);
+    ui.setView("settings");
+    ui.setView("expanded");
+    expect(useUiStore.getState().fullLyrics).toBe(true);
+    ui.setView("compact");
+    expect(useUiStore.getState().fullLyrics).toBe(false);
+  });
+});
 
 describe("nameList (saved player lists)", () => {
   it("keeps names and recovers them from objects", () => {

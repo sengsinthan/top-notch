@@ -260,6 +260,7 @@
 .control-button:focus-visible,
 .icon-button:focus-visible,
 .artwork-button:focus-visible,
+.lyrics-panel:focus-visible,
 .session-chip:focus-visible,
 .pill-button:focus-visible,
 .switch:focus-visible,
@@ -668,6 +669,13 @@
   justify-content: center;
   height: 40px;
   margin-top: 14px;
+  text-align: left;
+  border-radius: 6px;
+  outline: none;
+  cursor: pointer;
+}
+.lyrics-panel:hover .lyrics-next {
+  opacity: 1;
 }
 .lyrics-current,
 .lyrics-next {
@@ -714,6 +722,69 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .lyrics-break span { animation: none; }
+  .lyrics-full { scroll-behavior: auto; }
+}
+
+/* The whole song's lyrics, in the panel's place. */
+.lyrics-full {
+  position: relative;
+  height: 216px;
+  margin-top: 14px;
+  padding: 20px 0; /* the first and last line can clear the fade */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  outline: none;
+  /* Fades the first and last line, so it reads as "more this way". */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+}
+.lyrics-line {
+  display: block;
+  width: 100%;
+  min-height: 12px;
+  padding: 5px 0;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--color-notch-fg);
+  outline: none;
+}
+button.lyrics-line {
+  opacity: 0.38;
+  transition: opacity 0.25s ease;
+}
+button.lyrics-line:enabled {
+  cursor: pointer;
+}
+button.lyrics-line:enabled:hover {
+  opacity: 0.75;
+}
+button.lyrics-line[data-on="true"] {
+  opacity: 1;
+}
+button.lyrics-line:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.lyrics-line:not([data-on="true"]) .lyrics-break span {
+  animation: none;
+}
+p.lyrics-line {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  padding: 2px 0;
+}
+.lyrics-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 13px;
+  color: var(--color-notch-muted);
 }
 
 .lyrics-button[data-on="true"] {

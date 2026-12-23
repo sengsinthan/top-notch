@@ -223,6 +223,9 @@ function BehaviourSection() {
         <Row label="Hide when nothing is playing" hint="After 30 s paused, or when no player is open">
           <Switch checked={settings.hideWhenIdle} onChange={(v) => update({ hideWhenIdle: v })} label="Hide when nothing is playing" />
         </Row>
+        <Row label="Hide over maximised windows" hint="Rest the pointer at the top of the screen to see it">
+          <Switch checked={settings.hideOverWindows} onChange={(v) => update({ hideOverWindows: v })} label="Hide over maximised windows" />
+        </Row>
       </Card>
       <div className="mt-3">
         <Card>
@@ -282,7 +285,7 @@ function PlayersSection() {
   return (
     <>
       <Card>
-        <Row label="Lyrics" hint="Synced lyrics from lrclib.net (sends the song's name)">
+        <Row label="Lyrics" hint="From lrclib.net (sends the song's name)">
           <Switch checked={settings.lyrics} onChange={(v) => update({ lyrics: v })} label="Lyrics" />
         </Row>
         <Row label="Lyrics in the collapsed notch" hint="The line being sung, in place of the title" dim={!settings.lyrics}>

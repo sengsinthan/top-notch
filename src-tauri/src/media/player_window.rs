@@ -18,7 +18,7 @@ const APP_ID_KEY: PROPERTYKEY =
     PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
 
 /// Every top-level window, front to back.
-pub(super) fn all_windows() -> Vec<HWND> {
+pub(crate) fn all_windows() -> Vec<HWND> {
     unsafe extern "system" fn collect(hwnd: HWND, list: LPARAM) -> BOOL {
         unsafe { (*(list.0 as *mut Vec<HWND>)).push(hwnd) };
         TRUE

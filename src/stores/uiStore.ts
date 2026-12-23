@@ -26,6 +26,8 @@ export interface Settings {
   peekOnTrackChange: boolean;
   /** Hide the pill entirely while nothing is playing. */
   hideWhenIdle: boolean;
+  /** Hide the collapsed pill while it would cover the top of a window (a maximised one, usually). */
+  hideOverWindows: boolean;
   /** Pause when the headphones disconnect, instead of playing on through the speakers. */
   pauseOnDisconnect: boolean;
   /** Pause while an app uses the microphone, then play on. Off by default: some apps use it all the time. */
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   expandOnHover: false,
   peekOnTrackChange: true,
   hideWhenIdle: false,
+  hideOverWindows: false,
   pauseOnDisconnect: true,
   pauseDuringCalls: false,
   display: "primary",
@@ -125,8 +128,11 @@ interface UiStore {
   setRecordingShortcut(r: boolean): void;
   /** The open settings section; back to "general" whenever the view changes. */
   settingsTab: SettingsTab;
+  /** The expanded player shows the whole song's lyrics, until the notch collapses (not persisted). */
+  fullLyrics: boolean;
   setView(v: View): void;
   setSettingsTab(t: SettingsTab): void;
+  setFullLyrics(on: boolean): void;
   setHovered(h: boolean): void;
   setFullscreen(f: boolean): void;
   setHotkeysInUse(keys: string[]): void;
@@ -145,8 +151,10 @@ export const useUiStore = create<UiStore>()(
       recordingShortcut: false,
       setRecordingShortcut: (recordingShortcut) => set({ recordingShortcut }),
       settingsTab: "general",
-      setView: (view) => set({ view, settingsTab: "general" }),
+      fullLyrics: false,
+      setView: (view) => set((s) => ({ view, settingsTab: "general", fullLyrics: s.fullLyrics && view !== "compact" })),
       setSettingsTab: (settingsTab) => set({ settingsTab }),
+      setFullLyrics: (fullLyrics) => set({ fullLyrics }),
       setHovered: (hovered) => set({ hovered }),
       setFullscreen: (fullscreen) => set({ fullscreen }),
       setHotkeysInUse: (hotkeysInUse) => set({ hotkeysInUse }),

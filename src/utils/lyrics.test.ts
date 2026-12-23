@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineIndexAt, parseLrc } from "./lyrics";
+import { lineIndexAt, parseLrc, plainLines } from "./lyrics";
 
 describe("parseLrc", () => {
   it("reads timestamps in the usual forms", () => {
@@ -31,6 +31,12 @@ describe("parseLrc", () => {
 
   it("returns nothing for unsynced text", () => {
     expect(parseLrc("just\nwords")).toEqual([]);
+  });
+});
+
+describe("plainLines", () => {
+  it("keeps the empty lines between verses, but not around the text", () => {
+    expect(plainLines("\n One \r\nTwo\n\nThree\n\n").map((l) => l.text)).toEqual(["One", "Two", "", "Three"]);
   });
 });
 

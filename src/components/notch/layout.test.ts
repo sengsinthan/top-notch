@@ -49,6 +49,13 @@ describe("settings size", () => {
     expect(pillSize("compact", true, "general", { lyrics: true })).toEqual(SIZES.compact);
   });
 
+  it("the whole song's lyrics take the panel's place", () => {
+    const full = { lyrics: true, fullLyrics: true };
+    expect(pillSize("expanded", true, "general", full)).toEqual(SIZES.expandedFullLyrics);
+    expect(pillSize("expanded", false, "general", full)).toEqual(SIZES.expandedIdle);
+    expect(pillSize("compact", true, "general", full)).toEqual(SIZES.compact);
+  });
+
   it("Alerts grows for the battery and quiet-hours rows", () => {
     expect(pillSize("settings", true, "alerts").h).toBe(SETTINGS_HEIGHT.alerts);
     expect(pillSize("settings", true, "alerts", { alertRows: 2 }).h).toBe(SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT);

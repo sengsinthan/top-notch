@@ -20,7 +20,7 @@ use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, GetSystemMetrics, GetWindowRect, SetWindowPos, HWND_TOPMOST, SM_SWAPBUTTON, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOSIZE,
@@ -28,6 +28,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 pub const MAIN: &str = "main";
 pub const HOVER_EVENT: &str = "notch://hover";
+pub const TOP_EDGE_EVENT: &str = "notch://top-edge";
 const DISPLAY_CHECK: Duration = Duration::from_secs(2);
 /// Off-screen position used while the notch is hidden (physical px).
 const PARKED: i32 = -32000;
@@ -39,6 +40,12 @@ const CURSOR_POLL_HIDDEN: Duration = Duration::from_millis(250);
 /// In follow-mouse mode, how long the pointer must stay on another monitor
 /// before the notch moves there (so sweeping across a monitor doesn't drag it along).
 const FOLLOW_DELAY: Duration = Duration::from_millis(350);
+/// How long the pointer must rest at the top of the screen to bring back a pill
+/// that made room for a window, and how far it may drift meanwhile (physical px).
+const EDGE_DELAY: Duration = Duration::from_millis(300);
+const EDGE_DRIFT: i32 = 4;
+/// How near the top counts where the edge doesn't stop the pointer (logical px).
+const EDGE_REACH: f64 = 8.0;
 /// How far the pill's shadow reaches past the hit rect (logical px): the window's
 /// margins (16 px at the sides, 22 below; see layout.ts) less the hit rect's own
 /// 6 px of padding.
@@ -89,6 +96,9 @@ struct PlacementInner {
     display: Option<Display>,
     origin: Option<(i32, i32)>, // window top-left, physical px
     hit: Option<HitRect>,       // pill rectangle, logical px relative to the window
+    /// The collapsed pill's width and lower edge (logical px), while it has to make
+    /// room for windows (Settings → Behaviour → Hide over maximised windows).
+    collapsed: Option<(f64, f64)>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -266,6 +276,18 @@ pub fn primary_button_down() -> bool {
     }
 }
 
+/// Where the collapsed pill belongs on the screen (physical px), while it has to
+/// make room for windows there.
+pub fn collapsed_area<R: Runtime>(app: &AppHandle<R>) -> Option<MonRect> {
+    collapsed_rect(&state(app)?)
+}
+
+fn collapsed_rect(p: &PlacementInner) -> Option<MonRect> {
+    let (size, d) = (p.collapsed?, p.display?);
+    let r = top_center(d.work.0, d.work.1, d.work.2, d.scale, size);
+    Some((r.x, r.y, r.x + r.w, r.y + r.h))
+}
+
 /// The whole rectangle of the monitor the notch is on (physical px), used to
 /// decide whether a full-screen app covers it.
 pub fn notch_monitor<R: Runtime>(app: &AppHandle<R>) -> Option<MonRect> {
@@ -344,6 +366,44 @@ fn monitor_under(pt: (i32, i32)) -> Option<MonRect> {
     }
 }
 
+/// Whether the pointer is at the top of the screen where the collapsed pill
+/// belongs. With more screen above it (`open`: another monitor, or a taskbar at the
+/// top) the edge doesn't stop the pointer, so being near it is enough.
+fn at_top_edge(pill: MonRect, pt: (i32, i32), open: bool, scale: f64) -> bool {
+    let reach = if open { (EDGE_REACH * scale) as i32 } else { 1 };
+    (pill.0..pill.2).contains(&pt.0) && (pill.1..=pill.1 + reach).contains(&pt.1)
+}
+
+/// Tells a pointer resting at the top of the screen from one on its way to
+/// something up there (a browser's tabs): it stays put for a moment, unclicked.
+#[derive(Default)]
+struct EdgeRest {
+    /// Since when it has been at this x.
+    since: Option<(Instant, i32)>,
+    clicked: bool,
+    resting: bool,
+}
+
+impl EdgeRest {
+    /// `x` is the pointer's while it's at the edge. Returns whether it rests there,
+    /// when that has changed.
+    fn step(&mut self, x: Option<i32>, clicked: bool, now: Instant) -> Option<bool> {
+        let was = self.resting;
+        if let Some(x) = x {
+            self.clicked |= clicked;
+            let (since, at) = *self.since.get_or_insert((now, x));
+            if (x - at).abs() > EDGE_DRIFT {
+                self.since = Some((now, x));
+            } else if !self.clicked && now.duration_since(since) >= EDGE_DELAY {
+                self.resting = true; // until it leaves the edge
+            }
+        } else {
+            *self = Self::default();
+        }
+        (self.resting != was).then_some(self.resting)
+    }
+}
+
 /// Makes the window click-through outside the pill and tells the UI when the
 /// pointer enters or leaves it (the webview can't see the pointer while
 /// click-through, so this replaces DOM hover events).
@@ -353,6 +413,7 @@ pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
         // The left button, at the last sample, and whether it was pressed over the pill.
         let mut was_down = false;
         let mut pressed_inside = false;
+        let mut edge = EdgeRest::default();
         // Follow mouse: since when the pointer has been on another monitor.
         let mut away_since: Option<Instant> = None;
         let mut poll = CURSOR_POLL;
@@ -362,7 +423,8 @@ pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
             let Some(p) = state(&app) else { continue };
             poll = if p.origin.is_some() { CURSOR_POLL } else { CURSOR_POLL_HIDDEN };
             let Some(pt) = cursor_pos() else { continue };
-            let button_down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000) != 0;
+            let buttons = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].map(|k| unsafe { GetAsyncKeyState(k.0 as i32) } as u16);
+            let button_down = buttons[0] & 0x8000 != 0;
 
             if p.choice == DisplayChoice::FollowCursor && p.logical.0 > 0.0 {
                 let current = p.display.map(|d| d.monitor);
@@ -386,10 +448,23 @@ pub fn watch_cursor<R: Runtime>(app: AppHandle<R>) {
             };
             let (x, y) = to_window_logical(pt, origin, display.scale);
             let in_rect = hit.contains(x, y);
-            if button_down && !was_down {
+            let pressed = button_down && !was_down;
+            if pressed {
                 pressed_inside = in_rect;
             }
             was_down = button_down;
+            if let Some(pill) = collapsed_rect(&p) {
+                let above = POINT { x: pt.0, y: pill.1 - 1 };
+                let open = !unsafe { MonitorFromPoint(above, MONITOR_DEFAULTTONULL) }.is_invalid();
+                let at_edge = at_top_edge(pill, pt, open, display.scale);
+                // The low bit: pressed since the last sample, however briefly (a touchpad
+                // tap). Windows gives it to whoever asks first, so a second copy of the app
+                // can miss one. A button held since before (files being dragged) is no click.
+                let clicked = pressed || buttons.iter().any(|b| b & 1 != 0);
+                if let Some(resting) = edge.step(at_edge.then_some(pt.0), clicked, Instant::now()) {
+                    let _ = app.emit(TOP_EDGE_EVENT, resting);
+                }
+            }
             // Keep receiving input while a drag that started on the pill continues
             // (e.g. scrubbing the progress bar past its end, or dragging a file off
             // the shelf). Not for a drag that started elsewhere and only passes over
@@ -420,6 +495,18 @@ pub fn set_hit_rect(app: AppHandle, x: f64, y: f64, width: f64, height: f64) -> 
         return Err("invalid hit rect".into());
     }
     update(&app, |p| p.hit = Some(HitRect { x, y, w: width, h: height }));
+    Ok(())
+}
+
+/// Watches for windows under the collapsed pill, `width` wide and down to `bottom`
+/// (logical px), and for the pointer resting at the top of the screen there. A
+/// width of 0 stops that.
+#[tauri::command]
+pub fn watch_over_window(app: AppHandle, width: f64, bottom: f64) -> Result<(), String> {
+    if !(width.is_finite() && bottom.is_finite() && (0.0..=1200.0).contains(&width) && (0.0..=800.0).contains(&bottom)) {
+        return Err("invalid pill".into());
+    }
+    update(&app, |p| p.collapsed = (width > 0.0).then_some((width, bottom)));
     Ok(())
 }
 
@@ -558,5 +645,47 @@ mod tests {
         let compact = HitRect { x: 88.0, y: 2.0, w: 276.0, h: 48.0 };
         assert_eq!(pill_region(compact, 1.25), Some((97, 0, 468, 83)));
         assert_eq!(pill_region(HitRect::default(), 1.0), None);
+    }
+
+    #[test]
+    fn finds_the_collapsed_pill_on_the_screen() {
+        // At 150% on a monitor to the right, below a taskbar at the top.
+        let display = Display { work: (1920, 48, 2560), monitor: (1920, 0, 4480, 1440), scale: 1.5 };
+        let p = PlacementInner { display: Some(display), collapsed: Some((264.0, 44.0)), ..Default::default() };
+        assert_eq!(collapsed_rect(&p), Some((3002, 48, 3398, 114)));
+        assert_eq!(collapsed_rect(&PlacementInner { collapsed: None, ..p }), None, "setting off");
+    }
+
+    #[test]
+    fn the_edge_reaches_further_where_nothing_stops_the_pointer() {
+        let pill = (828, 0, 1092, 36);
+        assert!(at_top_edge(pill, (960, 1), false, 1.0));
+        assert!(!at_top_edge(pill, (960, 2), false, 1.0));
+        assert!(!at_top_edge(pill, (1092, 0), false, 1.0), "beside the pill's place");
+        // Another monitor above: it has to be near, and still on this one.
+        assert!(at_top_edge(pill, (960, 12), true, 1.5));
+        assert!(!at_top_edge(pill, (960, 13), true, 1.5));
+        assert!(!at_top_edge(pill, (960, -1), true, 1.5));
+    }
+
+    #[test]
+    fn tells_a_pointer_resting_at_the_edge() {
+        let t0 = Instant::now();
+        let at = |ms| t0 + Duration::from_millis(ms);
+        let mut edge = EdgeRest::default();
+        assert_eq!(edge.step(Some(900), false, at(0)), None);
+        assert_eq!(edge.step(Some(902), false, at(200)), None, "not for long enough");
+        assert_eq!(edge.step(Some(902), false, at(300)), Some(true));
+        assert_eq!(edge.step(Some(990), true, at(400)), None, "until it leaves");
+        assert_eq!(edge.step(None, false, at(500)), Some(false));
+        // On its way to a tab: still moving, then a click, then staying there to read.
+        assert_eq!(edge.step(Some(900), false, at(600)), None);
+        assert_eq!(edge.step(Some(960), false, at(950)), None);
+        assert_eq!(edge.step(Some(960), true, at(1100)), None);
+        assert_eq!(edge.step(Some(960), false, at(9000)), None);
+        // Away and back: it counts again.
+        assert_eq!(edge.step(None, false, at(9100)), None);
+        assert_eq!(edge.step(Some(960), false, at(9200)), None);
+        assert_eq!(edge.step(Some(960), false, at(9500)), Some(true));
     }
 }

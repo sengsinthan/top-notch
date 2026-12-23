@@ -14,6 +14,8 @@ export const SIZES = {
   expanded: { w: 420, h: 172 },
   /** With the lyrics panel (current and next line) under the track. */
   expandedLyrics: { w: 420, h: 224 },
+  /** With the whole song's lyrics there instead. */
+  expandedFullLyrics: { w: 420, h: 400 },
   expandedIdle: { w: 360, h: 112 },
   /** Header + one row of file tiles (scrolls sideways). */
   shelf: { w: 420, h: 150 },
@@ -23,7 +25,7 @@ export const SIZES = {
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 358, // 3 cards (Notch style) + footer; + DISTANCE_ROW_HEIGHT for Island, + UPDATE_ROW_HEIGHT per update row
-  behaviour: 416, // 3 notch rows + 2 music rows + update checks, with gaps; each row is UPDATE_ROW_HEIGHT
+  behaviour: 470, // 4 notch rows + 2 music rows + update checks, with gaps; each row is UPDATE_ROW_HEIGHT
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
   alerts: 352, // 4 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
   shortcuts: 442, // switch + 7 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
@@ -60,6 +62,8 @@ export interface SizeOptions {
   shortcutWarnRows?: number;
   /** The expanded player shows its lyrics panel. */
   lyrics?: boolean;
+  /** It shows the whole song's lyrics instead. */
+  fullLyrics?: boolean;
   /** Files are being dragged over a shelf that the drag opened from this view. */
   dropFrom?: View | null;
 }
@@ -77,6 +81,7 @@ export function pillSize(
     alertRows = 0,
     shortcutWarnRows = 0,
     lyrics = false,
+    fullLyrics = false,
     dropFrom = null,
   } = options;
   if (view === "shelf") {
@@ -98,7 +103,10 @@ export function pillSize(
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };
   }
   if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
-  if (view === "expanded") return hasMedia ? (lyrics ? SIZES.expandedLyrics : SIZES.expanded) : SIZES.expandedIdle;
+  if (view === "expanded") {
+    if (!hasMedia) return SIZES.expandedIdle;
+    return fullLyrics ? SIZES.expandedFullLyrics : lyrics ? SIZES.expandedLyrics : SIZES.expanded;
+  }
   return hasMedia ? SIZES.compact : SIZES.compactIdle;
 }
 

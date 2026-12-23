@@ -40,6 +40,14 @@ export function parseLrc(lrc: string): LyricLine[] {
     .sort((a, b) => a.timeMs - b.timeMs);
 }
 
+/** Lyrics without times, a line each (empty between verses). */
+export function plainLines(text: string): LyricLine[] {
+  return text
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => ({ timeMs: 0, text: line.trim() }));
+}
+
 /** Index of the line being sung at `positionMs`, or -1 before the first. */
 export function lineIndexAt(lines: LyricLine[], positionMs: number): number {
   let lo = 0;

@@ -5,6 +5,7 @@
 //! messages, rebuilds the state once and emits it only when something visible
 //! changed. A slow fallback tick (5 s) covers apps that don't raise timeline events.
 
+use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -30,6 +31,8 @@ use super::models::*;
 const FALLBACK_TICK: Duration = Duration::from_secs(5);
 const RECONNECT_DELAY: Duration = Duration::from_secs(10);
 const POST_COMMAND_REFRESH: Duration = Duration::from_millis(400);
+/// How long after a player appears its state is checked (see `check_playback`).
+const PLAYBACK_CHECK: Duration = Duration::from_millis(500);
 const ASYNC_TIMEOUT: Duration = Duration::from_secs(3);
 /// A command the worker hasn't got to within this long is dropped: a hung player
 /// can keep it busy, and a click carried out much later would only surprise.
@@ -144,6 +147,7 @@ struct Worker {
     last_state: Option<MediaState>,
     last_artwork_id: Option<String>,
     refresh_at: Option<Instant>,
+    check_at: Option<Instant>,
     // Dirty flags, set while draining a burst of messages.
     sessions_dirty: bool,
     props_dirty: bool,
@@ -189,10 +193,14 @@ fn run(rx: Receiver<Msg>, tx: Sender<Msg>, shared: Arc<Mutex<MediaSnapshot>>, em
         };
         match first {
             None => {
-                // Fallback tick or scheduled post-command refresh.
+                // Fallback tick, or a scheduled refresh or check.
                 w.refresh_at = None;
                 w.state_dirty = true;
                 w.check_connection();
+                if w.check_at.is_some_and(|at| at <= Instant::now()) {
+                    w.check_at = None;
+                    w.check_playback();
+                }
             }
             Some(Msg::Shutdown) => break,
             Some(m) => {
@@ -231,6 +239,7 @@ impl Worker {
             last_state: None,
             last_artwork_id: None,
             refresh_at: None,
+            check_at: None,
             sessions_dirty: true,
             props_dirty: true,
             state_dirty: true,
@@ -283,6 +292,19 @@ impl Worker {
         }
     }
 
+    /// Windows can lose a change that a player makes just as it appears. Here its
+    /// session then keeps the old state until the next change: a song that plays
+    /// shows as paused, and can't be seeked. A manager opened afterwards has it
+    /// right, so if that one says something else, the worker connects again.
+    fn check_playback(&mut self) {
+        let Some((manager, _)) = &self.manager else { return };
+        let Ok(new) = Manager::RequestAsync().and_then(wait) else { return };
+        if playback_by_app(manager) != playback_by_app(&new) {
+            log::info!("a media session was out of date, connecting again");
+            self.disconnect();
+        }
+    }
+
     fn connection_lost(&mut self, e: &windows::core::Error) {
         log::warn!("lost the media session manager, connecting again: {e}");
         self.disconnect();
@@ -306,6 +328,7 @@ impl Worker {
             Msg::SessionsChanged => {
                 self.sessions_dirty = true;
                 self.state_dirty = true;
+                self.check_at = Some(Instant::now() + PLAYBACK_CHECK);
             }
             Msg::CurrentSessionChanged => self.state_dirty = true,
             Msg::PropertiesChanged(id) => {
@@ -355,7 +378,7 @@ impl Worker {
             // Nothing to keep fresh; session events will wake us.
             Duration::from_secs(60)
         };
-        match self.refresh_at {
+        match self.refresh_at.into_iter().chain(self.check_at).min() {
             Some(at) => at.saturating_duration_since(Instant::now()).min(tick),
             None => tick,
         }
@@ -475,29 +498,7 @@ impl Worker {
         state.sessions = sessions;
         state.apps = apps;
 
-        if let Ok(info) = session.GetPlaybackInfo() {
-            state.status = info.PlaybackStatus().map(map_status).unwrap_or(PlaybackStatus::Closed);
-            state.playback_rate = info
-                .PlaybackRate()
-                .and_then(|r| r.Value())
-                .ok()
-                .filter(|r| r.is_finite() && *r > 0.0)
-                .unwrap_or(1.0);
-            if let Ok(c) = info.Controls() {
-                state.controls = ControlSupport {
-                    play: c.IsPlayEnabled().unwrap_or(false),
-                    pause: c.IsPauseEnabled().unwrap_or(false),
-                    toggle: c.IsPlayPauseToggleEnabled().unwrap_or(false),
-                    next: c.IsNextEnabled().unwrap_or(false),
-                    previous: c.IsPreviousEnabled().unwrap_or(false),
-                    seek: c.IsPlaybackPositionEnabled().unwrap_or(false),
-                    shuffle: c.IsShuffleEnabled().unwrap_or(false),
-                    repeat: c.IsRepeatEnabled().unwrap_or(false),
-                };
-            }
-            state.shuffle = info.IsShuffleActive().and_then(|r| r.Value()).ok();
-            state.repeat = info.AutoRepeatMode().and_then(|r| r.Value()).ok().map(map_repeat);
-        }
+        read_playback(&session, &mut state);
         state.timeline = read_timeline(&session, state.status, state.playback_rate);
 
         self.publish(state, false);
@@ -633,6 +634,45 @@ fn map_repeat(m: windows::Media::MediaPlaybackAutoRepeatMode) -> RepeatMode {
         W::List => RepeatMode::List,
         _ => RepeatMode::None,
     }
+}
+
+/// Fills in what the player is doing, and what it can do.
+fn read_playback(session: &Session, state: &mut MediaState) {
+    let Ok(info) = session.GetPlaybackInfo() else { return };
+    state.status = info.PlaybackStatus().map(map_status).unwrap_or(PlaybackStatus::Closed);
+    state.playback_rate = info
+        .PlaybackRate()
+        .and_then(|r| r.Value())
+        .ok()
+        .filter(|r| r.is_finite() && *r > 0.0)
+        .unwrap_or(1.0);
+    if let Ok(c) = info.Controls() {
+        state.controls = ControlSupport {
+            play: c.IsPlayEnabled().unwrap_or(false),
+            pause: c.IsPauseEnabled().unwrap_or(false),
+            toggle: c.IsPlayPauseToggleEnabled().unwrap_or(false),
+            next: c.IsNextEnabled().unwrap_or(false),
+            previous: c.IsPreviousEnabled().unwrap_or(false),
+            seek: c.IsPlaybackPositionEnabled().unwrap_or(false),
+            shuffle: c.IsShuffleEnabled().unwrap_or(false),
+            repeat: c.IsRepeatEnabled().unwrap_or(false),
+        };
+    }
+    state.shuffle = info.IsShuffleActive().and_then(|r| r.Value()).ok();
+    state.repeat = info.AutoRepeatMode().and_then(|r| r.Value()).ok().map(map_repeat);
+}
+
+/// `read_playback` for every session that a manager knows, to compare two managers.
+fn playback_by_app(manager: &Manager) -> HashMap<String, MediaState> {
+    let Ok(list) = manager.GetSessions() else { return HashMap::new() };
+    (0..list.Size().unwrap_or(0))
+        .filter_map(|i| list.GetAt(i).ok())
+        .map(|session| {
+            let mut state = MediaState::empty(true, None);
+            read_playback(&session, &mut state);
+            (session.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default(), state)
+        })
+        .collect()
 }
 
 fn read_properties(session: &Session) -> (Option<TrackInfo>, Option<Artwork>) {
@@ -816,6 +856,17 @@ mod tests {
         // In time: carried out (here there's nothing to control).
         assert!(answer(&mut w, Duration::from_secs(1)).contains("No media session"));
         assert!(w.refresh_at.is_some());
+    }
+
+    #[test]
+    fn a_new_player_is_checked_soon_after() {
+        let mut w = worker();
+        assert!(w.next_timeout() > PLAYBACK_CHECK);
+        assert!(w.handle(Msg::SessionsChanged));
+        assert!(w.next_timeout() <= PLAYBACK_CHECK);
+        // A refresh due sooner still comes first.
+        w.refresh_at = Some(Instant::now());
+        assert_eq!(w.next_timeout(), Duration::ZERO);
     }
 
     #[test]

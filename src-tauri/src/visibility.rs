@@ -6,21 +6,29 @@
 //! games or videos. "Hidden" means parked off-screen (see `window::park`):
 //! the window is never activated, so it can't steal focus from the app the
 //! user is in.
+//!
+//! The UI can also put the pill out of sight in a window that stays: while
+//! nothing plays, or while it would cover the top of another app's window
+//! (`notch://over-window` says when it would).
 
 use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONULL};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible,
-    GA_ROOTOWNER, GWL_STYLE, MONITORINFOF_PRIMARY, WS_CAPTION,
+    GA_ROOTOWNER, GWL_STYLE, MONITORINFOF_PRIMARY, WS_CAPTION, WS_MAXIMIZE, WS_MINIMIZE, WS_THICKFRAME, WS_VISIBLE,
 };
 
+use crate::media::player_window::all_windows;
 use crate::window::{self, main_window};
 
 pub const FULLSCREEN_EVENT: &str = "notch://fullscreen";
+pub const OVER_WINDOW_EVENT: &str = "notch://over-window";
+pub const SHOW_EVENT: &str = "notch://show";
 const FULLSCREEN_POLL: Duration = Duration::from_millis(300);
 
 #[derive(Default)]
@@ -76,6 +84,8 @@ pub fn show<R: Runtime>(app: &AppHandle<R>) {
         s.user_hidden = false;
         s.override_fullscreen = s.fullscreen;
     });
+    // The UI may have put the pill out of sight.
+    let _ = app.emit(SHOW_EVENT, ());
 }
 
 pub fn hide<R: Runtime>(app: &AppHandle<R>) {
@@ -83,13 +93,16 @@ pub fn hide<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
-    if current(app).visible() { hide(app) } else { show(app) }
+    // By what can be seen: a click mustn't hide a pill that is out of sight already.
+    if window::pill_area(app).is_some() { hide(app) } else { show(app) }
 }
 
-/// Watches for full-screen apps in the foreground on the notch's monitor.
+/// Watches for full-screen apps in the foreground on the notch's monitor, and
+/// for windows the pill would cover the top of.
 pub fn watch_fullscreen<R: Runtime>(app: AppHandle<R>) {
     crate::start_thread("fullscreen-watch", move || {
         let mut last = false;
+        let mut last_over = false;
         loop {
             std::thread::sleep(FULLSCREEN_POLL);
             let Some(window) = main_window(&app) else { break };
@@ -106,8 +119,48 @@ pub fn watch_fullscreen<R: Runtime>(app: AppHandle<R>) {
                 });
                 let _ = app.emit(FULLSCREEN_EVENT, fullscreen);
             }
+            // During full screen the answer stays: the app usually goes back to being
+            // the maximised window it was.
+            if !fullscreen {
+                let over = window::collapsed_area(&app).is_some_and(|pill| is_over_a_window(own, pill));
+                if over != last_over {
+                    last_over = over;
+                    let _ = app.emit(OVER_WINDOW_EVENT, over);
+                }
+            }
         }
     });
+}
+
+/// Whether the pill would cover the top of an app's window. That needn't be the
+/// one in front: whatever covers the top of a window there has its own there too.
+fn is_over_a_window(own: HWND, pill: window::MonRect) -> bool {
+    all_windows().into_iter().any(|w| {
+        let style = unsafe { GetWindowLongW(w, GWL_STYLE) } as u32;
+        // The desktop, overlays and the like can't be resized.
+        let is_app = style & (WS_THICKFRAME.0 | WS_MAXIMIZE.0) != 0;
+        let mut rect = RECT::default();
+        is_app
+            && w != own
+            && style & WS_VISIBLE.0 != 0
+            && style & WS_MINIMIZE.0 == 0
+            && unsafe { GetWindowRect(w, &mut rect) }.is_ok()
+            && covers_top(pill, rect_tuple(rect))
+            && !is_cloaked(w)
+    })
+}
+
+/// The pill's lower edge is on the window, and the window's upper edge behind the pill.
+pub(crate) fn covers_top(pill: window::MonRect, win: window::MonRect) -> bool {
+    win.0 < pill.2 && win.2 > pill.0 && win.1 < pill.3 && win.3 > pill.3
+}
+
+/// Windows doesn't draw it although it counts as visible: it's on another virtual
+/// desktop, or its app is suspended.
+fn is_cloaked(hwnd: HWND) -> bool {
+    let mut cloaked = 0u32;
+    let size = size_of::<u32>() as u32;
+    unsafe { DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&raw mut cloaked).cast(), size) }.is_ok() && cloaked != 0
 }
 
 const SHELL_CLASSES: &[&str] = &["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
@@ -199,6 +252,17 @@ mod tests {
         assert!(!is_fullscreen(true, true, MON, MON), "maximized window with title bar");
         assert!(!is_fullscreen(false, false, MON, MON), "full screen on a monitor without the notch");
         assert!(!is_fullscreen(true, false, (0, 0, 1920, 1152), MON), "covers only the work area");
+    }
+
+    #[test]
+    fn finds_windows_whose_top_the_pill_covers() {
+        let pill = (828, 0, 1092, 36);
+        assert!(covers_top(pill, (-8, -8, 1928, 1160)), "maximised");
+        assert!(covers_top(pill, (-7, 0, 967, 1159)), "snapped to the left: its close button is there");
+        assert!(covers_top(pill, (500, 20, 1500, 900)), "moved up there");
+        assert!(!covers_top(pill, (500, 36, 1500, 900)), "just below the pill");
+        assert!(!covers_top(pill, (-7, 0, 647, 1159)), "snapped to the left third");
+        assert!(!covers_top(pill, (-8, -1208, 1928, 8)), "maximised on the monitor above");
     }
 
     #[test]

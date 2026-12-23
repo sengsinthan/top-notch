@@ -59,7 +59,7 @@ them later.
 
 <p align="center">
   <img src="doc/screenshots/settings-general.png" alt="Settings, General tab: style, display, theme, accent colour and launch at startup" width="32%">
-  <img src="doc/screenshots/settings-behaviour.png" alt="Settings, Behaviour tab in the Light theme: expand on hover, collapse when the pointer leaves, hide when nothing is playing, pause when headphones disconnect, pause during calls, and automatic update checks" width="32%">
+  <img src="doc/screenshots/settings-behaviour.png" alt="Settings, Behaviour tab in the Light theme: expand on hover, collapse when the pointer leaves, hide when nothing is playing, hide over maximised windows, pause when headphones disconnect, pause during calls, and automatic update checks" width="32%">
   <img src="doc/screenshots/settings-shortcuts.png" alt="Settings, Shortcuts tab: a key combination for each action, such as Ctrl Alt Space for play and pause" width="32%">
 </p>
 
@@ -73,7 +73,7 @@ them later.
 | Seek | Click or drag the progress bar; ←/→ seek 5 s when it is focused |
 | Waveform | The bars follow the player's real loudness, rippling out from the middle on each beat. They adjust to each track's loudness; if the player's audio can't be found they show a simple animation |
 | Shuffle / repeat | Either side of the playback buttons in the expanded notch (shuffle left, repeat right); white with a dot when on. Repeat cycles off → all → this track. Shown only when the player supports them |
-| Lyrics | Synced lyrics from [LRCLIB](https://lrclib.net) appear under the track in the expanded notch, the line being sung and the next one. The speech-bubble button (bottom right) shows or hides them; it is dimmed when the song has no synced lyrics. Settings → Players → *Lyrics in the collapsed notch* shows the current line in the pill instead of the title. Settings → Players → *Lyrics* turns lookups off (only the title and artist are sent, see [Privacy](#privacy)) |
+| Lyrics | Lyrics from [LRCLIB](https://lrclib.net) appear under the track in the expanded notch, the line being sung and the next one. Click them to see the whole song: it follows along, the mouse wheel scrolls it, and clicking a line plays from there. Esc or the speech-bubble button (bottom right) closes it. That button also shows or hides the two lines, and is dimmed when no lyrics were found. For some songs there are only lyrics without times: the button opens those too, to scroll by hand. Settings → Players → *Lyrics in the collapsed notch* shows the current line in the pill instead of the title. Settings → Players → *Lyrics* turns lookups off (only the title and artist are sent, see [Privacy](#privacy)) |
 | Players | Settings → Players lists every app that is playing or has played before (most recent 12), under the lyrics settings. Turn one off to leave it out of the notch entirely: it is never shown, followed or controlled, and the notch follows another player instead. *Forget* removes a closed player from the list |
 | Switch player | When several apps are playing, click the player name (bottom left) to cycle through them; after the last one it returns to following Windows' current session |
 | Open the player | Click the artwork in the expanded notch to bring the player's window to the front. In a browser, that's the window, not the tab |
@@ -90,9 +90,10 @@ them later.
 | File shelf | Drag files or folders from Explorer (or anywhere) onto the notch: it opens as a shelf and keeps them there, across restarts, until you need them. Drag a file off the shelf into any folder, email, chat or browser (*Drag all* takes every file at once); like dragging from Explorer, that moves it within a drive and copies it to another. Double-click opens a file, right-click shows it in its folder, × takes it off the shelf (the file itself is kept), *Clear* empties it. The shelf holds references, not copies: files moved or deleted elsewhere drop off, while files on a drive that isn't connected stay for when it's back. While it holds files, a tray icon shows on the collapsed notch and a shelf button (with the count) in the expanded one |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
+| Maximised windows | Settings → Behaviour → *Hide over maximised windows* (off at first): the notch slides away while it would cover the top of a window, where title bars, tabs and search boxes are. That is usually a maximised window, or one snapped to a side. To see it, rest the pointer at the top of the screen, in the middle, for a moment; it goes again when you move away. The shortcut (Ctrl+Alt+N) and the tray icon bring it back too, and pop-ups (a new song, the volume) still show for a moment |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Themes | Settings → General → **Theme**: **Black** (the default), **Glass** (see-through: the desktop shows through the pill) or **Light**. **Accent** colours the progress bar, waveform, volume bar and every control that is on (switches, shuffle and repeat, lyrics, the sleep timer): **Artwork** (taken from the song playing, and shown in its swatch), **None** (the theme's own colour), or blue, purple, pink, red, orange or green. Each is tuned to read on both dark and light |
-| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing, pause when headphones disconnect or during calls, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
+| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing or over maximised windows, pause when headphones disconnect or during calls, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
@@ -166,6 +167,7 @@ src/                         React UI
     VolumeHud.tsx            volume display while scrolling over the notch, and the other pop-ups
     PrivacyIndicator.tsx     microphone/camera dot and the muted microphone
     Lyrics.tsx               lyrics panel (expanded) and its button
+    FullLyrics.tsx           the whole song's lyrics: follows along, click a line to play from there
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
   hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
@@ -175,6 +177,7 @@ src/                         React UI
                              usePrivacy (microphone mute, apps using the microphone and camera),
                              useSleepTimer (fade out and pause),
                              useAutoPause (pause when headphones disconnect and during calls),
+                             useTuckedAway (out of the way of maximised windows),
                              useLyrics (lookup on track change, current line),
                              usePlayers (ignored players to Rust, remembered players),
                              useShelf (shelf items from Rust, opening the shelf while files are dragged over)
@@ -197,8 +200,9 @@ src-tauri/src/
   media/volume.rs            per-app volume (Core Audio sessions matched to the player)
   media/player_window.rs     finds the player's window and brings it to the front
   media/meter.rs             the player's loudness, for the waveform
-  window.rs                  top-centre placement, click-through hit-testing, display-change handling
-  visibility.rs              when the notch is shown: user hide, full-screen detection
+  window.rs                  top-centre placement, click-through hit-testing, display-change handling,
+                             the pointer resting at the top of the screen
+  visibility.rs              when the notch is shown: user hide, full-screen detection, windows it would cover the top of
   hotkeys.rs                 system-wide shortcuts (bindings from the UI), forwarded to it
   system_volume.rs           default output device volume/mute and microphone mute watcher (Core Audio callbacks),
                              mute / unmute every microphone, headphones disconnecting
@@ -229,6 +233,9 @@ API (via the `windows` crate) — the same source the Windows volume flyout uses
   locally, so there is no per-second IPC. A 5 s fallback refresh catches apps
   that don't raise timeline events, and the corrected position is only pushed
   when it drifts by more than 1.5 s.
+* Windows can lose a change that a player makes just as its session appears. So
+  half a second later its state is compared with what a newly opened manager
+  says, and if they differ, the worker connects again.
 * Artwork is read once per track, base64-encoded and sent separately
   (`media://artwork`) so state updates stay small.
 * All async WinRT calls have a 3 s timeout so a hung player can't freeze the
@@ -324,6 +331,15 @@ other monitors are ignored.
 With *Hide when nothing is playing*, the pill animates away after playback has
 been stopped or paused for 30 s (immediately when no player is open) and the
 whole window becomes click-through; it returns as soon as playback starts.
+
+With *Hide over maximised windows*, the same watcher looks for windows whose
+upper edge is behind the collapsed pill. They have to be visible, resizable or
+maximised (the desktop and most overlays aren't), and not cloaked, as windows on
+other virtual desktops are. It doesn't matter which one is in front: whatever
+covers the top of a window there has its own there too. The UI slides the pill
+up and drops its content, so nothing in it keeps working out of sight. The
+cursor watcher calls it back once the pointer has stayed at the top of the
+screen for 300 ms without a click, as a browser's tabs are up there too.
 
 ### Window behaviour
 

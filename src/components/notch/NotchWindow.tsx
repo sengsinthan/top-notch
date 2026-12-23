@@ -27,6 +27,7 @@ import { usePrivacy } from "../../hooks/usePrivacy";
 import { usePrivacyStore } from "../../stores/privacyStore";
 import { useSleepTimer } from "../../hooks/useSleepTimer";
 import { useAutoPause } from "../../hooks/useAutoPause";
+import { useAskedFor, useTuckedAway } from "../../hooks/useTuckedAway";
 import { useShelf } from "../../hooks/useShelf";
 import { useShelfStore } from "../../stores/shelfStore";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
@@ -36,10 +37,11 @@ import { STEP, useVolumeStore, wheelStep } from "../../stores/volumeStore";
 import { useUiStore } from "../../stores/uiStore";
 import { CompactView } from "./CompactView";
 import { ExpandedView } from "./ExpandedView";
+import { useFullLyricsShown } from "./FullLyrics";
 import { IdleView } from "./IdleView";
 import { useLyricsPanelShown } from "./Lyrics";
 import { PeekView } from "./PeekView";
-import { EASE_OUT, hitRect, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
+import { EASE_OUT, hitRect, MARGIN_BOTTOM, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
 import { SettingsView } from "./SettingsView";
 import { ShelfView } from "./ShelfView";
 import { VolumeHud } from "./VolumeHud";
@@ -87,13 +89,16 @@ export function NotchWindow() {
   const lockHud = useLockKeyStore((s) => s.visible);
   const batteryHud = useSystemStatusStore((s) => s.battery !== null);
   const privacyHud = usePrivacyStore((s) => s.micAlert !== null || s.started !== null);
-  const hudShowing = systemHud || playerHud || lockHud || batteryHud || privacyHud;
+  // So does asking for it: tray → Show, or starting Top Notch again.
+  const asked = useAskedFor();
+  const hudShowing = systemHud || playerHud || lockHud || batteryHud || privacyHud || asked;
 
   const gap = topGap(settings.style, settings.topOffset);
   const settingsTab = useUiStore((s) => s.settingsTab);
   const updateRow = useUpdateStore((s) => showsUpdateRow(s.status));
   const whatsNewRow = useWhatsNewVersion() !== null;
   const lyricsPanel = useLyricsPanelShown();
+  const fullLyrics = useFullLyricsShown();
   const playerRows = usePlayerRows().length;
   const hasBattery = useSystemStatusStore((s) => s.hasBattery);
   const alertRows = Number(hasBattery) + Number(settings.dndMode === "scheduled");
@@ -109,6 +114,7 @@ export function NotchWindow() {
     alertRows,
     shortcutWarnRows,
     lyrics: lyricsPanel,
+    fullLyrics,
     dropFrom,
   });
   // "Hide when nothing is playing": after playback has been stopped or paused for
@@ -124,8 +130,16 @@ export function NotchWindow() {
     return () => window.clearTimeout(t);
   }, [notPlaying, hasMedia]);
   const idleHidden = settings.hideWhenIdle && idleLong && (view === "compact" || view === "peek") && !hudShowing;
+  // "Hide over maximised windows": the same, sliding up out of the way.
+  const tucked = useTuckedAway(pillSize("compact", hasMedia), gap, hovered || view !== "compact" || hudShowing);
+  const hidden = idleHidden || tucked;
+  // Out of sight, the content goes too, so that nothing in it keeps working.
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (!hidden) setGone(false);
+  }, [hidden]);
   // Follow the player's loudness only while its waveform can be seen.
-  useAudioMeter(isPlaying && hasMedia && !idleHidden && view !== "settings" ? sessionId : null);
+  useAudioMeter(isPlaying && hasMedia && !hidden && view !== "settings" ? sessionId : null);
 
   // Declared before the size effect so the monitor is set before the first placement.
   useEffect(() => {
@@ -148,15 +162,15 @@ export function NotchWindow() {
   // the old and the new size; once settled, exactly the new size.
   const settled = useRef<Size>(size);
   useEffect(() => {
-    if (idleHidden) return setHitRect(0, 0, 0, 0);
+    if (hidden) return setHitRect(0, 0, 0, 0);
     const prev = settled.current;
     const union = { w: Math.max(prev.w, size.w), h: Math.max(prev.h, size.h) };
     const r = hitRect(union, gap);
     setHitRect(r.x, r.y, r.w, r.h);
-  }, [size.w, size.h, gap, idleHidden]);
+  }, [size.w, size.h, gap, hidden]);
   const onSettled = () => {
     settled.current = size;
-    if (idleHidden) return;
+    if (hidden) return setGone(true);
     const r = hitRect(size, gap);
     setHitRect(r.x, r.y, r.w, r.h);
   };
@@ -185,11 +199,13 @@ export function NotchWindow() {
   useEffect(() => {
     const off = onHover((inside) => {
       window.clearTimeout(timer.current);
-      const { view: v, settings: s, setView: set, setHovered } = useUiStore.getState();
+      const { view: v, settings: s, fullLyrics: full, setView: set, setHovered } = useUiStore.getState();
+      // The whole song's lyrics are for reading along, wherever the pointer is.
+      const reading = v === "expanded" && full && s.lyrics && useMediaStore.getState().state.sessionId !== null;
       setHovered(inside);
       if (inside && v === "compact" && s.expandOnHover) {
         timer.current = window.setTimeout(() => set("expanded"), HOVER_EXPAND_MS);
-      } else if (!inside && (v === "expanded" || v === "shelf") && s.autoCollapse) {
+      } else if (!inside && (v === "expanded" || v === "shelf") && s.autoCollapse && !reading) {
         timer.current = window.setTimeout(() => set("compact"), AUTO_COLLAPSE_MS);
       }
     });
@@ -208,7 +224,7 @@ export function NotchWindow() {
   };
 
   // Scroll over the notch: the player's own volume (not the system volume).
-  const canVolume = hasMedia && sessionId !== null && view !== "settings" && view !== "shelf" && !idleHidden;
+  const canVolume = hasMedia && sessionId !== null && view !== "settings" && view !== "shelf" && !hidden;
   const onWheel = (e: WheelEvent) => {
     if (!canVolume || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const delta = wheelStep(e.deltaY, e.deltaMode);
@@ -219,7 +235,11 @@ export function NotchWindow() {
     const onControl = (e.target as HTMLElement).closest("button, input, [role=slider]");
     if (e.key === "Escape") {
       e.preventDefault();
-      setView(view === "settings" ? "expanded" : "compact");
+      if (view === "expanded" && fullLyrics) {
+        useUiStore.getState().setFullLyrics(false);
+        // What had the focus is gone: the next key must still reach the notch.
+        (e.currentTarget as HTMLElement).focus();
+      } else setView(view === "settings" ? "expanded" : "compact");
     } else if ((e.key === "Enter" || e.key === " ") && !onControl) {
       e.preventDefault();
       if (view === "compact" || view === "peek") setView("expanded");
@@ -251,14 +271,15 @@ export function NotchWindow() {
         tabIndex={0}
         aria-label={label}
         aria-expanded={!compact}
-        aria-hidden={idleHidden || undefined}
-        style={{ pointerEvents: idleHidden ? "none" : undefined }}
+        aria-hidden={hidden || undefined}
+        style={{ pointerEvents: hidden ? "none" : undefined }}
         initial={false}
         animate={{
           width: size.w,
           height: size.h,
           scale: idleHidden ? 0.6 : view === "compact" && hovered ? 1.035 : 1,
-          opacity: idleHidden ? 0 : 1,
+          y: tucked ? -(gap + size.h + MARGIN_BOTTOM) : 0,
+          opacity: hidden ? 0 : 1,
           ...radii(view, size, settings.style),
         }}
         transition={{
@@ -272,24 +293,26 @@ export function NotchWindow() {
         onKeyDown={onKeyDown}
         onWheel={onWheel}
       >
-        <AnimatePresence initial={false}>
-          <NotchContent key={contentKey} w={size.w} h={size.h}>
-            {view === "settings" ? (
-              <SettingsView />
-            ) : view === "shelf" ? (
-              <ShelfView />
-            ) : !hasMedia ? (
-              <IdleView expanded={view === "expanded"} />
-            ) : view === "expanded" ? (
-              <ExpandedView artwork={artwork} accent={accent} />
-            ) : view === "peek" ? (
-              <PeekView artwork={artwork} accent={accent} />
-            ) : (
-              <CompactView artwork={artwork} accent={accent} />
-            )}
-          </NotchContent>
-        </AnimatePresence>
-        {view !== "settings" && view !== "shelf" && !idleHidden && <VolumeHud full={compact} accent={accent} player={canVolume} />}
+        {!(hidden && gone) && (
+          <AnimatePresence initial={false}>
+            <NotchContent key={contentKey} w={size.w} h={size.h}>
+              {view === "settings" ? (
+                <SettingsView />
+              ) : view === "shelf" ? (
+                <ShelfView />
+              ) : !hasMedia ? (
+                <IdleView expanded={view === "expanded"} />
+              ) : view === "expanded" ? (
+                <ExpandedView artwork={artwork} accent={accent} />
+              ) : view === "peek" ? (
+                <PeekView artwork={artwork} accent={accent} />
+              ) : (
+                <CompactView artwork={artwork} accent={accent} />
+              )}
+            </NotchContent>
+          </AnimatePresence>
+        )}
+        {view !== "settings" && view !== "shelf" && !hidden && <VolumeHud full={compact} accent={accent} player={canVolume} />}
       </motion.div>
     </div>
   );

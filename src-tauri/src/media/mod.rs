@@ -4,7 +4,7 @@
 pub mod controls;
 pub mod meter;
 pub mod models;
-mod player_window;
+pub(crate) mod player_window;
 pub mod session;
 pub mod volume;
 

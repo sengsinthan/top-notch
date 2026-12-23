@@ -20,12 +20,16 @@ const LINE_MOTION = {
   transition: { duration: 0.35, ease: EASE_OUT },
 } as const;
 
-/** The line being sung, large, and the next one, dimmed; they slide up as the song moves on. */
+/**
+ * The line being sung, large, and the next one, dimmed; they slide up as the song
+ * moves on. A click opens the whole song.
+ */
 export function LyricsPanel({ lines }: { lines: LyricLine[] }) {
   const { index, current, next } = useLyricLine(lines);
+  const setFullLyrics = useUiStore((s) => s.setFullLyrics);
   return (
-    <div className="lyrics-panel" aria-live="polite" aria-atomic="true">
-      <div className="relative h-5 overflow-hidden">
+    <button type="button" className="lyrics-panel" title="Show all the lyrics" onClick={() => setFullLyrics(true)}>
+      <div className="relative h-5 overflow-hidden" aria-live="polite" aria-atomic="true">
         <AnimatePresence initial={false} mode="popLayout">
           <motion.div key={index} className="lyrics-current" {...LINE_MOTION}>
             {current || <BreakDots />}
@@ -39,12 +43,12 @@ export function LyricsPanel({ lines }: { lines: LyricLine[] }) {
           </motion.div>
         </AnimatePresence>
       </div>
-    </div>
+    </button>
   );
 }
 
 /** Shown during an instrumental break or before the first line. */
-function BreakDots() {
+export function BreakDots() {
   return (
     <span className="lyrics-break" aria-label="Instrumental">
       <span />
@@ -54,6 +58,7 @@ function BreakDots() {
   );
 }
 
+/** What the lyrics button does, or why there are no lyrics. */
 export function lyricsButtonTitle(status: LyricsStatus, shown: boolean): string {
   switch (status) {
     case "loading":
@@ -61,7 +66,7 @@ export function lyricsButtonTitle(status: LyricsStatus, shown: boolean): string 
     case "synced":
       return shown ? "Hide lyrics" : "Show lyrics";
     case "unsynced":
-      return "Only unsynced lyrics were found for this song";
+      return "Show lyrics (not timed to the song)";
     case "instrumental":
       return "This song is instrumental";
     case "error":
@@ -71,30 +76,39 @@ export function lyricsButtonTitle(status: LyricsStatus, shown: boolean): string 
   }
 }
 
-/** Toggles the lyrics panel; dimmed when this song has no synced lyrics. Hidden while lyrics are off. */
+/**
+ * Closes the whole song's lyrics, or else toggles the lyrics panel. Lyrics without
+ * times have no panel: there it opens them all. Dimmed when this song has none.
+ * Hidden while lyrics are off.
+ */
 export function LyricsButton() {
   const enabled = useUiStore((s) => s.settings.lyrics);
   const panel = useUiStore((s) => s.settings.lyricsPanel);
   const update = useUiStore((s) => s.updateSettings);
+  const full = useUiStore((s) => s.fullLyrics);
+  const setFullLyrics = useUiStore((s) => s.setFullLyrics);
   const status = useLyricsStore((s) => s.status);
   if (!enabled) return null;
 
-  const available = status === "synced";
-  const title = lyricsButtonTitle(status, panel);
+  const untimed = status === "unsynced";
+  const available = full || untimed || status === "synced";
+  const on = full || (panel && status === "synced");
+  const title = full ? "Close the full lyrics" : lyricsButtonTitle(status, panel);
   return (
     <motion.button
       type="button"
       className="icon-button lyrics-button"
-      data-on={panel && available}
+      data-on={on}
       data-unavailable={!available}
       data-loading={status === "loading"}
-      aria-pressed={panel}
+      aria-pressed={on}
       aria-label={available ? title : `Lyrics. ${title}`}
       title={title}
       whileTap={{ scale: 0.88 }}
       onClick={(e) => {
         e.stopPropagation();
-        update({ lyricsPanel: !panel });
+        if (full || untimed) setFullLyrics(!full);
+        else update({ lyricsPanel: !panel });
       }}
     >
       <LyricsIcon size={16} />

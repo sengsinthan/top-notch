@@ -5,8 +5,8 @@ import { useSyncedLines } from "../../stores/lyricsStore";
 import { useShelfStore } from "../../stores/shelfStore";
 import { useUiStore } from "../../stores/uiStore";
 import { AlbumArtwork } from "./AlbumArtwork";
+import { FullLyrics, useFullLyricsShown } from "./FullLyrics";
 import { LyricsButton, LyricsPanel, useLyricsPanelShown } from "./Lyrics";
-
 import { RepeatButton, ShuffleButton } from "./ModeButtons";
 import { MicMutedBadge, PrivacyDot } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
@@ -31,6 +31,7 @@ export function ExpandedView({ artwork, accent }: Props) {
 
   const lyrics = useSyncedLines();
   const showLyrics = useLyricsPanelShown();
+  const fullLyrics = useFullLyricsShown();
   // Shelf, lyrics and gear all showing: at full size they'd reach under Repeat.
   const shelfButton = useShelfStore((s) => s.items.length > 0);
   const lyricsButton = useUiStore((s) => s.settings.lyrics);
@@ -58,11 +59,11 @@ export function ExpandedView({ artwork, accent }: Props) {
         </div>
       </div>
 
-      {showLyrics && lyrics && <LyricsPanel lines={lyrics} />}
+      {fullLyrics ? <FullLyrics /> : showLyrics && lyrics && <LyricsPanel lines={lyrics} />}
 
       {/* Fixed 16 px (its text line is 16.5) so the row below sits on whole pixels. */}
       {/* With lyrics, 2 px of this gap moves above the lyrics so they sit midway. */}
-      <div className={`${showLyrics && lyrics ? "mt-3" : "mt-3.5"} h-4`}>
+      <div className={`${fullLyrics || (showLyrics && lyrics) ? "mt-3" : "mt-3.5"} h-4`}>
         <ProgressBar
           positionMs={positionMs}
           durationMs={durationMs}
