@@ -73,6 +73,7 @@ pub enum Permission {
 enum Place {
     Icon,
     Button,
+    Widget,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -214,6 +215,9 @@ fn parse_manifest(bytes: &[u8], app_version: &str) -> Result<Manifest, String> {
         if !path {
             return Err(format!("{MANIFEST}: \"icon\" must be an SVG path (what goes in d=\"…\"), in a 24 × 24 box"));
         }
+    }
+    if m.places.contains(&Place::Widget) && m.places.contains(&Place::Button) {
+        return Err(format!("{MANIFEST}: \"places\": a widget comes with a button that opens it, so it can't have \"button\" too"));
     }
     if m.settings.len() > 20 {
         return Err(format!("{MANIFEST}: more than 20 settings"));
@@ -910,6 +914,8 @@ mod tests {
         assert!(error(json!({ "apiVersion": "1" })).contains("apiVersion"));
         assert!(error(json!({ "permisions": [] })).contains("permisions"));
         assert!(error(json!({ "permissions": ["files.read"] })).contains("files.read"));
+        assert!(parse_manifest(&with_fields(json!({ "places": ["widget", "icon"] })), APP).is_ok());
+        assert!(error(json!({ "places": ["widget", "button"] })).contains("comes with a button"));
         assert!(error(json!({ "id": "../../evil.x" })).contains("\"id\""));
         assert!(error(json!({ "version": "1.0" })).contains("\"version\""));
         assert!(error(json!({ "name": " " })).contains("empty"));

@@ -48,6 +48,12 @@ describe("settings size", () => {
     expect(pillSize("compact", true, "general", { lyrics: true })).toEqual(SIZES.compact);
   });
 
+  it("a plugin's widget has the player's size, whatever the music does", () => {
+    expect(pillSize("expanded", true, "general", { widget: true, lyrics: true, fullLyrics: true })).toEqual(SIZES.expanded);
+    expect(pillSize("expanded", false, "general", { widget: true })).toEqual(SIZES.expanded);
+    expect(pillSize("compact", false, "general", { widget: true })).toEqual(SIZES.compactIdle);
+  });
+
   it("the whole song's lyrics take the panel's place", () => {
     const full = { lyrics: true, fullLyrics: true };
     expect(pillSize("expanded", true, "general", full)).toEqual(SIZES.expandedFullLyrics);

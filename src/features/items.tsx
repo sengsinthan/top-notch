@@ -38,21 +38,26 @@ function DndMoon() {
 
 const usePlugin = (id: string) => usePluginStore((s) => s.active.find((p) => p.id === id));
 
+/** Opens the plugin's widget; without one, what a click does is up to the plugin. */
 function PluginButton({ id }: { id: string }) {
   const plugin = usePlugin(id);
+  const setWidget = useUiStore((s) => s.setWidget);
   if (!plugin) return null;
-  const label = plugin.button.label || plugin.name;
+  const { widget } = plugin;
+  const label = (!widget && plugin.button.label) || plugin.name;
+  const on = widget ? widget.active : plugin.button.on;
   return (
     <button
       type="button"
       className="icon-button"
       aria-label={label}
       title={label}
-      aria-pressed={plugin.button.on}
-      style={plugin.button.on ? { color: "var(--accent-ui)" } : undefined}
+      aria-pressed={widget ? undefined : on}
+      style={on ? { color: "var(--accent-ui)" } : undefined}
       onClick={(e) => {
         e.stopPropagation();
-        pressPlugin(id);
+        if (widget) setWidget(id);
+        else pressPlugin(id);
       }}
     >
       <PluginIcon path={plugin.path} size={16} />
@@ -90,7 +95,7 @@ function pluginItem({ id, name, path }: ActivePlugin, kind: ItemKind): NotchItem
 export function useItems(kind: ItemKind): NotchItem[] {
   const place = kind === "buttons" ? "button" : "icon";
   const fromPlugins = usePluginStore((s) => s.active)
-    .filter((p) => p.places.includes(place))
+    .filter((p) => p.places.includes(place) || (kind === "buttons" && p.widget))
     .map((p) => pluginItem(p, kind));
   if (kind === "buttons") {
     return [
@@ -107,14 +112,14 @@ export function useItems(kind: ItemKind): NotchItem[] {
   ];
 }
 
-/** The ones to show, as the user arranged them. The buttons can be dragged into another order right there. */
-export function Items({ kind }: { kind: ItemKind }) {
+/** The ones to show, as the user arranged them, except `without`. The buttons can be dragged into another order right there. */
+export function Items({ kind, without = [] }: { kind: ItemKind; without?: string[] }) {
   const items = useItems(kind);
   const arrangement = useUiStore((s) => s.settings[kind]);
   const update = useUiStore((s) => s.updateSettings);
   const order = ordered(items.map((i) => i.id), arrangement);
   return order
-    .filter((id) => !arrangement.hidden.includes(id))
+    .filter((id) => !arrangement.hidden.includes(id) && !without.includes(id))
     .map((id) => {
       const { Component } = items.find((i) => i.id === id)!;
       if (kind === "icons") return <Component key={id} />;

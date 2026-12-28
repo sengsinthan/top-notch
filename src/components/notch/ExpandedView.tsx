@@ -1,5 +1,4 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Items } from "../../features/items";
 import { usePlayback } from "../../hooks/usePlayback";
 import { useMediaStore } from "../../stores/mediaStore";
 import { useSyncedLines } from "../../stores/lyricsStore";
@@ -8,18 +7,19 @@ import { FullLyrics, useFullLyricsShown } from "./FullLyrics";
 import { LyricsPanel, useLyricsPanelShown } from "./Lyrics";
 import { RepeatButton, ShuffleButton } from "./ModeButtons";
 import { MicMutedBadge, PrivacyDot } from "./PrivacyIndicator";
-import { SettingsButton } from "./SettingsButton";
 import { SleepButton } from "./SleepButton";
 import { PlaybackControls } from "./PlaybackControls";
 import { ProgressBar } from "./ProgressBar";
 import { TrackInformation } from "./TrackInformation";
 import { Waveform } from "./Waveform";
+import { WidgetFrame } from "./WidgetFrame";
 
 interface Props {
   artwork: string | null;
   accent: string | null;
 }
 
+/** The music's widget. */
 export function ExpandedView({ artwork, accent }: Props) {
   const state = useMediaStore((s) => s.state);
   const send = useMediaStore((s) => s.send);
@@ -36,52 +36,48 @@ export function ExpandedView({ artwork, accent }: Props) {
   const skip = (ms: number) => send({ type: "seek", positionMs: Math.min(Math.max(0, positionMs + ms), durationMs) });
 
   return (
-    <div className="flex h-full w-full flex-col px-[18px] pb-3 pt-4">
-      <div className="flex h-16 items-center gap-3.5">
-        <button type="button" className="artwork-button" aria-label={openLabel} title={openLabel} onClick={openPlayer}>
-          <AlbumArtwork src={artwork} size={64} radius={14} dimmed={!isPlaying} loading={state.status === "changing"} />
-        </button>
-        <TrackInformation track={state.track} appName={state.appName} active />
-        {/* Waveform at the top (the mic/camera indicators beside it), sleep timer at the bottom of the header's right edge. */}
-        <div className="flex h-16 min-w-7 shrink-0 flex-col items-end justify-between pb-0.5 pt-1.5">
-          <div className="flex items-center gap-2">
-            <MicMutedBadge />
-            <PrivacyDot />
-            <Waveform playing={isPlaying} color={accent} height={16} />
+    <>
+      <WidgetFrame
+        left={<SessionChip />}
+        controls={
+          <>
+            <ShuffleButton supported={state.controls.shuffle} on={state.shuffle} onCommand={send} />
+            <PlaybackControls playing={isPlaying} controls={state.controls} onSkip={canSkip ? skip : undefined} onCommand={send} />
+            <RepeatButton supported={state.controls.repeat} mode={state.repeat} onCommand={send} />
+          </>
+        }
+      >
+        <div className="flex h-16 items-center gap-3.5">
+          <button type="button" className="artwork-button" aria-label={openLabel} title={openLabel} onClick={openPlayer}>
+            <AlbumArtwork src={artwork} size={64} radius={14} dimmed={!isPlaying} loading={state.status === "changing"} />
+          </button>
+          <TrackInformation track={state.track} appName={state.appName} active />
+          {/* Waveform at the top (the mic/camera indicators beside it), sleep timer at the bottom of the header's right edge. */}
+          <div className="flex h-16 min-w-7 shrink-0 flex-col items-end justify-between pb-0.5 pt-1.5">
+            <div className="flex items-center gap-2">
+              <MicMutedBadge />
+              <PrivacyDot />
+              <Waveform playing={isPlaying} color={accent} height={16} />
+            </div>
+            <SleepButton />
           </div>
-          <SleepButton />
         </div>
-      </div>
 
-      {fullLyrics ? <FullLyrics /> : showLyrics && lyrics && <LyricsPanel lines={lyrics} />}
+        {fullLyrics ? <FullLyrics /> : showLyrics && lyrics && <LyricsPanel lines={lyrics} />}
 
-      {/* Fixed 16 px (its text line is 16.5) so the row below sits on whole pixels. */}
-      {/* With lyrics, 2 px of this gap moves above the lyrics so they sit midway. */}
-      <div className={`${fullLyrics || (showLyrics && lyrics) ? "mt-3" : "mt-3.5"} h-4`}>
-        <ProgressBar
-          positionMs={positionMs}
-          durationMs={durationMs}
-          hasTimeline={hasTimeline}
-          seekable={state.controls.seek}
-          accent={accent}
-          onSeek={(ms) => send({ type: "seek", positionMs: ms })}
-        />
-      </div>
-
-      <div className="relative mt-1.5 flex flex-1 items-center justify-center">
-        <div className="absolute left-0 flex items-center">
-          <SessionChip />
+        {/* Fixed 16 px (its text line is 16.5) so the row below sits on whole pixels. */}
+        {/* With lyrics, 2 px of this gap moves above the lyrics so they sit midway. */}
+        <div className={`${fullLyrics || (showLyrics && lyrics) ? "mt-3" : "mt-3.5"} h-4`}>
+          <ProgressBar
+            positionMs={positionMs}
+            durationMs={durationMs}
+            hasTimeline={hasTimeline}
+            seekable={state.controls.seek}
+            accent={accent}
+            onSeek={(ms) => send({ type: "seek", positionMs: ms })}
+          />
         </div>
-        <div className="flex items-center gap-2">
-          <ShuffleButton supported={state.controls.shuffle} on={state.shuffle} onCommand={send} />
-          <PlaybackControls playing={isPlaying} controls={state.controls} onSkip={canSkip ? skip : undefined} onCommand={send} />
-          <RepeatButton supported={state.controls.repeat} mode={state.repeat} onCommand={send} />
-        </div>
-        <div className="icon-group absolute right-0 flex items-center">
-          <Items kind="buttons" />
-          <SettingsButton className="" />
-        </div>
-      </div>
+      </WidgetFrame>
 
       <AnimatePresence>
         {commandError && (
@@ -96,7 +92,7 @@ export function ExpandedView({ artwork, accent }: Props) {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }
 

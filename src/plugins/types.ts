@@ -2,7 +2,7 @@
 
 export type Permission = "media.read" | "media.control" | "battery.read" | "popup";
 /** Where a plugin may show something, besides pop-ups. */
-export type Place = "icon" | "button";
+export type Place = "icon" | "button" | "widget";
 
 export type SettingValue = boolean | number | string;
 interface SettingBase {

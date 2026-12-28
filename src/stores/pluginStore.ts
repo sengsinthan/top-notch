@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { PluginButtonState, PluginIconState, PluginPopup } from "../plugins/messages";
+import type { PluginButtonState, PluginIconState, PluginPopup, PluginWidgetState } from "../plugins/messages";
 import type { Place } from "../plugins/types";
 
 /** A running plugin, as far as the notch shows it. */
@@ -11,13 +11,15 @@ export interface ActivePlugin {
   places: Place[];
   icon: PluginIconState | null;
   button: PluginButtonState;
+  /** null when it has none. */
+  widget: PluginWidgetState | null;
 }
 
 interface PluginStore {
   active: ActivePlugin[];
   popup: (PluginPopup & { id: string }) | null;
   add(plugin: ActivePlugin): void;
-  patch(id: string, patch: Partial<Pick<ActivePlugin, "icon" | "button">>): void;
+  patch(id: string, patch: Partial<Pick<ActivePlugin, "icon" | "button" | "widget">>): void;
   remove(id: string): void;
   show(id: string, popup: PluginPopup): void;
 }

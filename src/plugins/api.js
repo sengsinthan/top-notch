@@ -22,7 +22,7 @@
     const { type, value } = JSON.parse(e.data);
     if (type === "ping") return post({ type: "pong" });
     if (type === "settings") settings = Object.freeze(value);
-    else if (type !== "button") latest.set(type, value);
+    else if (type !== "button" && type !== "control") latest.set(type, value);
     for (const cb of listeners.get(type) ?? []) call(cb, type === "settings" ? settings : value);
   });
   self.addEventListener("error", (e) => {
@@ -47,6 +47,7 @@
     popup: (popup) => post({ type: "popup", popup }),
     icon: (icon) => post({ type: "icon", icon }),
     button: (button) => post({ type: "button", button }),
+    widget: (widget) => post({ type: "widget", widget }),
     save: (value) => post({ type: "save", value }),
     log: (...args) => post({ type: "log", text: args.map(text).join(" ") }),
   };

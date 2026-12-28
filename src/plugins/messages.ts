@@ -17,6 +17,34 @@ export interface PluginButtonState {
   label: string;
   on: boolean;
 }
+/** The notch's own drawings, so that a widget's controls look like the music's. */
+export type ControlIcon = "play" | "pause" | "stop" | "next" | "previous";
+export interface PluginControl {
+  id: string;
+  label: string;
+  /** null: it shows `text`. */
+  icon: ControlIcon | null;
+  text: string;
+}
+export interface PluginCountdown {
+  /** When it's over (ms since 1970, as `Date.now()`), and how long it takes in all. */
+  end: number;
+  total: number;
+}
+export interface PluginWidgetState {
+  /** Empty for the plugin's name. */
+  title: string;
+  text: string;
+  /** 0–1; null for no bar. */
+  progress: number | null;
+  /** Takes the place of `progress`. */
+  countdown: PluginCountdown | null;
+  controls: PluginControl[];
+  /** In the middle of something: its button is lit, and the notch opens with it while no music plays. */
+  active: boolean;
+}
+export const EMPTY_WIDGET: PluginWidgetState = { title: "", text: "", progress: null, countdown: null, controls: [], active: false };
+
 export type PlayerCommand = "toggle" | "next" | "previous";
 
 export type PluginMessage =
@@ -25,6 +53,7 @@ export type PluginMessage =
   | { type: "popup"; popup: PluginPopup }
   | { type: "icon"; icon: PluginIconState | null }
   | { type: "button"; button: PluginButtonState }
+  | { type: "widget"; widget: PluginWidgetState }
   | { type: "media"; command: PlayerCommand }
   | { type: "save"; value: unknown }
   | { type: "log"; text: string }
@@ -49,6 +78,40 @@ export function cleanText(value: unknown, max: number): string {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const clamp = (v: unknown, min: number, max: number, otherwise: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : otherwise);
+
+const CONTROL_ICONS: readonly unknown[] = ["play", "pause", "stop", "next", "previous"] satisfies ControlIcon[];
+/** As many as the music has, without shuffle and repeat. */
+const MAX_CONTROLS = 3;
+
+/** What to show in a widget; or, as text, what is wrong with it. */
+function readWidget(w: Record<string, unknown>): PluginWidgetState | string {
+  let countdown: PluginCountdown | null = null;
+  if (isObject(w.countdown)) {
+    const { end, total } = w.countdown;
+    if (typeof end !== "number" || !Number.isFinite(end) || typeof total !== "number" || !(total > 0)) return "A countdown needs \"end\" and \"total\", in milliseconds";
+    // Up to a day, so that the time fits.
+    countdown = { end: Math.min(end, Date.now() + 86_400_000), total: Math.min(total, 86_400_000) };
+  }
+  const list = Array.isArray(w.controls) ? w.controls : [];
+  if (list.length > MAX_CONTROLS) return `A widget has room for ${MAX_CONTROLS} controls`;
+  const controls: PluginControl[] = [];
+  for (const c of list) {
+    const id = isObject(c) ? cleanText(c.id, 40) : "";
+    if (!id || controls.some((other) => other.id === id)) return "Each control needs an \"id\" of its own";
+    const icon = CONTROL_ICONS.includes(c.icon) ? (c.icon as ControlIcon) : null;
+    const text = icon ? "" : cleanText(c.text, 4);
+    if (!icon && !text) return `The control "${id}" needs an "icon" (${CONTROL_ICONS.join(", ")}) or a "text"`;
+    controls.push({ id, icon, text, label: cleanText(c.label, 60) || text || id });
+  }
+  return {
+    title: cleanText(w.title, 40),
+    text: cleanText(w.text, 60),
+    progress: typeof w.progress === "number" ? clamp(w.progress, 0, 1, 0) : null,
+    countdown,
+    controls,
+    active: w.active === true,
+  };
+}
 
 /** The message, made safe to use; or, as text, what is wrong with it (for the plugin's log). */
 export function readMessage(raw: unknown, rights: Rights): PluginMessage | string {
@@ -88,6 +151,12 @@ export function readMessage(raw: unknown, rights: Rights): PluginMessage | strin
       if (refused) return refused;
       const b = isObject(m.button) ? m.button : {};
       return { type: "button", button: { label: cleanText(b.label, 60), on: b.on === true } };
+    }
+    case "widget": {
+      const refused = belongs("widget");
+      if (refused) return refused;
+      const widget = readWidget(isObject(m.widget) ? m.widget : {});
+      return typeof widget === "string" ? widget : { type: "widget", widget };
     }
     case "media": {
       const refused = needs("media.control");

@@ -24,6 +24,12 @@ export const PauseIcon = (p: P) => (
   </Svg>
 );
 
+export const StopIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="5" y="5" width="14" height="14" rx="2.6" />
+  </Svg>
+);
+
 export const NextIcon = (p: P) => (
   <Svg {...p}>
     <path d="M2.5 6.6v10.8c0 .8.9 1.3 1.6.8L12 13v4.4c0 .8.9 1.3 1.6.8l8-5.4a1 1 0 0 0 0-1.6l-8-5.4c-.7-.5-1.6 0-1.6.8V11L4.1 5.8c-.7-.5-1.6 0-1.6.8Z" />

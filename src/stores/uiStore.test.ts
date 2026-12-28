@@ -12,6 +12,15 @@ describe("the whole song's lyrics", () => {
     ui.setView("compact");
     expect(useUiStore.getState().fullLyrics).toBe(false);
   });
+  it("close for another widget", () => {
+    const ui = useUiStore.getState();
+    ui.setView("expanded");
+    ui.setFullLyrics(true);
+    ui.setWidget("a.b");
+    expect(useUiStore.getState()).toMatchObject({ widget: "a.b", fullLyrics: false });
+    ui.setWidget(null);
+    ui.setView("compact");
+  });
 });
 
 describe("nameList (saved player lists)", () => {

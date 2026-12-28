@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { PluginHost } from "../plugins/host";
+import { EMPTY_WIDGET } from "../plugins/messages";
 import { runPlugin } from "../plugins/runner";
 import { getPluginCode, getPlugins, logPlugin, onPluginsChanged, pluginMedia, reportPlugin, savePlugin } from "../services/pluginService";
 import { appError, getSystemStatus, onBattery } from "../services/windowService";
@@ -15,6 +16,8 @@ let host: PluginHost | null = null;
 
 /** The user clicked a plugin's button. */
 export const pressPlugin = (id: string) => host?.press(id);
+/** The user clicked a control of its widget. */
+export const pressControl = (id: string, control: string) => host?.control(id, control);
 
 function mediaOf({ sessionId, track, appName, status }: MediaState) {
   if (sessionId === null || !track) return null;
@@ -32,13 +35,15 @@ export function usePlugins(): void {
         log: logPlugin,
         save: savePlugin,
         media: pluginMedia,
-        added: ({ id, manifest: m }) => m && add({ id, name: m.name, path: m.icon, places: m.places, icon: null, button: { label: "", on: false } }),
+        added: ({ id, manifest: m }) =>
+          m && add({ id, name: m.name, path: m.icon, places: m.places, icon: null, button: { label: "", on: false }, widget: m.places.includes("widget") ? EMPTY_WIDGET : null }),
         removed: remove,
         popup: (id, popup) => {
           if (!useSystemStatusStore.getState().dndActive) show(id, popup);
         },
         icon: (id, icon) => patch(id, { icon }),
         button: (id, button) => patch(id, { button }),
+        widget: (id, widget) => patch(id, { widget }),
       },
       runPlugin,
     );

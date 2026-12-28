@@ -1,4 +1,4 @@
-import { settingValues, type PlayerCommand, type PluginButtonState, type PluginIconState, type PluginPopup } from "./messages";
+import { settingValues, type PlayerCommand, type PluginButtonState, type PluginIconState, type PluginPopup, type PluginWidgetState } from "./messages";
 import type { Runner, runPlugin } from "./runner";
 import type { Permission, PluginInfo } from "./types";
 
@@ -27,6 +27,7 @@ export interface HostBackend {
   popup(id: string, popup: PluginPopup): void;
   icon(id: string, icon: PluginIconState | null): void;
   button(id: string, button: PluginButtonState): void;
+  widget(id: string, widget: PluginWidgetState): void;
 }
 
 interface Run {
@@ -107,6 +108,8 @@ export class PluginHost {
             return this.backend.icon(p.id, m.icon);
           case "button":
             return this.backend.button(p.id, m.button);
+          case "widget":
+            return this.backend.widget(p.id, m.widget);
           case "media":
             return this.backend.media(p.id, m.command);
           case "save":
@@ -155,6 +158,11 @@ export class PluginHost {
   /** The user clicked its button. */
   press(id: string): void {
     this.runs.get(id)?.runner?.send("button");
+  }
+
+  /** The user clicked one of its widget's controls. */
+  control(id: string, control: string): void {
+    this.runs.get(id)?.runner?.send("control", control);
   }
 
   dispose(): void {

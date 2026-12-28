@@ -66,6 +66,8 @@ export interface SizeOptions {
   behaviourRows?: number;
   /** Shortcuts flagged as used by another app. */
   shortcutWarnRows?: number;
+  /** The expanded notch shows a plugin's widget: the player's size without lyrics, with or without a track. */
+  widget?: boolean;
   /** The expanded player shows its lyrics panel. */
   lyrics?: boolean;
   /** It shows the whole song's lyrics instead. */
@@ -87,6 +89,7 @@ export function pillSize(
     alertRows = 0,
     behaviourRows = 0,
     shortcutWarnRows = 0,
+    widget = false,
     lyrics = false,
     fullLyrics = false,
     feature = null,
@@ -110,6 +113,7 @@ export function pillSize(
   }
   if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
   if (view === "expanded") {
+    if (widget) return SIZES.expanded;
     if (!hasMedia) return SIZES.expandedIdle;
     return fullLyrics ? SIZES.expandedFullLyrics : lyrics ? SIZES.expandedLyrics : SIZES.expanded;
   }

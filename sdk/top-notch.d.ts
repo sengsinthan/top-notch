@@ -28,6 +28,36 @@ interface TopNotchPopup {
   seconds?: number;
 }
 
+interface TopNotchControl {
+  /** What `on("control")` gets. */
+  id: string;
+  /** One of these, or a `text`. */
+  icon?: "play" | "pause" | "stop" | "next" | "previous";
+  /** Up to 4 characters, such as "+5". */
+  text?: string | number;
+  /** The tooltip, up to 60 characters. */
+  label?: string;
+}
+
+/** What the plugin's widget shows. Whatever is left out isn't shown. */
+interface TopNotchWidget {
+  /** Up to 40 characters; the plugin's name when left out. */
+  title?: string;
+  /** Up to 60 characters, below the title. */
+  text?: string;
+  /** 0–1: a bar. */
+  progress?: number;
+  /**
+   * Shows the time left before `text`, and the bar. In milliseconds: when it ends (as `Date.now()`), and how
+   * long it takes in all (up to a day). Top Notch counts by itself; at 0 it's up to the plugin to show something else.
+   */
+  countdown?: { end: number; total: number };
+  /** Up to 3. With 1 or 3, the middle one is larger: the main one. */
+  controls?: TopNotchControl[];
+  /** In the middle of something: lights up its button, and opens the notch with this widget while no music plays. */
+  active?: boolean;
+}
+
 type TopNotchSettings = Readonly<Record<string, boolean | number | string>>;
 
 declare const topNotch: {
@@ -44,6 +74,8 @@ declare const topNotch: {
   on(event: "settings", callback: (settings: TopNotchSettings) => void): () => void;
   /** The user clicked the plugin's button. */
   on(event: "button", callback: () => void): () => void;
+  /** The user clicked one of the widget's controls. */
+  on(event: "control", callback: (id: string) => void): () => void;
 
   /** Needs "media.control". */
   media(command: "toggle" | "next" | "previous"): void;
@@ -53,6 +85,8 @@ declare const topNotch: {
   icon(icon: { text?: string | number; label?: string } | null): void;
   /** The button's tooltip, and whether it looks switched on. Needs the place "button". */
   button(button: { label?: string; on?: boolean }): void;
+  /** The plugin's widget in the open notch. Needs the place "widget", which comes with a button that opens it. */
+  widget(widget: TopNotchWidget): void;
   /** Keeps one value (anything JSON can hold, up to 64 KB) for next time, as `saved`. */
   save(value: unknown): void;
   /** Writes to the plugin's log, in the plugin window. */

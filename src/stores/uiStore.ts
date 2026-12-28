@@ -139,7 +139,10 @@ interface UiStore {
   settingsTab: SettingsTab;
   /** The expanded player shows the whole song's lyrics, until the notch collapses (not persisted). */
   fullLyrics: boolean;
+  /** The plugin whose widget the expanded notch shows instead of the music (null), by id. Chosen each time it opens (not persisted). */
+  widget: string | null;
   setView(v: View): void;
+  setWidget(id: string | null): void;
   setSettingsTab(t: SettingsTab): void;
   setFullLyrics(on: boolean): void;
   setHovered(h: boolean): void;
@@ -162,6 +165,8 @@ export const useUiStore = create<UiStore>()(
       settingsTab: "general",
       fullLyrics: false,
       setView: (view) => set((s) => ({ view, settingsTab: "general", fullLyrics: s.fullLyrics && view !== "compact" })),
+      widget: null,
+      setWidget: (widget) => set((s) => ({ widget, fullLyrics: s.fullLyrics && widget === null })),
       setSettingsTab: (settingsTab) => set({ settingsTab }),
       setFullLyrics: (fullLyrics) => set({ fullLyrics }),
       setHovered: (hovered) => set({ hovered }),

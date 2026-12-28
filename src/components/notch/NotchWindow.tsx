@@ -8,6 +8,7 @@ import { useGlobalHotkeys } from "../../hooks/useGlobalHotkeys";
 import { useMediaSession } from "../../hooks/useMediaSession";
 import { useTrackPeek } from "../../hooks/useTrackPeek";
 import { useLyrics } from "../../hooks/useLyrics";
+import { useWidget } from "../../hooks/useWidget";
 import { usePlayerRows, usePlayers } from "../../hooks/usePlayers";
 import {
   notifyReady,
@@ -35,6 +36,7 @@ import { useFullLyricsShown } from "./FullLyrics";
 import { IdleView } from "./IdleView";
 import { useLyricsPanelShown } from "./Lyrics";
 import { PeekView } from "./PeekView";
+import { PluginWidget } from "./PluginWidget";
 import { EASE_OUT, hitRect, MARGIN_BOTTOM, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
 import { SettingsView } from "./SettingsView";
 import { VolumeHud } from "./VolumeHud";
@@ -98,6 +100,8 @@ export function NotchWindow() {
     : 0;
   const FeatureContent = featureView(view)?.Component;
   const featureSize = useFeatureSize(view);
+  // The open notch shows a plugin's widget instead of the music.
+  const widget = useWidget();
   const size = pillSize(view, hasMedia, settingsTab, {
     extraRows: Number(updateRow) + Number(whatsNewRow),
     distanceRow: settings.style === "island",
@@ -105,6 +109,7 @@ export function NotchWindow() {
     alertRows,
     behaviourRows,
     shortcutWarnRows,
+    widget: widget !== undefined,
     lyrics: lyricsPanel,
     fullLyrics,
     feature: featureSize,
@@ -236,7 +241,7 @@ export function NotchWindow() {
     } else if ((e.key === "Enter" || e.key === " ") && !onControl) {
       e.preventDefault();
       if (view === "compact" || view === "peek") setView("expanded");
-      else if (view === "expanded" && hasMedia) send({ type: "toggle" });
+      else if (view === "expanded" && hasMedia && !widget) send({ type: "toggle" });
     } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !onControl && canVolume) {
       e.preventDefault();
       nudgeVolume(sessionId, e.key === "ArrowUp" ? STEP : -STEP);
@@ -246,7 +251,8 @@ export function NotchWindow() {
   };
 
   const compact = view === "compact" || view === "peek";
-  const contentKey = `${view}-${view === "settings" || FeatureContent ? "" : hasMedia}`;
+  const openWidget = view === "expanded" ? widget : undefined;
+  const contentKey = openWidget ? `widget-${openWidget.id}` : `${view}-${view === "settings" || FeatureContent ? "" : hasMedia}`;
   const label = compact
     ? `Top Notch${hasMedia ? (isPlaying ? ", playing" : ", paused") : ""}. Press Enter to expand.`
     : "Top Notch";
@@ -294,6 +300,8 @@ export function NotchWindow() {
                 <SettingsView />
               ) : FeatureContent ? (
                 <FeatureContent />
+              ) : openWidget ? (
+                <PluginWidget plugin={openWidget} accent={accent} />
               ) : !hasMedia ? (
                 <IdleView expanded={view === "expanded"} />
               ) : view === "expanded" ? (

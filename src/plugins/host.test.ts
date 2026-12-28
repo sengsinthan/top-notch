@@ -22,7 +22,7 @@ const song = { title: "T", artist: "A", album: "", player: "P", playing: true };
 
 describe("PluginHost", () => {
   const started: Array<{ init: { saved: unknown }; events: RunnerEvents; send: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }> = [];
-  const backend = { code: vi.fn(async () => "code"), report: vi.fn(), log: vi.fn(), save: vi.fn(), media: vi.fn(), added: vi.fn(), removed: vi.fn(), popup: vi.fn(), icon: vi.fn(), button: vi.fn() } satisfies HostBackend;
+  const backend = { code: vi.fn(async () => "code"), report: vi.fn(), log: vi.fn(), save: vi.fn(), media: vi.fn(), added: vi.fn(), removed: vi.fn(), popup: vi.fn(), icon: vi.fn(), button: vi.fn(), widget: vi.fn() } satisfies HostBackend;
   let host: PluginHost;
   beforeEach(() => {
     vi.clearAllMocks();
@@ -82,6 +82,15 @@ describe("PluginHost", () => {
     await host.sync([plugin({ settings: { n: 5 } })]);
     await host.sync([plugin({ settings: { n: 5 } })]);
     expect(started[0].send.mock.calls).toEqual([["settings", { n: 5 }]]);
+  });
+
+  it("passes on clicks to the plugin they're for", async () => {
+    await host.sync([plugin(), plugin({ id: "c.d" })]);
+    host.press("a.b");
+    host.control("c.d", "stop");
+    host.control("gone", "stop");
+    expect(started[0].send.mock.calls).toEqual([["button"]]);
+    expect(started[1].send.mock.calls).toEqual([["control", "stop"]]);
   });
 
   it("starts again with what was saved last, unless it was removed", async () => {

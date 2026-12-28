@@ -1,12 +1,12 @@
 {
   "id": "top-notch.examples.focus-timer",
   "name": "Focus timer",
-  "version": "1.0.0",
-  "description": "Click its button to focus for a while, then take a break. Click twice to stop.",
+  "version": "1.1.0",
+  "description": "Focus for a while, then take a break. Click its button in the open notch to see it.",
   "author": "Top Notch",
   "apiVersion": 1,
   "permissions": ["popup", "media.read", "media.control"],
-  "places": ["button", "icon"],
+  "places": ["widget", "icon"],
   "icon": "M9.5 2h5v2h-5ZM12 5.5a8 8 0 1 1 0 16a8 8 0 1 1 0-16Zm0 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12Zm-1 2h2v4.6l-1 1l-1-1Z",
   "settings": [
     { "key": "focus", "type": "number", "label": "Focus", "hint": "Minutes", "default": 25, "min": 5, "max": 90, "step": 5 },
