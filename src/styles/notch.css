@@ -1078,6 +1078,9 @@ p.lyrics-line {
   outline: none;
   cursor: grab;
 }
+.arrange-item .switch {
+  flex-shrink: 0; /* the name gives way */
+}
 .arrange-item:active {
   cursor: grabbing;
 }
