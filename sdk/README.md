@@ -11,7 +11,7 @@ This is plugin API 1. The number goes up only when a change would break existing
 3. Choose *Load a folder…*, pick your folder and check the permissions.
 4. Change `main.js`, then press *Restart* on your plugin. Its log and errors are right there.
 
-`examples/song-popup` runs in the background only. `examples/battery-icon` has an icon and settings.
+`examples/song-popup` runs in the background only. `examples/battery-icon` has an icon and settings. `examples/focus-timer` uses nearly everything: a button, an icon, pop-ups, settings, saved data and the music.
 
 ## plugin.json
 
