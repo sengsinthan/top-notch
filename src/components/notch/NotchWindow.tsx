@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent, type CSSProperties, type ReactNode } from "react";
-import { featureView, HudWatcher, useFeatures, useFeatureSize } from "../../features";
+import { featureView, HudWatcher, useAlertRows, useFeatures, useFeatureSize } from "../../features";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { accentColor } from "../../utils/theme";
 import { useAutoUpdate } from "../../hooks/useAutoUpdate";
@@ -20,7 +20,6 @@ import {
   setWindowSize,
 } from "../../services/windowService";
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
-import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useSystemStatus } from "../../hooks/useSystemStatus";
 import { useSleepTimer } from "../../hooks/useSleepTimer";
 import { useAutoPause } from "../../hooks/useAutoPause";
@@ -90,8 +89,8 @@ export function NotchWindow() {
   const lyricsPanel = useLyricsPanelShown();
   const fullLyrics = useFullLyricsShown();
   const playerRows = usePlayerRows().length;
-  const hasBattery = useSystemStatusStore((s) => s.hasBattery);
-  const alertRows = Number(hasBattery) + Number(settings.dndMode === "scheduled");
+  // The new song, the features, and quiet hours.
+  const alertRows = 1 + useAlertRows() + Number(settings.dndMode === "scheduled");
   const hotkeysInUse = useUiStore((s) => s.hotkeysInUse);
   const shortcutWarnRows = settings.globalHotkeys
     ? Object.values(settings.shortcuts).filter((k) => k !== "" && hotkeysInUse.includes(k)).length

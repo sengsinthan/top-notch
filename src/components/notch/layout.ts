@@ -25,7 +25,7 @@ export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 358, // 3 cards (Notch style) + footer; + DISTANCE_ROW_HEIGHT for Island, + UPDATE_ROW_HEIGHT per update row
   behaviour: 470, // 4 notch rows + 2 music rows + update checks, with gaps; each row is UPDATE_ROW_HEIGHT
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
-  alerts: 352, // 4 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
+  alerts: 136, // gap + Do Not Disturb; + a row each for the new song, the features and quiet hours (see MAX_ALERT_ROWS)
   shortcuts: 442, // switch + 7 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
 };
 
@@ -42,6 +42,8 @@ export const SHORTCUT_WARN_HEIGHT = 9;
 
 /** Players beyond this many scroll inside the card. */
 export const MAX_PLAYER_ROWS = 4;
+/** Alerts has room for this many rows, besides Do Not Disturb; with more, its first card scrolls. */
+export const MAX_ALERT_ROWS = 6;
 
 /** Transparent margin around the pill for its shadow and hover growth. */
 export const MARGIN_X = 16;
@@ -54,7 +56,7 @@ export interface SizeOptions {
   distanceRow?: boolean;
   /** Rows on Players (at least one: "No players yet"). */
   playerRows?: number;
-  /** Optional rows on Alerts (battery, quiet hours). */
+  /** Rows on Alerts, besides Do Not Disturb. */
   alertRows?: number;
   /** Shortcuts flagged as used by another app. */
   shortcutWarnRows?: number;
@@ -94,7 +96,7 @@ export function pillSize(
       extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT + (distanceRow ? DISTANCE_ROW_HEIGHT : 0);
     }
     if (settingsTab === "shortcuts") extra = Math.min(shortcutWarnRows, SHORTCUT_ACTIONS.length) * SHORTCUT_WARN_HEIGHT;
-    if (settingsTab === "alerts") extra = Math.min(alertRows, 2) * UPDATE_ROW_HEIGHT;
+    if (settingsTab === "alerts") extra = Math.min(alertRows, MAX_ALERT_ROWS) * UPDATE_ROW_HEIGHT;
     if (settingsTab === "players") extra = (Math.min(Math.max(playerRows, 1), MAX_PLAYER_ROWS) - 1) * UPDATE_ROW_HEIGHT;
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };
   }

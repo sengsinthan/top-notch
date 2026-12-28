@@ -34,6 +34,11 @@ export function HudWatcher({ onChange }: { onChange(showing: boolean): void }) {
   return null;
 }
 
+/** How many rows the features have in Settings → Alerts. */
+export function useAlertRows(): number {
+  return FEATURES.filter((f) => f.alert && (f.alert.useShown?.() ?? true)).length;
+}
+
 /** The feature view with this name; undefined for the notch's own views. */
 export function featureView(view: View): FeatureView | undefined {
   return FEATURES.find((f) => f.view?.name === view)?.view;

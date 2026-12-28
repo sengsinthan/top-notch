@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
   appError,
   getAutostart,
@@ -21,6 +21,7 @@ import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
 import { ACCENTS, swatchColor, THEMES, type Accent, type Theme } from "../../utils/theme";
 import { CheckIcon, CloseIcon } from "./icons";
+import { MAX_ALERT_ROWS, MAX_PLAYER_ROWS } from "./layout";
 import {
   bindingText,
   boundElsewhere,
@@ -325,7 +326,7 @@ function PlayerList({
   forget(name: string): void;
 }) {
   return (
-    <div className="settings-card settings-card--scroll">
+    <Card maxRows={MAX_PLAYER_ROWS}>
       {rows.map((p) => (
         <Row key={p.name} label={p.name} hint={playerHint(p)}>
           {!p.open && (
@@ -336,7 +337,7 @@ function PlayerList({
           <Switch checked={!p.ignored} onChange={(v) => setShown(p.name, v)} label={`Show ${p.name} in the notch`} />
         </Row>
       ))}
-    </div>
+    </Card>
   );
 }
 
@@ -359,7 +360,7 @@ function AlertsSection() {
   const active = useSystemStatusStore((s) => s.dndActive);
   return (
     <>
-    <Card>
+    <Card maxRows={MAX_ALERT_ROWS - Number(settings.dndMode === "scheduled")}>
       <Row label="New song" hint="Briefly show the song when the track changes">
         <Switch
           checked={settings.peekOnTrackChange}
@@ -619,8 +620,14 @@ function DisplayPicker({ value, onChange }: { value: string; onChange(v: string)
 }
 
 /** A group of rows on a slightly raised background, separated by hairlines. */
-function Card({ children }: { children: ReactNode }) {
-  return <div className="settings-card">{children}</div>;
+/** With `maxRows`, more rows than that scroll inside the card. */
+function Card({ maxRows, children }: { maxRows?: number; children: ReactNode }) {
+  if (maxRows === undefined) return <div className="settings-card">{children}</div>;
+  return (
+    <div className="settings-card settings-card--scroll" style={{ "--max-rows": maxRows } as CSSProperties}>
+      {children}
+    </div>
+  );
 }
 
 function Row({

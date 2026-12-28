@@ -801,9 +801,9 @@ p.lyrics-line {
   50% { opacity: 0.6; }
 }
 
-/* Players: past MAX_PLAYER_ROWS (4 × 54 px rows) the list scrolls. */
+/* Players and Alerts: past --max-rows (53.5 px each, with the line between) the card scrolls. */
 .settings-card--scroll {
-  max-height: 215px;
+  max-height: calc(var(--max-rows) * 53.5px + 1px);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--ink) / 0.2) transparent;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISTANCE_ROW_HEIGHT, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
+import { DISTANCE_ROW_HEIGHT, MAX_ALERT_ROWS, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
 import { SHORTCUT_ACTIONS } from "../../utils/shortcuts";
 
 describe("settings size", () => {
@@ -55,9 +55,11 @@ describe("settings size", () => {
     expect(pillSize("compact", true, "general", full)).toEqual(SIZES.compact);
   });
 
-  it("Alerts grows for the battery and quiet-hours rows", () => {
-    expect(pillSize("settings", true, "alerts").h).toBe(SETTINGS_HEIGHT.alerts);
+  it("Alerts grows a row per alert, up to a limit", () => {
     expect(pillSize("settings", true, "alerts", { alertRows: 2 }).h).toBe(SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "alerts", { alertRows: 40 })).toEqual(
+      pillSize("settings", true, "alerts", { alertRows: MAX_ALERT_ROWS }),
+    );
     expect(pillSize("settings", true, "general", { alertRows: 2 }).h).toBe(SETTINGS_HEIGHT.general);
   });
 
@@ -75,7 +77,7 @@ describe("settings size", () => {
         ...Object.values(SETTINGS_HEIGHT),
         SETTINGS_HEIGHT.general + DISTANCE_ROW_HEIGHT + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.players + (MAX_PLAYER_ROWS - 1) * UPDATE_ROW_HEIGHT,
-        SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT,
+        SETTINGS_HEIGHT.alerts + MAX_ALERT_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.shortcuts + SHORTCUT_ACTIONS.length * SHORTCUT_WARN_HEIGHT,
       ),
     );
