@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent, type CSSProperties, type ReactNode } from "react";
 import { featureView, HudWatcher, useFeatureRows, useFeatures, useFeatureSize } from "../../features";
+import { Items } from "../../features/items";
 import { useFirstWidget, useShownWidgets } from "../../features/widgets";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { accentColor } from "../../utils/theme";
@@ -38,12 +39,15 @@ import { PeekView } from "./PeekView";
 import { EASE_OUT, hitRect, MARGIN_BOTTOM, MAX_PILL, PILL_SPRING, pillSize, radii, ROW_HEIGHT, topGap, windowSize, type Size, type SizeOptions } from "./layout";
 import { SettingsView } from "./SettingsView";
 import { VolumeHud } from "./VolumeHud";
+import { NotchButtons } from "./WidgetFrame";
 import { WidgetStack } from "./WidgetStack";
 
 const AUTO_COLLAPSE_MS = 2500;
 const HOVER_EXPAND_MS = 350;
 /** With "hide when nothing is playing", how long playback must be stopped/paused first. */
 const IDLE_HIDE_MS = 30_000;
+
+const notchButtons = (without?: string[]) => <Items kind="buttons" without={without} />;
 
 export function NotchWindow() {
   useMediaSession();
@@ -312,7 +316,9 @@ export function NotchWindow() {
               ) : FeatureContent ? (
                 <FeatureContent />
               ) : view === "expanded" ? (
-                <WidgetStack widgets={widgets} open={openWidget} openHeight={openHeight} scrolls={scrolls} hasMedia={hasMedia} artwork={artwork} accent={accent} />
+                <NotchButtons value={notchButtons}>
+                  <WidgetStack widgets={widgets} open={openWidget} openHeight={openHeight} scrolls={scrolls} hasMedia={hasMedia} artwork={artwork} accent={accent} />
+                </NotchButtons>
               ) : !hasMedia ? (
                 <IdleView expanded={false} />
               ) : view === "peek" ? (

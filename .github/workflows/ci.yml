@@ -46,6 +46,8 @@ jobs:
       - name: Type check and build the UI
         run: pnpm build
       - run: pnpm test
+      - name: Plugins can't leave their sandbox
+        run: pnpm test:sandbox
       - run: cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - name: The example plugin with a program of its own

@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
-import { Items } from "../../features/items";
+import { createContext, useContext, type ReactNode } from "react";
 import { MicMutedBadge, PrivacyDot } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
+
+/** The buttons beside the gear, without some. Handed in by the notch: they come from the list of features, and some of those are drawn in this frame. */
+export const NotchButtons = createContext<(without?: string[]) => ReactNode>(() => null);
 
 interface FrameProps {
   /** What the widget shows. */
@@ -15,6 +17,7 @@ interface FrameProps {
 
 /** An open widget has two parts: what it shows, and below it its controls. The gear belongs to neither. */
 export function WidgetFrame({ children, left, controls, without }: FrameProps) {
+  const buttons = useContext(NotchButtons);
   return (
     <div className="flex h-full w-full flex-col px-[18px] pb-3 pt-4">
       {children}
@@ -22,7 +25,7 @@ export function WidgetFrame({ children, left, controls, without }: FrameProps) {
         <div className="absolute left-0 flex items-center">{left}</div>
         <div className="flex items-center gap-2">{controls}</div>
         <div className="icon-group absolute right-0 flex items-center">
-          <Items kind="buttons" without={without} />
+          {buttons(without)}
           <SettingsButton className="" />
         </div>
       </div>

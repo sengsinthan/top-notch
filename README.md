@@ -130,6 +130,7 @@ pnpm app:dev        # run the desktop app with hot reload
 pnpm dev            # UI only in a browser, using a dev-only mock player
 pnpm test           # frontend unit tests (Vitest)
 pnpm test:rust      # Rust unit tests
+pnpm test:sandbox   # hostile and broken plugins in the real sandbox, in Microsoft Edge
 pnpm typecheck
 pnpm app:build      # signed release build + NSIS installer (needs the signing key, see RELEASING.md)
 pnpm release        # build, sign, package and publish a release (see RELEASING.md)
@@ -210,6 +211,7 @@ src/                         React UI
   utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing),
                              autoPause (when to pause, and to play on after a call)
 public/                      plugin-sandbox: the page in a plugin's frame, with no network
+tests/                       that sandbox, tested with a hostile plugin
 sdk/                         for people who make plugins: guide, types, template, examples
 src-tauri/examples/          media_probe, volume_probe, privacy_probe (diagnostics, see above)
 src-tauri/src/

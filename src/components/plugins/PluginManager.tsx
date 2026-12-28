@@ -16,12 +16,15 @@ import {
   setPluginSettings,
   uninstallPlugin,
 } from "../../services/pluginService";
+import { grouped } from "../../utils/grouped";
 import { Card, Row, Segmented, Switch } from "../notch/controls";
 import { PluginIcon } from "../notch/icons";
 import { Arrange } from "./Arrange";
 import "../../styles/plugins.css";
 
 type Tab = "plugins" | "arrange" | "developer";
+/** A plugin may write to its log 100 times a second, and each time the whole list is read again. */
+const STATUS_MS = 250;
 const NO_PLUGINS: PluginInfo[] = [];
 /** Runs something that can fail, and shows why at the top. */
 type Try = (action: () => Promise<unknown>) => Promise<void>;
@@ -51,10 +54,12 @@ export default function PluginManager() {
       const mine = ++asked;
       getPlugins().then((l) => mine === asked && setList(l), (e) => setError(String(e)));
     };
-    const offs = [onPluginsChanged(refresh), onPluginStatus(refresh)];
+    const status = grouped(STATUS_MS, refresh);
+    const offs = [onPluginsChanged(refresh), onPluginStatus(status.call)];
     Promise.all(offs).then(refresh);
     return () => {
       asked = -1;
+      status.stop();
       offs.forEach((off) => off.then((f) => f()));
     };
   }, []);
@@ -139,11 +144,16 @@ function Button({ danger, disabled, onClick, children }: { danger?: boolean; dis
 }
 
 /** What it is and what it may do, before anything of it runs. */
-function Confirm({ preview: { manifest: m, dev, replaces, added }, onInstall, onCancel }: { preview: Preview; onInstall(): void; onCancel(): void }) {
+function Confirm({ preview: { manifest: m, dev, replaces, authorBefore, added }, onInstall, onCancel }: { preview: Preview; onInstall(): void; onCancel(): void }) {
   return (
     <section className="settings-card plugin-card" aria-label={`Install ${m.name}`}>
       <Title icon={m.icon} name={m.name} detail={`${replaces && !dev ? `${replaces} → ` : ""}${m.version} · ${m.author}`} />
       <p>{m.description}</p>
+      {authorBefore && (
+        <p className="plugin-note plugin-note--warn" role="note">
+          This one is by {m.author}, but the one you {replaces ? "have" : "had"} is by {authorBefore}. It would take over its settings and saved data. If you didn't expect that, cancel.
+        </p>
+      )}
       <h2>{m.permissions.length ? "It will be able to" : "It asks for no permissions"}</h2>
       {m.permissions.length > 0 && (
         <ul>

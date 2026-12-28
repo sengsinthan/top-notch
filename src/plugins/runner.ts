@@ -7,6 +7,12 @@ import type { SettingValue } from "./types";
  * freeze the notch, and has no page to touch) inside a sandboxed frame with an
  * origin of its own (so no storage, and nothing shared with other plugins),
  * whose policy allows no network. All it can do is send messages.
+ *
+ * Each frame gets a process of its own, so that a plugin that uses up its memory
+ * ends alone. That is the last of `additionalBrowserArgs` in tauri.conf.json;
+ * the others there are what Tauri passes if none are given.
+ *
+ * tests/sandbox.test.mjs checks all of this.
  */
 export interface Runner {
   send(type: "media" | "battery" | "settings" | "button" | "control" | "visible" | "program", value?: unknown): void;

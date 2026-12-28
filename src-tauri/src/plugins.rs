@@ -27,7 +27,7 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
@@ -219,6 +219,13 @@ fn parse_manifest(bytes: &[u8], app_version: &str) -> Result<Manifest, String> {
         Some(v) if v > API_VERSION => return Err("It was made for a newer version of Top Notch".into()),
         _ => return Err(format!("{MANIFEST}: \"apiVersion\" must be {API_VERSION}")),
     }
+    // So may one for a newer Top Notch: its user has to read that, and not the name of a field.
+    if let Some(min) = json.get("minAppVersion").and_then(Value::as_str) {
+        let min_parts = version(min).ok_or_else(|| format!("{MANIFEST}: \"minAppVersion\" must look like 1.0.0"))?;
+        if version(app_version).is_some_and(|app| app < min_parts) {
+            return Err(format!("It needs Top Notch {min} or newer (this is {app_version})"));
+        }
+    }
     let mut m: Manifest = serde_json::from_value(json).map_err(|e| format!("{MANIFEST}: {e}"))?;
     if !valid_id(&m.id) {
         return Err(format!("{MANIFEST}: \"id\" must look like com.example.my-plugin, in lower case"));
@@ -227,12 +234,6 @@ fn parse_manifest(bytes: &[u8], app_version: &str) -> Result<Manifest, String> {
     check_text("name", &m.name, 1, 40)?;
     check_text("description", &m.description, 1, 200)?;
     check_text("author", &m.author, 1, 60)?;
-    if let Some(min) = &m.min_app_version {
-        let min_parts = version(min).ok_or_else(|| format!("{MANIFEST}: \"minAppVersion\" must look like 1.0.0"))?;
-        if version(app_version).is_some_and(|app| app < min_parts) {
-            return Err(format!("It needs Top Notch {min} or newer (this is {app_version})"));
-        }
-    }
     if let Some(icon) = &m.icon {
         let path = icon.len() <= 4000
             && icon.starts_with(['M', 'm'])
@@ -359,11 +360,21 @@ struct Record {
     enabled: bool,
     /// The developer's folder it is loaded from.
     dev: Option<PathBuf>,
+    /// Who made it, as its manifest says.
+    author: String,
     /// The permissions the user was asked about, and the ones they gave.
+    #[serde(deserialize_with = "known")]
     asked: Vec<Permission>,
+    #[serde(deserialize_with = "known")]
     granted: Vec<Permission>,
     settings: Map<String, Value>,
     data: Value,
+}
+
+/// Without the permissions that only a newer Top Notch has, which may have been here before this one.
+fn known<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Permission>, D::Error> {
+    let all = Vec::<Value>::deserialize(from)?;
+    Ok(all.into_iter().filter_map(|p| serde_json::from_value(p).ok()).collect())
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -371,6 +382,24 @@ struct Record {
 struct Saved {
     developer: bool,
     plugins: BTreeMap<String, Record>,
+}
+
+/// What `plugins.json` says, and whether all of it could be read. A plugin whose
+/// entry can't be is left out, so that it doesn't take the others along.
+fn read_saved(bytes: &[u8]) -> serde_json::Result<(Saved, bool)> {
+    let mut json: Value = serde_json::from_slice(bytes)?;
+    let mut all = true;
+    if let Some(plugins) = json.get_mut("plugins").and_then(Value::as_object_mut) {
+        plugins.retain(|id, record| {
+            let error = Record::deserialize(&*record).err();
+            if let Some(e) = &error {
+                log::warn!("plugins.json: {id} left out, as it isn't readable: {e}");
+                all = false;
+            }
+            error.is_none()
+        });
+    }
+    Ok((serde_json::from_value(json)?, all))
 }
 
 /// What is only known while the app runs.
@@ -412,6 +441,8 @@ pub struct Preview {
     manifest: Manifest,
     dev: bool,
     replaces: Option<String>,
+    /// Who made the one whose settings and data it would get, if that was someone else.
+    author_before: Option<String>,
     added: Vec<Permission>,
 }
 
@@ -440,12 +471,18 @@ fn patiently(f: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
 impl Store {
     fn open(base: PathBuf, app_version: &str) -> Self {
         let file = base.join("plugins.json");
-        let saved = match std::fs::read(&file).map(|bytes| serde_json::from_slice(&bytes)) {
-            Ok(Ok(saved)) => saved,
+        // Kept, as the next change writes a new one.
+        let keep = || std::fs::copy(&file, base.join("plugins.json.bad"));
+        let saved = match std::fs::read(&file).map(|bytes| read_saved(&bytes)) {
+            Ok(Ok((saved, all))) => {
+                if !all {
+                    let _ = keep();
+                }
+                saved
+            }
             Ok(Err(e)) => {
-                // Kept, as the next change writes a new one.
                 log::warn!("plugins.json not readable, starting without plugins: {e}");
-                let _ = std::fs::rename(&file, base.join("plugins.json.bad"));
+                let _ = keep();
                 Saved::default()
             }
             Err(_) => Saved::default(),
@@ -557,7 +594,10 @@ impl Store {
         let added = old.map_or_else(Vec::new, |r| {
             package.manifest.permissions.iter().copied().filter(|p| !r.asked.contains(p)).collect()
         });
-        let preview = Preview { manifest: package.manifest.clone(), dev, replaces, added };
+        // Also of one that was uninstalled, if its settings and data were kept.
+        let author = self.saved.plugins.get(id).map(|r| r.author.clone());
+        let author_before = author.filter(|a| !dev && !a.is_empty() && *a != package.manifest.author);
+        let preview = Preview { manifest: package.manifest.clone(), dev, replaces, author_before, added };
         self.pending = Some(package);
         Ok(preview)
     }
@@ -579,6 +619,7 @@ impl Store {
             installed: true,
             enabled: true,
             dev: p.dev,
+            author: p.manifest.author.clone(),
             asked: p.manifest.permissions.clone(),
             granted,
             settings: old.settings,
@@ -633,7 +674,7 @@ impl Store {
             }
         }
         if keep_data {
-            let kept = Record { settings: record.settings, data: record.data, ..Record::default() };
+            let kept = Record { author: record.author, settings: record.settings, data: record.data, ..Record::default() };
             self.saved.plugins.insert(id.into(), kept);
         } else {
             self.saved.plugins.remove(id);
@@ -950,7 +991,10 @@ pub fn open_window(app: &AppHandle) {
         let _ = window.set_focus();
         return;
     }
+    // The notch's own (tauri.conf.json): windows that share their data can't have different ones.
+    let args = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()).unwrap_or_default();
     let built = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html#plugins".into()))
+        .additional_browser_args(&args)
         .title("Customise Top Notch")
         .inner_size(560.0, 640.0)
         .min_inner_size(460.0, 400.0)
@@ -1062,6 +1106,14 @@ mod tests {
         assert!(error(json!({ "icon": "M0 0\"/><script>" })).contains("\"icon\""));
         assert!(error(json!({ "minAppVersion": "1.14.0" })).contains("1.14.0 or newer"));
         assert!(parse_manifest(&with_fields(json!({ "minAppVersion": "1.9.0" })), APP).is_ok());
+        assert!(error(json!({ "minAppVersion": "soon" })).contains("must look like 1.0.0"));
+        // Whatever a newer version adds, the user reads which version it needs.
+        for new in [json!({ "newThing": 1 }), json!({ "permissions": ["files.read"] }), json!({ "places": ["window"] }), json!({ "settings": [{ "key": "a", "label": "A", "type": "colour" }] })] {
+            let mut fields = new.clone();
+            fields["minAppVersion"] = json!("1.14.0");
+            assert!(error(fields).contains("1.14.0 or newer"), "{new}");
+            assert!(!error(new).contains("or newer"));
+        }
         assert_eq!(parse_manifest(&with_fields(json!({ "permissions": ["popup", "popup"] })), APP).unwrap().permissions, [Permission::Popup]);
     }
 
@@ -1182,6 +1234,27 @@ mod tests {
     }
 
     #[test]
+    fn another_author_is_pointed_out() {
+        let t = Temp::new("author");
+        let mut s = t.store();
+        let mine = t.plugin("mine", json!({}));
+        let other = t.plugin("other", json!({ "version": "2.0.0", "author": "Someone else" }));
+        assert!(s.preview(&mine, false).unwrap().author_before.is_none());
+        let id = s.install().unwrap();
+        assert!(s.preview(&mine, false).unwrap().author_before.is_none());
+        assert_eq!(s.preview(&other, false).unwrap().author_before.as_deref(), Some("Me"));
+        // Uninstalled, but what it would take over is still there.
+        s.uninstall(&id, true).unwrap();
+        let mut s = t.store();
+        let preview = s.preview(&other, false).unwrap();
+        assert_eq!((preview.replaces, preview.author_before.as_deref()), (None, Some("Me")));
+        s.install().unwrap();
+        assert!(s.preview(&other, false).unwrap().author_before.is_none());
+        s.uninstall(&id, false).unwrap();
+        assert!(s.preview(&mine, false).unwrap().author_before.is_none());
+    }
+
+    #[test]
     fn a_developers_folder_is_only_read() {
         let t = Temp::new("dev");
         let mut s = t.store();
@@ -1212,6 +1285,17 @@ mod tests {
         std::fs::write(s.base.join("plugins.json"), "junk").unwrap();
         assert!(t.store().list().plugins.is_empty());
         assert!(s.base.join("plugins.json.bad").exists());
+        // One entry that can't be read, and one with a permission of a newer version.
+        let saved = json!({ "plugins": {
+            "a.odd": { "installed": true, "enabled": "perhaps" },
+            "a.newer": { "installed": true, "enabled": true, "asked": ["popup", "files.read"], "granted": ["files.read", "popup"], "settings": { "n": 1 }, "newThing": [] },
+        } });
+        std::fs::write(s.base.join("plugins.json"), saved.to_string()).unwrap();
+        let s = t.store();
+        assert_eq!(s.saved.plugins.keys().collect::<Vec<_>>(), ["a.newer"]);
+        let newer = &s.saved.plugins["a.newer"];
+        assert_eq!((&newer.asked[..], &newer.granted[..], &newer.settings["n"]), (&[Permission::Popup][..], &[Permission::Popup][..], &json!(1)));
+        assert!(std::fs::read_to_string(s.base.join("plugins.json.bad")).unwrap().contains("a.odd"), "a copy is kept");
         // Someone wrote an id by hand that would lead out of the folder.
         std::fs::write(s.base.join("plugins.json"), json!({ "plugins": { "../../x.y": { "installed": true, "enabled": true } } }).to_string()).unwrap();
         let mut s = t.store();

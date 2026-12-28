@@ -21,7 +21,7 @@ This is plugin API 1. The number goes up only when a change would break existing
 | `name`, `description`, `author` | Shown to the user (up to 40, 200 and 60 characters) |
 | `version` | `1.0.0` |
 | `apiVersion` | `1` |
-| `minAppVersion` | Optional: the oldest Top Notch it works with |
+| `minAppVersion` | Optional: the oldest Top Notch it works with. Give it when you use something new: an older one then says which version it needs |
 | `permissions` | What it needs, see below. The user sees the list before installing, and can take each one back |
 | `places` | Where it shows something: `"widget"`, `"button"`, `"icon"` |
 | `icon` | Optional: an SVG path (what goes in `d="…"`) in a 24 × 24 box, filled in one colour |
@@ -131,13 +131,13 @@ copy target\release\system-monitor.exe ..
 
 Apart from a program of its own, it runs in a sandbox: a worker without a page, a network, files, storage or the clipboard. It can't see other plugins, and it can't draw in the notch itself: it says what to show, and Top Notch shows it.
 
-Top Notch stops a plugin that fails to start, doesn't answer for about 20 seconds, or sends more than 100 messages a second. The last goes for its program too. The user sees why and can restart it.
+Top Notch stops a plugin that fails to start, doesn't answer for about 20 seconds (or has used up its memory), or sends more than 100 messages a second. The last goes for its program too. The user sees why and can restart it.
 
 Limits: `main.js` 1 MB, `plugin.json` 64 KB, saved data 64 KB, a program 16 MB, a line from it 64 KB, a zip 20 MB. Two buttons fit beside the gear, so the user chooses which (*Customise* → *Arrange*, where they also order and hide the widgets). Icons show while something is playing.
 
 ## Handing it out
 
-Zip the two files, and the program if there is one (or the folder with them), and share the zip. Anything else in it is ignored. Others install it with *Install from file…* in the Customise window. Raise `version` for an update: installing it over the old one keeps the user's settings and saved data, and asks again if it needs more permissions.
+Zip the two files, and the program if there is one (or the folder with them), and share the zip. Anything else in it is ignored. Others install it with *Install from file…* in the Customise window. Raise `version` for an update: installing it over the old one keeps the user's settings and saved data, and asks again if it needs more permissions. Keep `author` the same too: the user is warned when it changes.
 
 Top Notch doesn't check who made a plugin, and tells the user so.
 

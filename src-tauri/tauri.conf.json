@@ -29,7 +29,8 @@
         "center": false,
         "x": -20000,
         "y": -20000,
-        "dragDropEnabled": true
+        "dragDropEnabled": true,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --enable-features=IsolateSandboxedIframes:grouping/per-document"
       }
     ],
     "security": {

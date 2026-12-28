@@ -57,6 +57,7 @@ git status            # must say "nothing to commit, working tree clean"
 pnpm typecheck
 pnpm test
 pnpm test:rust
+pnpm test:sandbox
 ```
 
 All must pass. Fix anything that fails before going on.

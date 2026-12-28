@@ -64,6 +64,8 @@ export interface Preview {
   dev: boolean;
   /** The version it replaces. */
   replaces: string | null;
+  /** Who made the one whose settings and data it would get, if that was someone else. */
+  authorBefore: string | null;
   /** Permissions the replaced version didn't ask for. */
   added: Permission[];
 }

@@ -10,6 +10,7 @@
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir src",
+    "test:sandbox": "vitest run --dir tests",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "app:dev": "tauri dev",
     "app:build": "tauri build",
