@@ -5,7 +5,7 @@ import "./styles/globals.css";
 
 const PluginManager = lazy(() => import("./components/plugins/PluginManager"));
 
-// The plugin window (plugins.rs) is this same page, opened with #plugins.
+// The Customise window (plugins.rs) is this same page, opened with #plugins.
 const page = location.hash === "#plugins" ? <PluginManager /> : <App />;
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

@@ -1,3 +1,4 @@
+import { useSavedTheme } from "../../hooks/useSavedSettings";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { settingValues } from "../../plugins/messages";
 import { PERMISSIONS, type Permission, type PluginInfo, type PluginList, type PluginSetting, type Preview, type SettingValue } from "../../plugins/types";
@@ -15,39 +16,21 @@ import {
   setPluginSettings,
   uninstallPlugin,
 } from "../../services/pluginService";
-import { cleanTheme, type Theme } from "../../utils/theme";
 import { Card, Row, Segmented, Switch } from "../notch/controls";
 import { PluginIcon } from "../notch/icons";
+import { Arrange } from "./Arrange";
 import "../../styles/plugins.css";
 
-type Tab = "installed" | "developer";
+type Tab = "plugins" | "arrange" | "developer";
+const NO_PLUGINS: PluginInfo[] = [];
 /** Runs something that can fail, and shows why at the top. */
 type Try = (action: () => Promise<unknown>) => Promise<void>;
 
-/** The notch's theme. Read, never written: its settings belong to the notch's own window. */
-function savedTheme(): Theme {
-  try {
-    return cleanTheme(JSON.parse(localStorage.getItem("top-notch.settings") ?? "{}")?.state?.settings?.theme);
-  } catch {
-    return cleanTheme(undefined);
-  }
-}
-
-function useTheme(): Theme {
-  const [theme, setTheme] = useState(savedTheme);
-  useEffect(() => {
-    const update = () => setTheme(savedTheme());
-    window.addEventListener("storage", update);
-    return () => window.removeEventListener("storage", update);
-  }, []);
-  return theme;
-}
-
-/** The plugin window: install, switch, set up and remove plugins, and develop your own. */
+/** The Customise window: install, switch, set up and remove plugins, arrange the notch, and develop your own plugins. */
 export default function PluginManager() {
-  const theme = useTheme();
+  const theme = useSavedTheme();
   const [list, setList] = useState<PluginList | null>(null);
-  const [tab, setTab] = useState<Tab>("installed");
+  const [tab, setTab] = useState<Tab>("plugins");
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [picking, setPicking] = useState(false);
@@ -91,8 +74,8 @@ export default function PluginManager() {
   return (
     <main className="notch-root plugins-window" data-theme={theme}>
       <header className="flex items-center gap-3">
-        <h1 className="mr-auto text-[17px] font-semibold">Plugins</h1>
-        <Segmented<Tab> value={tab} options={[["installed", "Installed"], ["developer", "Developer"]]} onChange={setTab} />
+        <h1 className="mr-auto text-[17px] font-semibold">Customise</h1>
+        <Segmented<Tab> value={tab} options={[["plugins", "Plugins"], ["arrange", "Arrange"], ["developer", "Developer"]]} onChange={setTab} />
       </header>
 
       {error && (
@@ -101,20 +84,22 @@ export default function PluginManager() {
         </div>
       )}
 
-      {preview ? (
+      {tab === "arrange" ? (
+        <Arrange plugins={list?.plugins ?? NO_PLUGINS} />
+      ) : preview ? (
         <Confirm
           preview={preview}
           onCancel={() => setPreview(null)}
           onInstall={() =>
             attempt(async () => {
               await installPlugin().finally(() => setPreview(null));
-              setTab(preview.dev ? "developer" : "installed");
+              setTab(preview.dev ? "developer" : "plugins");
             })
           }
         />
       ) : (
         <>
-          {tab === "installed" ? (
+          {tab === "plugins" ? (
             <div className="flex gap-2">
               <Button disabled={picking} onClick={() => pick("file")}>Install from file…</Button>
               <Button disabled={picking} onClick={() => pick("folder")}>Install from folder…</Button>
@@ -136,8 +121,8 @@ export default function PluginManager() {
           {plugins.map((p) => (
             <PluginCard key={p.id} plugin={p} attempt={attempt} />
           ))}
-          {list && plugins.length === 0 && (tab === "installed" || list.developer) && (
-            <p className="plugin-empty">{tab === "installed" ? "No plugins yet. A plugin is a zip file, or a folder with plugin.json and main.js." : "Nothing loaded. The guide and a template are in the sdk folder of Top Notch's source code."}</p>
+          {list && plugins.length === 0 && (tab === "plugins" || list.developer) && (
+            <p className="plugin-empty">{tab === "plugins" ? "No plugins yet. A plugin is a zip file, or a folder with plugin.json and main.js." : "Nothing loaded. The guide and a template are in the sdk folder of Top Notch's source code."}</p>
           )}
         </>
       )}

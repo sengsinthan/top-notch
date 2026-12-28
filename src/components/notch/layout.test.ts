@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISTANCE_ROW_HEIGHT, MAX_ALERT_ROWS, MAX_BEHAVIOUR_ROWS, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
+import { DISTANCE_ROW_HEIGHT, MAX_ALERT_ROWS, MAX_BEHAVIOUR_ROWS, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, ROW_HEIGHT, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
 import { SHORTCUT_ACTIONS } from "../../utils/shortcuts";
 
 describe("settings size", () => {
@@ -48,10 +48,16 @@ describe("settings size", () => {
     expect(pillSize("compact", true, "general", { lyrics: true })).toEqual(SIZES.compact);
   });
 
-  it("a plugin's widget has the player's size, whatever the music does", () => {
+  it("a widget besides the music has the player's size, whatever the music does", () => {
     expect(pillSize("expanded", true, "general", { widget: true, lyrics: true, fullLyrics: true })).toEqual(SIZES.expanded);
     expect(pillSize("expanded", false, "general", { widget: true })).toEqual(SIZES.expanded);
-    expect(pillSize("compact", false, "general", { widget: true })).toEqual(SIZES.compactIdle);
+    expect(pillSize("compact", false, "general", { widget: true, rows: 2 })).toEqual(SIZES.compactIdle);
+  });
+
+  it("the other widgets add a row each, until the window is full", () => {
+    expect(pillSize("expanded", true, "general", { lyrics: true, rows: 2 })).toEqual({ w: SIZES.expanded.w, h: SIZES.expandedLyrics.h + 2 * ROW_HEIGHT });
+    expect(pillSize("expanded", false, "general", { rows: 1 })).toEqual({ w: SIZES.expanded.w, h: SIZES.expandedIdle.h + ROW_HEIGHT });
+    expect(pillSize("expanded", true, "general", { widget: true, rows: 40 })).toEqual({ w: SIZES.expanded.w, h: MAX_PILL.h });
   });
 
   it("the whole song's lyrics take the panel's place", () => {

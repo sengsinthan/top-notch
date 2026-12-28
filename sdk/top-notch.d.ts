@@ -52,9 +52,9 @@ interface TopNotchWidget {
    * long it takes in all (up to a day). Top Notch counts by itself; at 0 it's up to the plugin to show something else.
    */
   countdown?: { end: number; total: number };
-  /** Up to 3. With 1 or 3, the middle one is larger: the main one. */
+  /** Up to 3. With 1 or 3, the middle one is the main one: larger, and still there while another widget is open. */
   controls?: TopNotchControl[];
-  /** In the middle of something: lights up its button, and opens the notch with this widget while no music plays. */
+  /** In the middle of something: the notch opens with this widget open while no music plays. */
   active?: boolean;
 }
 
@@ -85,10 +85,10 @@ declare const topNotch: {
   icon(icon: { text?: string | number; label?: string } | null): void;
   /** The button's tooltip, and whether it looks switched on. Needs the place "button". */
   button(button: { label?: string; on?: boolean }): void;
-  /** The plugin's widget in the open notch. Needs the place "widget", which comes with a button that opens it. */
+  /** The plugin's widget in the open notch. Needs the place "widget". */
   widget(widget: TopNotchWidget): void;
   /** Keeps one value (anything JSON can hold, up to 64 KB) for next time, as `saved`. */
   save(value: unknown): void;
-  /** Writes to the plugin's log, in the plugin window. */
+  /** Writes to the plugin's log, in the Customise window. */
   log(...values: unknown[]): void;
 };

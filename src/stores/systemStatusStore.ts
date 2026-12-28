@@ -1,13 +1,15 @@
 import { create } from "zustand";
-import type { BatteryAlert } from "../services/windowService";
+import type { BatteryAlert, SystemStatus } from "../services/windowService";
 import { HUD_MS } from "./volumeStore";
 
 /** Low-battery warnings stay up longer than the other alerts. */
 export const BATTERY_WARNING_MS = 4000;
 
+export type BatteryLevel = NonNullable<SystemStatus["battery"]>;
+
 interface SystemStatusStore {
-  /** False on a PC without a battery (the battery setting is hidden then). */
-  hasBattery: boolean;
+  /** As last read; null on a PC without a battery (its setting and widget are hidden then). */
+  level: BatteryLevel | null;
   /** Windows' Do Not Disturb; null when it can't be read. */
   windowsDnd: boolean | null;
   /** Do Not Disturb is on now (by the chosen mode); set by useSystemStatus. */
@@ -20,7 +22,7 @@ interface SystemStatusStore {
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useSystemStatusStore = create<SystemStatusStore>((set) => ({
-  hasBattery: false,
+  level: null,
   windowsDnd: null,
   dndActive: false,
   battery: null,
@@ -46,6 +48,16 @@ export function batteryText(a: BatteryAlert): string {
     case "full":
       return "Fully charged";
   }
+}
+
+/** What the battery widget says beside the level. */
+export function levelText({ percent, pluggedIn }: BatteryLevel): string {
+  return !pluggedIn ? "On battery" : percent >= 100 ? "Fully charged" : "Charging";
+}
+
+/** As the warnings: from 20 % and 10 % down. */
+export function levelTone({ percent, pluggedIn }: BatteryLevel): "warn" | "danger" | undefined {
+  return pluggedIn || percent > 20 ? undefined : percent > 10 ? "warn" : "danger";
 }
 
 /** Low and very low battery still show during Do Not Disturb. */

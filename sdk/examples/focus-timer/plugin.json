@@ -2,7 +2,7 @@
   "id": "top-notch.examples.focus-timer",
   "name": "Focus timer",
   "version": "1.1.0",
-  "description": "Focus for a while, then take a break. Click its button in the open notch to see it.",
+  "description": "Focus for a while, then take a break. It has its own place in the open notch.",
   "author": "Top Notch",
   "apiVersion": 1,
   "permissions": ["popup", "media.read", "media.control"],

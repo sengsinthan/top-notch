@@ -1056,7 +1056,7 @@ p.lyrics-line {
   width: 26px;
   height: 26px;
 }
-/* There's no room for more; Settings → General → Arrange says which two come first. */
+/* There's no room for more; Customise → Arrange says which two come first. */
 .icon-group > .notch-item:not(:empty) ~ .notch-item:not(:empty) ~ .notch-item {
   display: none;
 }
@@ -1064,12 +1064,56 @@ p.lyrics-line {
   display: flex;
   touch-action: none;
 }
-/* Settings → General → Arrange. */
-.arrange-list {
+/* The expanded notch: its widgets, one open and a row for each of the others. */
+.widget-stack {
+  height: 100%;
+}
+.widget-stack[data-scrolls="true"] {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--ink) / 0.2) transparent;
 }
+.widget {
+  position: relative;
+  overflow: hidden;
+}
+.widget + .widget {
+  border-top: 1px solid rgb(var(--ink) / 0.09);
+}
+.widget-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 0 22px 0 18px;
+}
+/* Everything on the row but its control belongs to the button that opens it. */
+.widget-row > * {
+  position: relative;
+  pointer-events: none;
+}
+.widget-row > .control-button {
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+.widget-row > .widget-row-open {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.15s ease;
+}
+.widget-row-open:hover {
+  background: rgb(var(--ink) / 0.05);
+}
+.widget-row-open:focus-visible {
+  box-shadow: inset 0 0 0 2px rgb(var(--ink) / 0.6);
+}
+
+/* The Customise window's Arrange tab. */
 .arrange-item {
   display: flex;
   align-items: center;

@@ -21,7 +21,8 @@ export interface RunnerEvents {
   onFailed(reason: string): void;
 }
 
-const START_MS = 10_000;
+/** Long, as it starts with Top Notch: at login, when the PC is busiest. */
+const START_MS = 30_000;
 const PING_MS = 5000;
 /** This many pings without an answer: it is stuck. */
 const MAX_MISSED = 3;

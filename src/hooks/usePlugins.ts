@@ -1,12 +1,11 @@
 import { useEffect } from "react";
 import { PluginHost } from "../plugins/host";
-import { EMPTY_WIDGET } from "../plugins/messages";
 import { runPlugin } from "../plugins/runner";
 import { getPluginCode, getPlugins, logPlugin, onPluginsChanged, pluginMedia, reportPlugin, savePlugin } from "../services/pluginService";
 import { appError, getSystemStatus, onBattery } from "../services/windowService";
 import type { MediaState } from "../types/media";
 import { useMediaStore } from "../stores/mediaStore";
-import { usePluginStore } from "../stores/pluginStore";
+import { activePlugin, usePluginStore } from "../stores/pluginStore";
 import { useSystemStatusStore } from "../stores/systemStatusStore";
 
 /** Windows only announces some battery levels, so the level is read this often while a plugin wants it. */
@@ -35,8 +34,7 @@ export function usePlugins(): void {
         log: logPlugin,
         save: savePlugin,
         media: pluginMedia,
-        added: ({ id, manifest: m }) =>
-          m && add({ id, name: m.name, path: m.icon, places: m.places, icon: null, button: { label: "", on: false }, widget: m.places.includes("widget") ? EMPTY_WIDGET : null }),
+        added: ({ id, manifest }) => manifest && add(activePlugin(id, manifest)),
         removed: remove,
         popup: (id, popup) => {
           if (!useSystemStatusStore.getState().dndActive) show(id, popup);

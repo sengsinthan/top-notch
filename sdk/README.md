@@ -7,7 +7,7 @@ This is plugin API 1. The number goes up only when a change would break existing
 ## Try it
 
 1. Copy `template` somewhere and give it your own `id` and `name` in `plugin.json`.
-2. Open **Plugins…** from the tray icon's menu, go to *Developer* and switch on *Developer mode*.
+2. Open **Customise…** from the tray icon's menu, go to *Developer* and switch on *Developer mode*.
 3. Choose *Load a folder…*, pick your folder and check the permissions.
 4. Change `main.js`, then press *Restart* on your plugin. Its log and errors are right there.
 
@@ -23,7 +23,7 @@ This is plugin API 1. The number goes up only when a change would break existing
 | `apiVersion` | `1` |
 | `minAppVersion` | Optional: the oldest Top Notch it works with |
 | `permissions` | What it needs, see below. The user sees the list before installing, and can take each one back |
-| `places` | Where it shows something: `"widget"` or `"button"`, and `"icon"` |
+| `places` | Where it shows something: `"widget"`, `"button"`, `"icon"` |
 | `icon` | Optional: an SVG path (what goes in `d="…"`) in a 24 × 24 box, filled in one colour |
 | `settings` | Optional, up to 20: Top Notch shows and saves them |
 
@@ -67,7 +67,7 @@ topNotch.on("media", (media) => {
 
 ### A widget
 
-The open notch shows one widget at a time: the music, or a plugin's. Each has two parts: what it shows, and below that its controls. With the place `"widget"`, your plugin gets a button beside the gear that opens its widget (so it can't have `"button"` too), and you say what is in it:
+The open notch shows its widgets below each other: the music, the battery and the plugins'. One of them is open, with two parts: what it shows, and below that its controls. The others are a row each, and a click on a row opens it. With the place `"widget"`, your plugin has one, and you say what is in it:
 
 ```js
 topNotch.widget({
@@ -83,8 +83,9 @@ topNotch.on("control", (id) => {
 
 - Each call replaces everything in it. What you leave out isn't shown; without a `title`, it's the plugin's name.
 - `countdown` shows the time left and a bar, and Top Notch does the counting: don't send it every second. For anything else there are `text` and `progress` (0 to 1).
-- Up to three `controls`, each with an `icon` (`play`, `pause`, `stop`, `next`, `previous`) or a `text` of up to 4 characters. With one or three, the middle one is larger: make it the main one. A control that keeps its `id` keeps the keyboard's focus.
-- `active` means it is in the middle of something: its button lights up, and if no music is playing the notch opens with it.
+- Up to three `controls`, each with an `icon` (`play`, `pause`, `stop`, `next`, `previous`) or a `text` of up to 4 characters. With one or three, the middle one is the main one: it is larger, and stays in the row while another widget is open. A control that keeps its `id` keeps the keyboard's focus.
+- `active` means it is in the middle of something: if no music is playing, it is the one that is open when the notch opens.
+- The row has the title, the time left or the `text`, and the main control, so put what matters most first.
 
 It is one plain script, so `import` doesn't work. If you use modules or packages, bundle them into one file first (`esbuild --bundle --format=iife`).
 
@@ -94,11 +95,11 @@ It runs in a sandbox: a worker without a page, a network, files, storage or the 
 
 Top Notch stops a plugin that fails to start, doesn't answer for about 20 seconds, or sends more than 100 messages a second. The user sees why and can restart it.
 
-Limits: `main.js` 1 MB, `plugin.json` 64 KB, saved data 64 KB, a zip 4 MB. Two buttons (the widgets' and others) fit beside the gear, so the user chooses which (Settings → General → *Arrange*). Icons show while something is playing.
+Limits: `main.js` 1 MB, `plugin.json` 64 KB, saved data 64 KB, a zip 4 MB. Two buttons fit beside the gear, so the user chooses which (*Customise* → *Arrange*, where they also order and hide the widgets). Icons show while something is playing.
 
 ## Handing it out
 
-Zip the two files (or the folder with them) and share the zip. Others install it with *Install from file…* in the plugin window. Raise `version` for an update: installing it over the old one keeps the user's settings and saved data, and asks again if it needs more permissions.
+Zip the two files (or the folder with them) and share the zip. Others install it with *Install from file…* in the Customise window. Raise `version` for an update: installing it over the old one keeps the user's settings and saved data, and asks again if it needs more permissions.
 
 Top Notch doesn't check who made a plugin, and tells the user so.
 

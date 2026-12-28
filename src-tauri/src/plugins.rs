@@ -42,7 +42,7 @@ use crate::media;
 pub const WINDOW: &str = "plugins";
 /// The list changed: plugins may have to start or stop.
 const CHANGED_EVENT: &str = "plugins://changed";
-/// Only what the plugin window shows changed: running or not, and the logs.
+/// Only what the Customise window shows changed: running or not, and the logs.
 const STATUS_EVENT: &str = "plugins://status";
 
 /// What `topNotch` offers plugins. Goes up only when that breaks existing ones.
@@ -215,9 +215,6 @@ fn parse_manifest(bytes: &[u8], app_version: &str) -> Result<Manifest, String> {
         if !path {
             return Err(format!("{MANIFEST}: \"icon\" must be an SVG path (what goes in d=\"…\"), in a 24 × 24 box"));
         }
-    }
-    if m.places.contains(&Place::Widget) && m.places.contains(&Place::Button) {
-        return Err(format!("{MANIFEST}: \"places\": a widget comes with a button that opens it, so it can't have \"button\" too"));
     }
     if m.settings.len() > 20 {
         return Err(format!("{MANIFEST}: more than 20 settings"));
@@ -816,7 +813,7 @@ pub async fn open_plugins(app: AppHandle) {
     open_window(&app);
 }
 
-/// Shows the plugin window. Not from the main thread's own events (the tray menu):
+/// Shows the Customise window (plugins, and arranging the notch). Not from the main thread's own events (the tray menu):
 /// making a window there hangs on Windows, so those go through `async_runtime::spawn`.
 pub fn open_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(WINDOW) {
@@ -825,7 +822,7 @@ pub fn open_window(app: &AppHandle) {
         return;
     }
     let built = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html#plugins".into()))
-        .title("Top Notch plugins")
+        .title("Customise Top Notch")
         .inner_size(560.0, 640.0)
         .min_inner_size(460.0, 400.0)
         .background_color(tauri::window::Color(20, 20, 22, 255))
@@ -833,7 +830,7 @@ pub fn open_window(app: &AppHandle) {
         .center()
         .build();
     if let Err(e) = built {
-        log::error!("plugin window not opened: {e}");
+        log::error!("customise window not opened: {e}");
     }
 }
 
@@ -914,8 +911,8 @@ mod tests {
         assert!(error(json!({ "apiVersion": "1" })).contains("apiVersion"));
         assert!(error(json!({ "permisions": [] })).contains("permisions"));
         assert!(error(json!({ "permissions": ["files.read"] })).contains("files.read"));
-        assert!(parse_manifest(&with_fields(json!({ "places": ["widget", "icon"] })), APP).is_ok());
-        assert!(error(json!({ "places": ["widget", "button"] })).contains("comes with a button"));
+        assert!(parse_manifest(&with_fields(json!({ "places": ["widget", "button", "icon"] })), APP).is_ok());
+        assert!(error(json!({ "places": ["window"] })).contains("window"));
         assert!(error(json!({ "id": "../../evil.x" })).contains("\"id\""));
         assert!(error(json!({ "version": "1.0" })).contains("\"version\""));
         assert!(error(json!({ "name": " " })).contains("empty"));

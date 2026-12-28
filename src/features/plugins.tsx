@@ -1,16 +1,12 @@
 import { PluginIcon } from "../components/notch/icons";
 import { usePlugins } from "../hooks/usePlugins";
-import { useFirstWidget } from "../hooks/useWidget";
 import { usePluginStore } from "../stores/pluginStore";
 import type { NotchFeature } from "./types";
 
-/** Plugins made by others: they run in a sandbox (src/plugins) and only send what to show. Their buttons and icons are in `items.tsx`, their widgets in `PluginWidget.tsx`. */
+/** Plugins made by others: they run in a sandbox (src/plugins) and only send what to show. Their buttons and icons are in `items.tsx`, their widgets in `widgets.tsx`. */
 export const plugins: NotchFeature = {
   id: "plugins",
-  useSetup() {
-    usePlugins();
-    useFirstWidget();
-  },
+  useSetup: usePlugins,
   useHud() {
     const popup = usePluginStore((s) => s.popup);
     const path = usePluginStore((s) => s.active.find((p) => p.id === s.popup?.id)?.path ?? null);

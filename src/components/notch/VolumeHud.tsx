@@ -8,6 +8,8 @@ import { VolumeIcon } from "./icons";
 interface Props {
   /** Covers the whole pill when collapsed; a strip along the bottom when expanded. */
   full: boolean;
+  /** The strip's height; the usual one covers the player's controls. */
+  height?: number;
   accent: string | null;
   /** The player's volume can be shown (a player is open and the notch isn't in settings). */
   player: boolean;
@@ -18,7 +20,7 @@ interface Props {
  * for the pop-ups of the features in `src/features`. The player's volume wins,
  * as it is what the user is changing from the notch.
  */
-export function VolumeHud({ full, accent, player }: Props) {
+export function VolumeHud({ full, height, accent, player }: Props) {
   const playerVisible = useVolumeStore((s) => s.visible) && player;
   const level = useVolumeStore((s) => s.level);
   const unavailable = useVolumeStore((s) => s.unavailable);
@@ -46,6 +48,7 @@ export function VolumeHud({ full, accent, player }: Props) {
         <motion.div
           key={content.key}
           className={`volume-hud ${full ? "volume-hud--full" : "volume-hud--strip"}`}
+          style={{ height }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

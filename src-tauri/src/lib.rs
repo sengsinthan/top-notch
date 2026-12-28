@@ -23,10 +23,10 @@ const OPEN_SETTINGS_EVENT: &str = "notch://open-settings";
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, "toggle", "Show / hide notch", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let plugins = MenuItem::with_id(app, "plugins", "Plugins…", true, None::<&str>)?;
+    let customise = MenuItem::with_id(app, "customise", "Customise…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Top Notch", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&toggle, &settings, &plugins, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&toggle, &settings, &customise, &separator, &quit])?;
 
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Top Notch")
@@ -41,7 +41,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 visibility::show(app);
                 let _ = app.emit(OPEN_SETTINGS_EVENT, ());
             }
-            "plugins" => {
+            "customise" => {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { plugins::open_window(&app) });
             }
@@ -120,7 +120,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // The plugin window is an ordinary one.
+            // The Customise window is an ordinary one.
             if window.label() != window::MAIN {
                 return;
             }

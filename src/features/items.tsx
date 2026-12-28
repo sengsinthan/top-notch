@@ -38,26 +38,21 @@ function DndMoon() {
 
 const usePlugin = (id: string) => usePluginStore((s) => s.active.find((p) => p.id === id));
 
-/** Opens the plugin's widget; without one, what a click does is up to the plugin. */
 function PluginButton({ id }: { id: string }) {
   const plugin = usePlugin(id);
-  const setWidget = useUiStore((s) => s.setWidget);
   if (!plugin) return null;
-  const { widget } = plugin;
-  const label = (!widget && plugin.button.label) || plugin.name;
-  const on = widget ? widget.active : plugin.button.on;
+  const label = plugin.button.label || plugin.name;
   return (
     <button
       type="button"
       className="icon-button"
       aria-label={label}
       title={label}
-      aria-pressed={widget ? undefined : on}
-      style={on ? { color: "var(--accent-ui)" } : undefined}
+      aria-pressed={plugin.button.on}
+      style={plugin.button.on ? { color: "var(--accent-ui)" } : undefined}
       onClick={(e) => {
         e.stopPropagation();
-        if (widget) setWidget(id);
-        else pressPlugin(id);
+        pressPlugin(id);
       }}
     >
       <PluginIcon path={plugin.path} size={16} />
@@ -95,7 +90,7 @@ function pluginItem({ id, name, path }: ActivePlugin, kind: ItemKind): NotchItem
 export function useItems(kind: ItemKind): NotchItem[] {
   const place = kind === "buttons" ? "button" : "icon";
   const fromPlugins = usePluginStore((s) => s.active)
-    .filter((p) => p.places.includes(place) || (kind === "buttons" && p.widget))
+    .filter((p) => p.places.includes(place))
     .map((p) => pluginItem(p, kind));
   if (kind === "buttons") {
     return [

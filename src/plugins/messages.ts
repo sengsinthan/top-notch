@@ -40,7 +40,7 @@ export interface PluginWidgetState {
   /** Takes the place of `progress`. */
   countdown: PluginCountdown | null;
   controls: PluginControl[];
-  /** In the middle of something: its button is lit, and the notch opens with it while no music plays. */
+  /** In the middle of something: it's the one that is open when the notch opens while no music plays. */
   active: boolean;
 }
 export const EMPTY_WIDGET: PluginWidgetState = { title: "", text: "", progress: null, countdown: null, controls: [], active: false };

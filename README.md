@@ -93,8 +93,9 @@ them later.
 | Maximised windows | Settings → Behaviour → *Hide over maximised windows* (off at first): the notch slides away while it would cover the top of a window, where title bars, tabs and search boxes are. That is usually a maximised window, or one snapped to a side. To see it, rest the pointer at the top of the screen, in the middle, for a moment; it goes again when you move away. The shortcut (Ctrl+Alt+N) and the tray icon bring it back too, and pop-ups (a new song, the volume) still show for a moment |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Themes | Settings → General → **Theme**: **Black** (the default), **Glass** (see-through: the desktop shows through the pill) or **Light**. **Accent** colours the progress bar, waveform, volume bar and every control that is on (switches, shuffle and repeat, lyrics, the sleep timer): **Artwork** (taken from the song playing, and shown in its swatch), **None** (the theme's own colour), or blue, purple, pink, red, orange or green. Each is tuned to read on both dark and light |
-| Buttons and icons | Settings → General → *Arrange*: drag the expanded notch's buttons (file shelf, lyrics) and the collapsed notch's icons (sleep timer, file shelf, Do Not Disturb) into the order you like, and switch off the ones you don't want. The expanded notch's buttons can also be dragged right where they are. From the keyboard, the up and down arrows move the one in focus |
-| Plugins | Tray icon → Plugins…, or Settings → General → *Plugins*: install a plugin from a zip or a folder, after seeing what it asks to do. Each has a switch, its own settings, and permissions you can take back. A plugin can have a widget of its own in the open notch (click its button beside the gear; **♪ Music** goes back), show pop-ups and an icon, and control playback; it runs in a sandbox without access to your files or the internet, and one that hangs is stopped. Plugins aren't checked by Top Notch. To make one, see [sdk/README.md](sdk/README.md) |
+| Widgets | Clicking the notch opens it with its widgets below each other: the music, the battery (on a laptop) and those of plugins. One is open, with its controls below it; the others are a row each, with their main control. Click a row to open it. The music is open first while it plays; otherwise a plugin's that is in the middle of something, such as a running timer |
+| Widgets, buttons and icons | Tray icon → Customise…, or Settings → General → *Customise*, then *Arrange*: drag the expanded notch's widgets and buttons (file shelf, lyrics) and the collapsed notch's icons (sleep timer, file shelf, Do Not Disturb) into the order you like, and switch off the ones you don't want. The expanded notch's buttons can also be dragged right where they are. From the keyboard, the up and down arrows move the one in focus |
+| Plugins | In the same window, under *Plugins*: install a plugin from a zip or a folder, after seeing what it asks to do. Each has a switch, its own settings, and permissions you can take back. A plugin can have a widget of its own in the open notch, show pop-ups, a button and an icon, and control playback; it runs in a sandbox without access to your files or the internet, and one that hangs is stopped. Plugins aren't checked by Top Notch. To make one, see [sdk/README.md](sdk/README.md) |
 | Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing or over maximised windows, the file shelf, pause when headphones disconnect or during calls, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
@@ -169,8 +170,9 @@ src/                         React UI
     NotchWindow.tsx          orchestrator: view switching, hover, keyboard, scroll-to-volume
     CompactView / ExpandedView / IdleView / PeekView / SettingsView / ShelfView
                              the pill's states (PeekView = short banner on track change)
-    WidgetFrame.tsx          the open notch for every widget: what it shows, below it its controls, and the gear.
-                             ExpandedView is the music's; PluginWidget draws the plugins' from what they send
+    WidgetStack.tsx          the expanded notch: its widgets, one open and a row for each of the others
+    WidgetFrame.tsx          an open widget: what it shows, below it its controls, and the gear
+    MusicWidget, PluginWidget  the player's (ExpandedView or IdleView), and the plugins', drawn from what they send
     VolumeHud.tsx            volume display while scrolling over the notch, and the features' pop-ups
     PrivacyIndicator.tsx     microphone/camera dot and the muted microphone
     Lyrics.tsx               lyrics panel (expanded) and its button
@@ -179,11 +181,12 @@ src/                         React UI
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
   features/                  parts that plug into the notch from the list in index.ts (systemVolume, micCamera,
                              lockKeys, battery, shelf, arrange, plugins); types.ts says what each can bring: events,
-                             pop-up, view, button, icon, switch in Settings. items.tsx: the buttons and icons,
-                             as the user arranged them
+                             pop-up, view, widget, button, icon, switch in Settings. items.tsx: the buttons and
+                             icons, widgets.tsx: the widgets, both as the user arranged them
   plugins/                   plugins made by others: host (which run, and what they are told), runner (one plugin in a
                              worker in a sandboxed frame), api.js (the `topNotch` it gets), messages (checks all it sends)
-  components/plugins/        the plugin window (the same page, opened with #plugins)
+  components/plugins/        the Customise window: plugins and Arrange (the same page, opened with #plugins). It never
+                             saves the notch's settings itself: it sends changes to the notch (arrangeService)
   hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
                              useArtworkColor (artwork hue for the accent), useTrackPeek (show song on track change),
                              useGlobalHotkeys (system-wide shortcuts),

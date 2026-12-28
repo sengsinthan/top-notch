@@ -20,7 +20,7 @@ export function useSystemStatus(): void {
 
   useEffect(() => {
     getSystemStatus().then(
-      (s) => useSystemStatusStore.setState({ hasBattery: s.battery !== null, windowsDnd: s.windowsDnd }),
+      (s) => useSystemStatusStore.setState({ level: s.battery, windowsDnd: s.windowsDnd }),
       (e) => appError("system_status failed", e),
     );
     const offDnd = onWindowsDnd((on) => useSystemStatusStore.setState({ windowsDnd: on }));

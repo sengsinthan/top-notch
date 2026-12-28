@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import type { PluginButtonState, PluginIconState, PluginPopup, PluginWidgetState } from "../plugins/messages";
-import type { Place } from "../plugins/types";
+import { EMPTY_WIDGET, type PluginButtonState, type PluginIconState, type PluginPopup, type PluginWidgetState } from "../plugins/messages";
+import type { Manifest, Place } from "../plugins/types";
 
 /** A running plugin, as far as the notch shows it. */
 export interface ActivePlugin {
@@ -13,6 +13,11 @@ export interface ActivePlugin {
   button: PluginButtonState;
   /** null when it has none. */
   widget: PluginWidgetState | null;
+}
+
+/** As it starts, before it has said what to show. */
+export function activePlugin(id: string, m: Manifest): ActivePlugin {
+  return { id, name: m.name, path: m.icon, places: m.places, icon: null, button: { label: "", on: false }, widget: m.places.includes("widget") ? EMPTY_WIDGET : null };
 }
 
 interface PluginStore {

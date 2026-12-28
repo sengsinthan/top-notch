@@ -49,6 +49,9 @@ export const BEHAVIOUR_ROWS = 4;
 /** …and room for this many of the features'; with more, it scrolls. */
 export const MAX_BEHAVIOUR_ROWS = 1;
 
+/** A widget that isn't open, in the expanded notch. */
+export const ROW_HEIGHT = 48;
+
 /** Transparent margin around the pill for its shadow and hover growth. */
 export const MARGIN_X = 16;
 export const MARGIN_BOTTOM = 22;
@@ -66,8 +69,10 @@ export interface SizeOptions {
   behaviourRows?: number;
   /** Shortcuts flagged as used by another app. */
   shortcutWarnRows?: number;
-  /** The expanded notch shows a plugin's widget: the player's size without lyrics, with or without a track. */
+  /** The open widget isn't the music's: it has the player's size without lyrics, with or without a track. */
   widget?: boolean;
+  /** Widgets that aren't open, a row each. */
+  rows?: number;
   /** The expanded player shows its lyrics panel. */
   lyrics?: boolean;
   /** It shows the whole song's lyrics instead. */
@@ -90,6 +95,7 @@ export function pillSize(
     behaviourRows = 0,
     shortcutWarnRows = 0,
     widget = false,
+    rows = 0,
     lyrics = false,
     fullLyrics = false,
     feature = null,
@@ -113,9 +119,10 @@ export function pillSize(
   }
   if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
   if (view === "expanded") {
-    if (widget) return SIZES.expanded;
-    if (!hasMedia) return SIZES.expandedIdle;
-    return fullLyrics ? SIZES.expandedFullLyrics : lyrics ? SIZES.expandedLyrics : SIZES.expanded;
+    const music = !hasMedia ? SIZES.expandedIdle : fullLyrics ? SIZES.expandedFullLyrics : lyrics ? SIZES.expandedLyrics : SIZES.expanded;
+    const open = widget ? SIZES.expanded : music;
+    // With more than fit, they scroll.
+    return rows === 0 ? open : { w: SIZES.expanded.w, h: Math.min(open.h + rows * ROW_HEIGHT, MAX_PILL.h) };
   }
   return hasMedia ? SIZES.compact : SIZES.compactIdle;
 }

@@ -10,6 +10,8 @@ interface Props {
   expanded: boolean;
 }
 
+export const idleTitle = (loaded: boolean, available: boolean) => (!loaded ? "Loading…" : available ? "Nothing playing" : "Media unavailable");
+
 /** Nothing playing, still loading, or media sessions unavailable. */
 export function IdleView({ expanded }: Props) {
   const loaded = useMediaStore((s) => s.loaded);
@@ -20,7 +22,7 @@ export function IdleView({ expanded }: Props) {
   const privacy = useIndicator();
 
   const Icon = available ? MusicIcon : AlertIcon;
-  const title = !loaded ? "Loading…" : available ? "Nothing playing" : "Media unavailable";
+  const title = idleTitle(loaded, available);
 
   if (!expanded) {
     return (

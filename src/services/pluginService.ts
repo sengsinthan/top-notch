@@ -24,7 +24,7 @@ export async function onPluginStatus(cb: () => void): Promise<UnlistenFn> {
   return listen("plugins://status", () => cb());
 }
 
-/** For the plugin window's buttons: rejects with a text for the user. */
+/** For the Customise window's buttons: rejects with a text for the user. */
 async function ask<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!inTauri) throw "Plugins only work in the app";
   return invoke<T>(cmd, args);
@@ -48,8 +48,8 @@ function call(cmd: string, args: Record<string, unknown> = {}): void {
   invoke(cmd, args).catch((e) => appError(`${cmd} failed`, e));
 }
 
-/** Opens the plugin window (Settings → General → Plugins). */
-export const openPlugins = () => call("open_plugins");
+/** Opens the Customise window (Settings → General → Customise). */
+export const openCustomise = () => call("open_plugins");
 export const reportPlugin = (id: string, revision: number, running: boolean, failure: string | null) => call("plugin_report", { id, revision, running, failure });
 export const logPlugin = (id: string, lines: string[]) => call("plugin_log", { id, lines });
 export const savePlugin = (id: string, value: unknown) => call("plugin_save", { id, value });

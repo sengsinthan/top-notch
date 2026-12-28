@@ -11,7 +11,7 @@ import {
   type DisplayInfo,
   type HotkeyAction,
 } from "../../services/windowService";
-import { openPlugins } from "../../services/pluginService";
+import { openCustomise } from "../../services/pluginService";
 import { FEATURES } from "../../features";
 import type { FeatureRow, FeatureTab } from "../../features/types";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
@@ -114,7 +114,6 @@ function GeneralSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
   const [autostart, setAutostartState] = useState<boolean | null>(null);
-  const setView = useUiStore((s) => s.setView);
   const version = useUpdateStore((s) => s.currentVersion);
   const loadVersion = useUpdateStore((s) => s.loadVersion);
   const checkOnOpen = useUpdateStore((s) => s.checkOnOpen);
@@ -202,11 +201,8 @@ function GeneralSection() {
 
       <div className="mt-auto flex items-center gap-4 px-1 pt-2 text-[12px]">
         <span className="mr-auto text-notch-muted opacity-50">{version ? `v${version}` : ""}</span>
-        <button type="button" className="text-link" title="Choose and arrange the notch's buttons and icons" onClick={() => setView("arrange")}>
-          Arrange
-        </button>
-        <button type="button" className="text-link" onClick={openPlugins}>
-          Plugins
+        <button type="button" className="text-link" title="Plugins, and what the notch shows where" onClick={openCustomise}>
+          Customise
         </button>
         <button type="button" className="text-link" onClick={() => hideNotch()}>
           Hide notch

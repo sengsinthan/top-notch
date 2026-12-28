@@ -16,9 +16,9 @@ describe("the whole song's lyrics", () => {
     const ui = useUiStore.getState();
     ui.setView("expanded");
     ui.setFullLyrics(true);
-    ui.setWidget("a.b");
-    expect(useUiStore.getState()).toMatchObject({ widget: "a.b", fullLyrics: false });
-    ui.setWidget(null);
+    ui.setWidget("battery");
+    expect(useUiStore.getState()).toMatchObject({ widget: "battery", fullLyrics: false });
+    ui.setWidget("music");
     ui.setView("compact");
   });
 });

@@ -45,8 +45,6 @@ export interface FeatureView {
   size: Size;
   /** A view whose area it must cover as well for now, so that the pill doesn't shrink; null for none. */
   useCovers?(): View | null;
-  /** Stays open when the pointer leaves. */
-  stays?: boolean;
 }
 
 /** A button or icon that the user can move and hide. */
@@ -57,6 +55,22 @@ interface Item {
   Component: ComponentType;
 }
 
+export interface WidgetProps {
+  hasMedia: boolean;
+  artwork: string | null;
+  accent: string | null;
+}
+
+/** One of the widgets below each other in the expanded notch. One is open, and the others are a row each. */
+export interface FeatureWidget {
+  name: string;
+  Icon: ComponentType<{ size?: number; className?: string }>;
+  Open: ComponentType<WidgetProps>;
+  Row: ComponentType<WidgetProps>;
+  /** False while there's nothing it could show on this PC. */
+  useShown?(): boolean;
+}
+
 /** A part of the notch that plugs in from the list in `index.ts`, so the notch itself doesn't have to know it. */
 export interface NotchFeature {
   id: string;
@@ -65,6 +79,7 @@ export interface NotchFeature {
   /** Its pop-up while it has something to show, which also brings back a hidden pill. */
   useHud?(): HudContent | null;
   view?: FeatureView;
+  widget?: FeatureWidget;
   /** Its button in the expanded notch. */
   button?: Item;
   /** Its small icon in the collapsed pill. */

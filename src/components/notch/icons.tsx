@@ -230,6 +230,12 @@ export const CloseIcon = (p: P) => (
   </Svg>
 );
 
+export const ChevronIcon = (p: P) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 9.5l6 6 6-6" />
+  </Svg>
+);
+
 /** A page with a folded corner: a file without an icon of its own. */
 export const FileIcon = (p: P) => (
   <Svg {...p} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round">
