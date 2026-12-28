@@ -40,6 +40,8 @@ export interface Settings {
   showSystemVolume: boolean;
   /** Show which apps use the microphone and camera, a muted microphone while one listens, and pop-ups for them. */
   showMicCamera: boolean;
+  /** Files dropped on the notch are kept on a shelf. */
+  shelf: boolean;
   /** Show Caps Lock / Num Lock turning on or off. */
   showLockKeys: boolean;
   /** The last version whose "What's new" was seen; null until the first launch records it. */
@@ -83,6 +85,7 @@ export const DEFAULT_SETTINGS: Settings = {
   globalHotkeys: true,
   showSystemVolume: true,
   showMicCamera: true,
+  shelf: true,
   showLockKeys: true,
   lastSeenVersion: null,
   checkForUpdates: true,

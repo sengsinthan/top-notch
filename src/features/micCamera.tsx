@@ -41,7 +41,8 @@ export const micCamera: NotchFeature = {
     }
     return null;
   },
-  alert: {
+  row: {
+    tab: "alerts",
     setting: "showMicCamera",
     label: "Microphone and camera",
     hint: "A dot while apps use them, a red mic when muted",

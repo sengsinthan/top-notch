@@ -43,7 +43,8 @@ export const battery: NotchFeature = {
       tone,
     };
   },
-  alert: {
+  row: {
+    tab: "alerts",
     setting: "showBattery",
     label: "Battery and charging",
     hint: "Plugging in, unplugging, low and fully charged",

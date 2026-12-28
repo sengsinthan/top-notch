@@ -5,7 +5,7 @@ import { lockKeys } from "./lockKeys";
 import { micCamera } from "./micCamera";
 import { shelf } from "./shelf";
 import { systemVolume } from "./systemVolume";
-import type { FeatureView, HudContent, NotchFeature } from "./types";
+import type { FeatureTab, FeatureView, HudContent, NotchFeature } from "./types";
 
 /** Every feature, in the order of their rows in Settings. Fixed while the app runs, so their hooks can be called in a loop. */
 export const FEATURES: readonly NotchFeature[] = [systemVolume, micCamera, lockKeys, battery, shelf];
@@ -34,9 +34,9 @@ export function HudWatcher({ onChange }: { onChange(showing: boolean): void }) {
   return null;
 }
 
-/** How many rows the features have in Settings → Alerts. */
-export function useAlertRows(): number {
-  return FEATURES.filter((f) => f.alert && (f.alert.useShown?.() ?? true)).length;
+/** How many rows the features have in a settings tab. */
+export function useFeatureRows(tab: FeatureTab): number {
+  return FEATURES.filter(({ row }) => (row?.useShown?.() ?? true) && row?.tab === tab).length;
 }
 
 /** The feature view with this name; undefined for the notch's own views. */

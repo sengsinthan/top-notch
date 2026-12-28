@@ -27,7 +27,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 use windows::Win32::Foundation::{HWND, SIZE};
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleDC, CreateRectRgn, DeleteDC, DeleteObject, GetDIBits, GetObjectW, SetWindowRgn, BITMAP, BITMAPINFO,
@@ -85,6 +85,8 @@ pub struct Shelf {
     next_id: AtomicU64,
     /// A drag out is in progress: drops (onto the notch itself) are ignored meanwhile.
     dragging: AtomicBool,
+    /// Turned off in Settings: drops are ignored, and what is on the shelf stays for when it's back on.
+    off: AtomicBool,
     /// Held while shelf.json is written, so the last save writes the latest list.
     saving: Mutex<()>,
 }
@@ -92,6 +94,10 @@ pub struct Shelf {
 impl Shelf {
     fn items(&self) -> std::sync::MutexGuard<'_, Vec<Item>> {
         self.items.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn takes_drops(&self) -> bool {
+        !self.off.load(Ordering::SeqCst) && !self.dragging.load(Ordering::SeqCst)
     }
 
     /// Puts `found` files (each with whether it's a folder) on the shelf: ahead
@@ -275,7 +281,7 @@ pub fn load<R: Runtime>(app: &AppHandle<R>) {
 /// Files dropped on the notch (called on the main thread).
 pub fn add<R: Runtime>(app: &AppHandle<R>, dropped: &[PathBuf]) {
     let Some(shelf) = app.try_state::<Shelf>() else { return };
-    if shelf.dragging.load(Ordering::SeqCst) || dropped.is_empty() {
+    if !shelf.takes_drops() || dropped.is_empty() {
         return;
     }
     log::info!("shelf: {} file(s) dropped", dropped.len());
@@ -444,6 +450,12 @@ fn path_of<R: Runtime>(app: &AppHandle<R>, id: u64) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Turns the shelf on or off (it starts on).
+#[tauri::command]
+pub fn shelf_set_enabled(shelf: State<'_, Shelf>, on: bool) {
+    shelf.off.store(!on, Ordering::SeqCst);
+}
+
 #[tauri::command]
 pub fn shelf_items(app: AppHandle) -> Vec<ItemView> {
     snapshot(&app)
@@ -597,6 +609,17 @@ mod tests {
 
     fn p(s: &str) -> PathBuf {
         PathBuf::from(s)
+    }
+
+    #[test]
+    fn takes_drops_unless_off_or_dragging_out() {
+        let shelf = Shelf::default();
+        assert!(shelf.takes_drops());
+        shelf.off.store(true, Ordering::SeqCst);
+        assert!(!shelf.takes_drops());
+        shelf.off.store(false, Ordering::SeqCst);
+        shelf.dragging.store(true, Ordering::SeqCst);
+        assert!(!shelf.takes_drops());
     }
 
     #[test]

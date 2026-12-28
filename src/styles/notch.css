@@ -801,7 +801,7 @@ p.lyrics-line {
   50% { opacity: 0.6; }
 }
 
-/* Players and Alerts: past --max-rows (53.5 px each, with the line between) the card scrolls. */
+/* Players, Alerts and Behaviour: past --max-rows (53.5 px each, with the line between) the card scrolls. */
 .settings-card--scroll {
   max-height: calc(var(--max-rows) * 53.5px + 1px);
   overflow-y: auto;

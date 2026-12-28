@@ -1,11 +1,11 @@
 import { ShelfIcon } from "../components/notch/icons";
 import { ShelfButton, ShelfView } from "../components/notch/ShelfView";
-import { useShelf } from "../hooks/useShelf";
+import { useShelf, useShelfCount } from "../hooks/useShelf";
 import { useShelfStore } from "../stores/shelfStore";
 import type { NotchFeature } from "./types";
 
 function ShelfBadge() {
-  const count = useShelfStore((s) => s.items.length);
+  const count = useShelfCount();
   if (count === 0) return null;
   return <ShelfIcon size={12} className="shrink-0 text-notch-muted" aria-label={`${count} on the shelf`} role="img" />;
 }
@@ -25,4 +25,11 @@ export const shelf: NotchFeature = {
   },
   Button: ShelfButton,
   Badge: ShelfBadge,
+  row: {
+    tab: "behaviour",
+    setting: "shelf",
+    label: "File shelf",
+    hint: "Keep files dropped on the notch until you need them",
+    switchLabel: "File shelf",
+  },
 };

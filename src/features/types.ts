@@ -23,6 +23,19 @@ export interface HudContent {
 /** The settings that are a plain on/off switch. */
 type SwitchSetting = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 
+/** The settings tabs with room for the features' switches. */
+export type FeatureTab = "behaviour" | "alerts";
+
+export interface FeatureRow {
+  tab: FeatureTab;
+  setting: SwitchSetting;
+  label: string;
+  hint: string;
+  switchLabel: string;
+  /** False while it makes no sense on this PC. */
+  useShown?(): boolean;
+}
+
 /** A view of its own, in place of the player's. */
 export interface FeatureView {
   /** `setView(name)` opens it. */
@@ -46,6 +59,6 @@ export interface NotchFeature {
   Button?: ComponentType;
   /** Its small icon in the collapsed pill. Renders nothing while there's nothing to say. */
   Badge?: ComponentType;
-  /** Its row in Settings → Alerts; `useShown` is false while it makes no sense on this PC. */
-  alert?: { setting: SwitchSetting; label: string; hint: string; switchLabel: string; useShown?(): boolean };
+  /** Its on/off switch in Settings. */
+  row?: FeatureRow;
 }

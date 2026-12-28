@@ -38,7 +38,8 @@ export const lockKeys: NotchFeature = {
       bright: on,
     };
   },
-  alert: {
+  row: {
+    tab: "alerts",
     setting: "showLockKeys",
     label: "Caps Lock and Num Lock",
     hint: "When either is turned on or off",

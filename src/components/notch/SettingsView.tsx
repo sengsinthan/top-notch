@@ -12,7 +12,7 @@ import {
   type HotkeyAction,
 } from "../../services/windowService";
 import { FEATURES } from "../../features";
-import type { NotchFeature } from "../../features/types";
+import type { FeatureRow, FeatureTab } from "../../features/types";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
 import { showsUpdateRow, useUpdateStore, type UpdateStore } from "../../stores/updateStore";
 import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
@@ -21,7 +21,7 @@ import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
 import { ACCENTS, swatchColor, THEMES, type Accent, type Theme } from "../../utils/theme";
 import { CheckIcon, CloseIcon } from "./icons";
-import { MAX_ALERT_ROWS, MAX_PLAYER_ROWS } from "./layout";
+import { BEHAVIOUR_ROWS, MAX_ALERT_ROWS, MAX_BEHAVIOUR_ROWS, MAX_PLAYER_ROWS } from "./layout";
 import {
   bindingText,
   boundElsewhere,
@@ -216,7 +216,7 @@ function BehaviourSection() {
   // How the notch behaves, what it does to the music, and (about the app) update checks.
   return (
     <>
-      <Card>
+      <Card maxRows={BEHAVIOUR_ROWS + MAX_BEHAVIOUR_ROWS}>
         <Row label="Expand on hover" hint="Open the player when the pointer rests on the notch">
           <Switch checked={settings.expandOnHover} onChange={(v) => update({ expandOnHover: v })} label="Expand on hover" />
         </Row>
@@ -229,6 +229,7 @@ function BehaviourSection() {
         <Row label="Hide over maximised windows" hint="Rest the pointer at the top of the screen to see it">
           <Switch checked={settings.hideOverWindows} onChange={(v) => update({ hideOverWindows: v })} label="Hide over maximised windows" />
         </Row>
+        <FeatureRows tab="behaviour" />
       </Card>
       <div className="mt-3">
         <Card>
@@ -341,14 +342,19 @@ function PlayerList({
   );
 }
 
-function AlertRow({ alert }: { alert: NonNullable<NotchFeature["alert"]> }) {
-  const checked = useUiStore((s) => s.settings[alert.setting]);
+/** The switches of the features in this tab. */
+function FeatureRows({ tab }: { tab: FeatureTab }) {
+  return FEATURES.map(({ id, row }) => row?.tab === tab && <FeatureSwitch key={id} row={row} />);
+}
+
+function FeatureSwitch({ row }: { row: FeatureRow }) {
+  const checked = useUiStore((s) => s.settings[row.setting]);
   const update = useUiStore((s) => s.updateSettings);
-  const shown = alert.useShown?.() ?? true;
+  const shown = row.useShown?.() ?? true;
   if (!shown) return null;
   return (
-    <Row label={alert.label} hint={alert.hint}>
-      <Switch checked={checked} onChange={(v) => update({ [alert.setting]: v })} label={alert.switchLabel} />
+    <Row label={row.label} hint={row.hint}>
+      <Switch checked={checked} onChange={(v) => update({ [row.setting]: v })} label={row.switchLabel} />
     </Row>
   );
 }
@@ -368,7 +374,7 @@ function AlertsSection() {
           label="Show song when the track changes"
         />
       </Row>
-      {FEATURES.map(({ id, alert }) => alert && <AlertRow key={id} alert={alert} />)}
+      <FeatureRows tab="alerts" />
     </Card>
     <div className="mt-3">
       <Card>

@@ -17,13 +17,13 @@ export const SIZES = {
   /** With the whole song's lyrics there instead. */
   expandedFullLyrics: { w: 420, h: 400 },
   expandedIdle: { w: 360, h: 112 },
-  settings: { w: 420, h: 510 }, // General in Island style with both update rows (the tallest tab)
+  settings: { w: 420, h: 524 }, // Behaviour with the features' rows (the tallest tab)
 } satisfies Record<string, Size>;
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 358, // 3 cards (Notch style) + footer; + DISTANCE_ROW_HEIGHT for Island, + UPDATE_ROW_HEIGHT per update row
-  behaviour: 470, // 4 notch rows + 2 music rows + update checks, with gaps; each row is UPDATE_ROW_HEIGHT
+  behaviour: 470, // 4 notch rows + 2 music rows + update checks, with gaps; + a row per feature (see MAX_BEHAVIOUR_ROWS)
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
   alerts: 136, // gap + Do Not Disturb; + a row each for the new song, the features and quiet hours (see MAX_ALERT_ROWS)
   shortcuts: 442, // switch + 7 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
@@ -44,6 +44,10 @@ export const SHORTCUT_WARN_HEIGHT = 9;
 export const MAX_PLAYER_ROWS = 4;
 /** Alerts has room for this many rows, besides Do Not Disturb; with more, its first card scrolls. */
 export const MAX_ALERT_ROWS = 6;
+/** Behaviour's first card has this many rows of its own… */
+export const BEHAVIOUR_ROWS = 4;
+/** …and room for this many of the features'; with more, it scrolls. */
+export const MAX_BEHAVIOUR_ROWS = 1;
 
 /** Transparent margin around the pill for its shadow and hover growth. */
 export const MARGIN_X = 16;
@@ -58,6 +62,8 @@ export interface SizeOptions {
   playerRows?: number;
   /** Rows on Alerts, besides Do Not Disturb. */
   alertRows?: number;
+  /** The features' rows on Behaviour. */
+  behaviourRows?: number;
   /** Shortcuts flagged as used by another app. */
   shortcutWarnRows?: number;
   /** The expanded player shows its lyrics panel. */
@@ -79,6 +85,7 @@ export function pillSize(
     distanceRow = false,
     playerRows = 1,
     alertRows = 0,
+    behaviourRows = 0,
     shortcutWarnRows = 0,
     lyrics = false,
     fullLyrics = false,
@@ -96,6 +103,7 @@ export function pillSize(
       extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT + (distanceRow ? DISTANCE_ROW_HEIGHT : 0);
     }
     if (settingsTab === "shortcuts") extra = Math.min(shortcutWarnRows, SHORTCUT_ACTIONS.length) * SHORTCUT_WARN_HEIGHT;
+    if (settingsTab === "behaviour") extra = Math.min(behaviourRows, MAX_BEHAVIOUR_ROWS) * UPDATE_ROW_HEIGHT;
     if (settingsTab === "alerts") extra = Math.min(alertRows, MAX_ALERT_ROWS) * UPDATE_ROW_HEIGHT;
     if (settingsTab === "players") extra = (Math.min(Math.max(playerRows, 1), MAX_PLAYER_ROWS) - 1) * UPDATE_ROW_HEIGHT;
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };

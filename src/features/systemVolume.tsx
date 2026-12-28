@@ -35,7 +35,8 @@ export const systemVolume: NotchFeature = {
       text: muted ? "Muted" : `${pct}%`,
     };
   },
-  alert: {
+  row: {
+    tab: "alerts",
     setting: "showSystemVolume",
     label: "System volume",
     hint: "Changes from volume keys, the taskbar or other apps",

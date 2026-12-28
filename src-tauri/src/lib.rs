@@ -149,6 +149,7 @@ pub fn run() {
             system_volume::set_mic_mute,
             privacy::watch_privacy,
             lock_keys::watch_lock_keys,
+            shelf::shelf_set_enabled,
             shelf::shelf_items,
             shelf::shelf_remove,
             shelf::shelf_clear,

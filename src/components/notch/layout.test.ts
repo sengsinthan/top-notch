@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISTANCE_ROW_HEIGHT, MAX_ALERT_ROWS, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
+import { DISTANCE_ROW_HEIGHT, MAX_ALERT_ROWS, MAX_BEHAVIOUR_ROWS, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
 import { SHORTCUT_ACTIONS } from "../../utils/shortcuts";
 
 describe("settings size", () => {
@@ -63,6 +63,13 @@ describe("settings size", () => {
     expect(pillSize("settings", true, "general", { alertRows: 2 }).h).toBe(SETTINGS_HEIGHT.general);
   });
 
+  it("Behaviour grows a row per feature, up to a limit", () => {
+    expect(pillSize("settings", true, "behaviour", { behaviourRows: 1 }).h).toBe(SETTINGS_HEIGHT.behaviour + UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "behaviour", { behaviourRows: 40 })).toEqual(
+      pillSize("settings", true, "behaviour", { behaviourRows: MAX_BEHAVIOUR_ROWS }),
+    );
+  });
+
   it("Players grows a row per player, up to a limit", () => {
     expect(pillSize("settings", true, "players", { playerRows: 0 }).h).toBe(SETTINGS_HEIGHT.players);
     expect(pillSize("settings", true, "players", { playerRows: 3 }).h).toBe(SETTINGS_HEIGHT.players + 2 * UPDATE_ROW_HEIGHT);
@@ -77,6 +84,7 @@ describe("settings size", () => {
         ...Object.values(SETTINGS_HEIGHT),
         SETTINGS_HEIGHT.general + DISTANCE_ROW_HEIGHT + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.players + (MAX_PLAYER_ROWS - 1) * UPDATE_ROW_HEIGHT,
+        SETTINGS_HEIGHT.behaviour + MAX_BEHAVIOUR_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.alerts + MAX_ALERT_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.shortcuts + SHORTCUT_ACTIONS.length * SHORTCUT_WARN_HEIGHT,
       ),

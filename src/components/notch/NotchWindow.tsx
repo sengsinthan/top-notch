@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent, type CSSProperties, type ReactNode } from "react";
-import { featureView, HudWatcher, useAlertRows, useFeatures, useFeatureSize } from "../../features";
+import { featureView, HudWatcher, useFeatureRows, useFeatures, useFeatureSize } from "../../features";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { accentColor } from "../../utils/theme";
 import { useAutoUpdate } from "../../hooks/useAutoUpdate";
@@ -90,7 +90,8 @@ export function NotchWindow() {
   const fullLyrics = useFullLyricsShown();
   const playerRows = usePlayerRows().length;
   // The new song, the features, and quiet hours.
-  const alertRows = 1 + useAlertRows() + Number(settings.dndMode === "scheduled");
+  const alertRows = 1 + useFeatureRows("alerts") + Number(settings.dndMode === "scheduled");
+  const behaviourRows = useFeatureRows("behaviour");
   const hotkeysInUse = useUiStore((s) => s.hotkeysInUse);
   const shortcutWarnRows = settings.globalHotkeys
     ? Object.values(settings.shortcuts).filter((k) => k !== "" && hotkeysInUse.includes(k)).length
@@ -102,6 +103,7 @@ export function NotchWindow() {
     distanceRow: settings.style === "island",
     playerRows,
     alertRows,
+    behaviourRows,
     shortcutWarnRows,
     lyrics: lyricsPanel,
     fullLyrics,

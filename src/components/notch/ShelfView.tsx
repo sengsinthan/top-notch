@@ -8,6 +8,7 @@ import {
   revealShelfItem,
   type ShelfItem,
 } from "../../services/shelfService";
+import { useShelfCount } from "../../hooks/useShelf";
 import { useShelfStore } from "../../stores/shelfStore";
 import { useUiStore } from "../../stores/uiStore";
 import { CloseIcon, FileIcon, FolderIcon, ShelfIcon } from "./icons";
@@ -233,7 +234,7 @@ function Tile({
 
 /** Opens the shelf; shown only while it holds files (dropping files on the notch opens it too). */
 export function ShelfButton({ className = "" }: { className?: string }) {
-  const count = useShelfStore((s) => s.items.length);
+  const count = useShelfCount();
   const setView = useUiStore((s) => s.setView);
   if (count === 0) return null;
   const label = `Shelf: ${count} ${count === 1 ? "file" : "files"}`;

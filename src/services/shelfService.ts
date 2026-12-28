@@ -46,6 +46,8 @@ function call(cmd: string, args: Record<string, unknown>): void {
   invoke(cmd, args).catch((e) => appError(`${cmd} failed`, e));
 }
 
+/** Off, Rust ignores dropped files; the ones on the shelf are kept. (It starts on.) */
+export const setShelfEnabled = (on: boolean) => call("shelf_set_enabled", { on });
 export const removeShelfItem = (id: number) => call("shelf_remove", { id });
 export const clearShelf = () => call("shelf_clear", {});
 export const openShelfItem = (id: number) => call("shelf_open", { id });
