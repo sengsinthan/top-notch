@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useLyricLine } from "../../hooks/useLyrics";
 import { useLyricsStore, useSyncedLines, type LyricsStatus } from "../../stores/lyricsStore";
+import { useMediaStore } from "../../stores/mediaStore";
 import { useUiStore } from "../../stores/uiStore";
 import type { LyricLine } from "../../utils/lyrics";
 import { LyricsIcon } from "./icons";
@@ -79,7 +80,7 @@ export function lyricsButtonTitle(status: LyricsStatus, shown: boolean): string 
 /**
  * Closes the whole song's lyrics, or else toggles the lyrics panel. Lyrics without
  * times have no panel: there it opens them all. Dimmed when this song has none.
- * Hidden while lyrics are off.
+ * Hidden while lyrics are off, or without a player.
  */
 export function LyricsButton() {
   const enabled = useUiStore((s) => s.settings.lyrics);
@@ -88,7 +89,8 @@ export function LyricsButton() {
   const full = useUiStore((s) => s.fullLyrics);
   const setFullLyrics = useUiStore((s) => s.setFullLyrics);
   const status = useLyricsStore((s) => s.status);
-  if (!enabled) return null;
+  const hasMedia = useMediaStore((s) => s.state.sessionId !== null);
+  if (!enabled || !hasMedia) return null;
 
   const untimed = status === "unsynced";
   const available = full || untimed || status === "synced";

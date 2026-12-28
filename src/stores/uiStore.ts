@@ -1,11 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { AS_IS, cleanArrangement, type Arrangement } from "../utils/arrangement";
 import type { DndMode } from "../utils/dnd";
 import { cleanBindings, DEFAULT_BINDINGS, type Bindings } from "../utils/shortcuts";
 import { cleanAccent, cleanTheme, type Accent, type Hue, type Theme } from "../utils/theme";
 
-/** `peek` is the short banner shown when the track changes while collapsed; `shelf` holds dropped files. */
+/** `peek` is the short banner shown when the track changes while collapsed; the others belong to features. */
 export type View = "compact" | "peek" | "expanded" | "settings" | "shelf";
+/** The music's widget, among the ids of the others ("battery", "plugin:…"). */
+export const MUSIC = "music";
 export type NotchStyle = "island" | "notch";
 export type SettingsTab = "general" | "behaviour" | "players" | "alerts" | "shortcuts";
 
@@ -40,6 +43,8 @@ export interface Settings {
   showSystemVolume: boolean;
   /** Show which apps use the microphone and camera, a muted microphone while one listens, and pop-ups for them. */
   showMicCamera: boolean;
+  /** Files dropped on the notch are kept on a shelf. */
+  shelf: boolean;
   /** Show Caps Lock / Num Lock turning on or off. */
   showLockKeys: boolean;
   /** The last version whose "What's new" was seen; null until the first launch records it. */
@@ -65,6 +70,10 @@ export interface Settings {
   dndEnd: string;
   /** The system-wide shortcuts (Settings → Shortcuts). */
   shortcuts: Bindings;
+  /** The expanded notch's widgets and buttons, and the collapsed one's icons, as the user arranged them. */
+  widgets: Arrangement;
+  buttons: Arrangement;
+  icons: Arrangement;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -83,6 +92,7 @@ export const DEFAULT_SETTINGS: Settings = {
   globalHotkeys: true,
   showSystemVolume: true,
   showMicCamera: true,
+  shelf: true,
   showLockKeys: true,
   lastSeenVersion: null,
   checkForUpdates: true,
@@ -96,6 +106,9 @@ export const DEFAULT_SETTINGS: Settings = {
   dndStart: "22:00",
   dndEnd: "07:00",
   shortcuts: DEFAULT_BINDINGS,
+  widgets: AS_IS,
+  buttons: AS_IS,
+  icons: AS_IS,
 };
 
 /**
@@ -130,7 +143,10 @@ interface UiStore {
   settingsTab: SettingsTab;
   /** The expanded player shows the whole song's lyrics, until the notch collapses (not persisted). */
   fullLyrics: boolean;
+  /** The id of the expanded notch's open widget; the others are a row each. Chosen each time it opens (not persisted). */
+  widget: string;
   setView(v: View): void;
+  setWidget(id: string): void;
   setSettingsTab(t: SettingsTab): void;
   setFullLyrics(on: boolean): void;
   setHovered(h: boolean): void;
@@ -153,6 +169,8 @@ export const useUiStore = create<UiStore>()(
       settingsTab: "general",
       fullLyrics: false,
       setView: (view) => set((s) => ({ view, settingsTab: "general", fullLyrics: s.fullLyrics && view !== "compact" })),
+      widget: MUSIC,
+      setWidget: (widget) => set((s) => ({ widget, fullLyrics: s.fullLyrics && widget === MUSIC })),
       setSettingsTab: (settingsTab) => set({ settingsTab }),
       setFullLyrics: (fullLyrics) => set({ fullLyrics }),
       setHovered: (hovered) => set({ hovered }),
@@ -176,6 +194,9 @@ export const useUiStore = create<UiStore>()(
             knownPlayers: nameList(saved?.knownPlayers),
             ignoredPlayers: nameList(saved?.ignoredPlayers),
             shortcuts: cleanBindings(saved?.shortcuts),
+            widgets: cleanArrangement(saved?.widgets),
+            buttons: cleanArrangement(saved?.buttons),
+            icons: cleanArrangement(saved?.icons),
             theme: cleanTheme(saved?.theme),
             // Before themes, a switch chose between the artwork colour and none.
             accent: cleanAccent(saved?.accent, (saved as { tintFromArtwork?: unknown } | undefined)?.tintFromArtwork),

@@ -87,13 +87,16 @@ them later.
 | Caps Lock / Num Lock | Turning either on or off shows it in the notch for a moment. Settings → Alerts → Caps Lock and Num Lock |
 | Battery | On a laptop, the notch shows plugging in ("Charging · 64%"), unplugging, low battery (20%, amber), very low battery (10%, red) and "Fully charged". Each shows once until the situation changes; nothing is shown at startup. Settings → Alerts → Battery and charging (only on PCs with a battery) |
 | Do Not Disturb | Settings → Alerts → Do Not Disturb: *Off*, *Windows* (whenever Windows' own Do Not Disturb is on) or *Hours* (daily quiet hours, which may run past midnight). While it's on, the notch shows no pop-ups (new song, system volume, microphone and camera, Caps Lock / Num Lock, battery; the mute shortcut still says what it did); low and very low battery still show. A small moon on the collapsed notch shows it's on; the player itself works as usual |
-| File shelf | Drag files or folders from Explorer (or anywhere) onto the notch: it opens as a shelf and keeps them there, across restarts, until you need them. Drag a file off the shelf into any folder, email, chat or browser (*Drag all* takes every file at once); like dragging from Explorer, that moves it within a drive and copies it to another. Double-click opens a file, right-click shows it in its folder, × takes it off the shelf (the file itself is kept), *Clear* empties it. The shelf holds references, not copies: files moved or deleted elsewhere drop off, while files on a drive that isn't connected stay for when it's back. While it holds files, a tray icon shows on the collapsed notch and a shelf button (with the count) in the expanded one |
+| File shelf | Drag files or folders from Explorer (or anywhere) onto the notch: it opens as a shelf and keeps them there, across restarts, until you need them. Drag a file off the shelf into any folder, email, chat or browser (*Drag all* takes every file at once); like dragging from Explorer, that moves it within a drive and copies it to another. Double-click opens a file, right-click shows it in its folder, × takes it off the shelf (the file itself is kept), *Clear* empties it. The shelf holds references, not copies: files moved or deleted elsewhere drop off, while files on a drive that isn't connected stay for when it's back. While it holds files, a tray icon shows on the collapsed notch and a shelf button (with the count) in the expanded one. Settings → Behaviour → File shelf turns it off: dropped files are then ignored, and the ones already on it are kept for when it's back on |
 | Track changes | While collapsed, the notch briefly grows to show the new song (hover keeps it open, click expands) |
 | Full screen | The notch moves out of the way while a full-screen app (video, game, slideshow) is in front on its monitor, and comes back afterwards without taking focus |
 | Maximised windows | Settings → Behaviour → *Hide over maximised windows* (off at first): the notch slides away while it would cover the top of a window, where title bars, tabs and search boxes are. That is usually a maximised window, or one snapped to a side. To see it, rest the pointer at the top of the screen, in the middle, for a moment; it goes again when you move away. The shortcut (Ctrl+Alt+N) and the tray icon bring it back too, and pop-ups (a new song, the volume) still show for a moment |
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Themes | Settings → General → **Theme**: **Black** (the default), **Glass** (see-through: the desktop shows through the pill) or **Light**. **Accent** colours the progress bar, waveform, volume bar and every control that is on (switches, shuffle and repeat, lyrics, the sleep timer): **Artwork** (taken from the song playing, and shown in its swatch), **None** (the theme's own colour), or blue, purple, pink, red, orange or green. Each is tuned to read on both dark and light |
-| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing or over maximised windows, pause when headphones disconnect or during calls, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
+| Widgets | Clicking the notch opens it with its widgets below each other: the music, the battery (on a laptop) and those of plugins. One is open, with its controls below it; the others are a row each, with their main control. Click a row to open it. The music is open first while it plays; otherwise a plugin's that is in the middle of something, such as a running timer |
+| Widgets, buttons and icons | Tray icon → Customise…, or Settings → General → *Customise*, then *Arrange*: drag the expanded notch's widgets and buttons (file shelf, lyrics) and the collapsed notch's icons (sleep timer, file shelf, Do Not Disturb) into the order you like, and switch off the ones you don't want. The expanded notch's buttons can also be dragged right where they are. From the keyboard, the up and down arrows move the one in focus |
+| Plugins | In the same window, under *Plugins*: install a plugin from a zip or a folder, after seeing what it asks to do. Each has a switch, its own settings, and permissions you can take back. A plugin can have a widget of its own in the open notch, show pop-ups, a button and an icon, and control playback; it runs in a sandbox without access to your files or the internet, and one that hangs is stopped. Some bring a program of their own, for what a sandbox can't do (*System monitor* in `sdk/examples` shows processor and memory use): that program can do anything you can on your PC, so Top Notch says so before installing it, and you can take that permission back. Plugins aren't checked by Top Notch, so only install such a one if you trust its maker. To make one, see [sdk/README.md](sdk/README.md) |
+| Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing or over maximised windows, the file shelf, pause when headphones disconnect or during calls, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
 
@@ -107,6 +110,9 @@ Top Notch has no account, no analytics and no ads. It connects to two services:
   *Lyrics*, or turn off a single player there.
 - **GitHub** (updates): checks for and downloads new versions. Settings →
   Behaviour turns the automatic checks off.
+
+Plugins can't connect to anything. One with the permission sees what is playing,
+and what it saves stays on your PC.
 
 Settings, the file shelf's list and the log stay on your PC. The log is in
 `%LOCALAPPDATA%\com.topnotch.player\logs`. Versions up to 1.11.1 wrote the names
@@ -124,9 +130,11 @@ pnpm app:dev        # run the desktop app with hot reload
 pnpm dev            # UI only in a browser, using a dev-only mock player
 pnpm test           # frontend unit tests (Vitest)
 pnpm test:rust      # Rust unit tests
+pnpm test:sandbox   # hostile and broken plugins in the real sandbox, in Microsoft Edge
 pnpm typecheck
 pnpm app:build      # signed release build + NSIS installer (needs the signing key, see RELEASING.md)
 pnpm release        # build, sign, package and publish a release (see RELEASING.md)
+pnpm app:deploy     # all of a release: checks, notes, version, tag, push, and pnpm release
 ```
 
 To see exactly what Windows reports for the current media sessions:
@@ -164,16 +172,27 @@ src/                         React UI
     NotchWindow.tsx          orchestrator: view switching, hover, keyboard, scroll-to-volume
     CompactView / ExpandedView / IdleView / PeekView / SettingsView / ShelfView
                              the pill's states (PeekView = short banner on track change)
-    VolumeHud.tsx            volume display while scrolling over the notch, and the other pop-ups
+    WidgetStack.tsx          the expanded notch: its widgets, one open and a row for each of the others
+    WidgetFrame.tsx          an open widget: what it shows, below it its controls, and the gear
+    MusicWidget, PluginWidget  the player's (ExpandedView or IdleView), and the plugins', drawn from what they send
+    VolumeHud.tsx            volume display while scrolling over the notch, and the features' pop-ups
     PrivacyIndicator.tsx     microphone/camera dot and the muted microphone
     Lyrics.tsx               lyrics panel (expanded) and its button
     FullLyrics.tsx           the whole song's lyrics: follows along, click a line to play from there
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
+  features/                  parts that plug into the notch from the list in index.ts (systemVolume, micCamera,
+                             lockKeys, battery, shelf, arrange, plugins); types.ts says what each can bring: events,
+                             pop-up, view, widget, button, icon, switch in Settings. items.tsx: the buttons and
+                             icons, widgets.tsx: the widgets, both as the user arranged them
+  plugins/                   plugins made by others: host (which run, and what they are told), runner (one plugin in a
+                             worker in a sandboxed frame), api.js (the `topNotch` it gets), messages (checks all it sends)
+  components/plugins/        the Customise window: plugins and Arrange (the same page, opened with #plugins). It never
+                             saves the notch's settings itself: it sends changes to the notch (arrangeService)
   hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
                              useArtworkColor (artwork hue for the accent), useTrackPeek (show song on track change),
-                             useGlobalHotkeys (system-wide shortcuts, system volume events),
-                             useSystemStatus (battery alerts, Do Not Disturb),
+                             useGlobalHotkeys (system-wide shortcuts),
+                             useSystemStatus (Do Not Disturb, whether there is a battery),
                              usePrivacy (microphone mute, apps using the microphone and camera),
                              useSleepTimer (fade out and pause),
                              useAutoPause (pause when headphones disconnect and during calls),
@@ -192,6 +211,9 @@ src/                         React UI
                              mockMedia (dev-only mock player for `pnpm dev`)
   utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing),
                              autoPause (when to pause, and to play on after a call)
+public/                      plugin-sandbox: the page in a plugin's frame, with no network
+tests/                       that sandbox, tested with a hostile plugin
+sdk/                         for people who make plugins: guide, types, template, examples
 src-tauri/examples/          media_probe, volume_probe, privacy_probe (diagnostics, see above)
 src-tauri/src/
   media/session.rs           GSMTC worker thread: discovery, subscriptions, state building, ignored players
@@ -215,7 +237,10 @@ src-tauri/src/
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
   shelf.rs                   file shelf: dropped paths (saved in shelf.json), shell icons/thumbnails, open / show in folder,
                              drag out with the shell's drag and drop (SHDoDragDrop)
-  lib.rs                     plugins, tray, commands, shutdown
+  plugins.rs                 plugins: checking and installing packages, permissions, settings (plugins.json), their window
+  plugin_program.rs          a plugin's own program: runs beside the app in a Windows job, so it can't outlive it;
+                             they exchange lines of JSON
+  lib.rs                     Tauri plugins, tray, commands, shutdown
 ```
 
 ### Windows media integration

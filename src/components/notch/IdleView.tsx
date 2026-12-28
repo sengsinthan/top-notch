@@ -1,26 +1,28 @@
+import { Items } from "../../features/items";
 import { useMediaStore } from "../../stores/mediaStore";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
+import { useUiStore } from "../../stores/uiStore";
 import { AlertIcon, MoonIcon, MusicIcon } from "./icons";
 import { MicMutedBadge, PrivacyDot, useIndicator } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
-import { ShelfButton } from "./ShelfView";
-import { useShelfStore } from "../../stores/shelfStore";
 
 interface Props {
   expanded: boolean;
 }
+
+export const idleTitle = (loaded: boolean, available: boolean) => (!loaded ? "Loading…" : available ? "Nothing playing" : "Media unavailable");
 
 /** Nothing playing, still loading, or media sessions unavailable. */
 export function IdleView({ expanded }: Props) {
   const loaded = useMediaStore((s) => s.loaded);
   const available = useMediaStore((s) => s.state.available);
   const error = useMediaStore((s) => s.state.error);
-  const dnd = useSystemStatusStore((s) => s.dndActive);
+  const moonHidden = useUiStore((s) => s.settings.icons.hidden.includes("dnd"));
+  const dnd = useSystemStatusStore((s) => s.dndActive) && !moonHidden;
   const privacy = useIndicator();
-  const shelf = useShelfStore((s) => s.items.length > 0);
 
   const Icon = available ? MusicIcon : AlertIcon;
-  const title = !loaded ? "Loading…" : available ? "Nothing playing" : "Media unavailable";
+  const title = idleTitle(loaded, available);
 
   if (!expanded) {
     return (
@@ -68,13 +70,12 @@ export function IdleView({ expanded }: Props) {
         <div className="text-[15px] font-semibold text-notch-fg">{title}</div>
         <div className="mt-0.5 text-[12px] leading-4 text-notch-muted">{detail}</div>
       </div>
-      {/* Left of the gear (and the shelf button), on its centre line. */}
-      <span className="absolute top-[23px] flex h-3 items-center gap-2" style={{ right: shelf ? 84 : 54 }}>
-        <MicMutedBadge />
-        <PrivacyDot />
-      </span>
-      <div className="absolute right-4 top-3.5 flex">
-        <ShelfButton />
+      <div className="icon-group absolute right-4 top-3.5 flex items-center">
+        <span className="mr-2 flex items-center gap-2">
+          <MicMutedBadge />
+          <PrivacyDot />
+        </span>
+        <Items kind="buttons" />
         <SettingsButton className="" />
       </div>
     </div>

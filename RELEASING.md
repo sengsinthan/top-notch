@@ -48,6 +48,19 @@ sure `gh auth status` shows you're logged in to GitHub.
 
 ## Every release
 
+**The short way:** on `main`, one command does steps 1 to 6 below.
+
+```powershell
+pnpm app:deploy 1.3.1 -Summary "Your one-line summary"
+```
+
+The first time, it only writes a draft of the release notes (step 5), with the
+structure of the last release's. Fill it in, and run the same command again. It
+stops if anything is wrong, and asks before it changes or publishes anything.
+Then do step 7.
+
+The steps, to do it by hand or to see what the command does:
+
 ### 1. Check `main` is ready
 
 ```powershell
@@ -57,6 +70,7 @@ git status            # must say "nothing to commit, working tree clean"
 pnpm typecheck
 pnpm test
 pnpm test:rust
+pnpm test:sandbox
 ```
 
 All must pass. Fix anything that fails before going on.

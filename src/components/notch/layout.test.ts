@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISTANCE_ROW_HEIGHT, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
+import { DISTANCE_ROW_HEIGHT, MAX_ALERT_ROWS, MAX_BEHAVIOUR_ROWS, MAX_EXTRA_ROWS, MAX_PILL, MAX_PLAYER_ROWS, ROW_HEIGHT, SHORTCUT_WARN_HEIGHT, pillSize, SETTINGS_HEIGHT, SIZES, UPDATE_ROW_HEIGHT } from "./layout";
 import { SHORTCUT_ACTIONS } from "../../utils/shortcuts";
 
 describe("settings size", () => {
@@ -22,21 +22,20 @@ describe("settings size", () => {
     expect(pillSize("settings", true, "behaviour", { distanceRow: true }).h).toBe(SETTINGS_HEIGHT.behaviour);
   });
 
-  it("the shelf has one size, with or without a track", () => {
-    expect(pillSize("shelf", true)).toEqual(SIZES.shelf);
-    expect(pillSize("shelf", false, "players", { lyrics: true })).toEqual(SIZES.shelf);
-    expect(MAX_PILL.w).toBeGreaterThanOrEqual(SIZES.shelf.w);
-    expect(MAX_PILL.h).toBeGreaterThanOrEqual(SIZES.shelf.h);
+  const size = { w: 420, h: 150 };
+
+  it("a feature's view has one size, with or without a track", () => {
+    expect(pillSize("shelf", true, "general", { feature: { size, covers: null } })).toEqual(size);
+    expect(pillSize("shelf", false, "players", { lyrics: true, feature: { size, covers: null } })).toEqual(size);
   });
 
   it("while files are dragged over it, the shelf covers the view it opened from", () => {
     // Shrinking from under the pointer would end the drag, and an empty shelf would close again.
-    expect(pillSize("shelf", true, "general", { lyrics: true, dropFrom: "expanded" })).toEqual(SIZES.expandedLyrics);
-    expect(pillSize("shelf", true, "shortcuts", { dropFrom: "settings" })).toEqual(pillSize("settings", true, "shortcuts"));
+    expect(pillSize("shelf", true, "general", { lyrics: true, feature: { size, covers: "expanded" } })).toEqual(SIZES.expandedLyrics);
+    expect(pillSize("shelf", true, "shortcuts", { feature: { size, covers: "settings" } })).toEqual(pillSize("settings", true, "shortcuts"));
     // Smaller views: the shelf's own size.
-    expect(pillSize("shelf", true, "general", { dropFrom: "compact" })).toEqual(SIZES.shelf);
-    expect(pillSize("shelf", false, "general", { dropFrom: "expanded" })).toEqual(SIZES.shelf);
-    expect(pillSize("shelf", true, "general", { dropFrom: null })).toEqual(SIZES.shelf);
+    expect(pillSize("shelf", true, "general", { feature: { size, covers: "compact" } })).toEqual(size);
+    expect(pillSize("shelf", false, "general", { feature: { size, covers: "expanded" } })).toEqual(size);
   });
 
   it("other views ignore the tab", () => {
@@ -49,6 +48,18 @@ describe("settings size", () => {
     expect(pillSize("compact", true, "general", { lyrics: true })).toEqual(SIZES.compact);
   });
 
+  it("a widget besides the music has the player's size, whatever the music does", () => {
+    expect(pillSize("expanded", true, "general", { widget: true, lyrics: true, fullLyrics: true })).toEqual(SIZES.expanded);
+    expect(pillSize("expanded", false, "general", { widget: true })).toEqual(SIZES.expanded);
+    expect(pillSize("compact", false, "general", { widget: true, rows: 2 })).toEqual(SIZES.compactIdle);
+  });
+
+  it("the other widgets add a row each, until the window is full", () => {
+    expect(pillSize("expanded", true, "general", { lyrics: true, rows: 2 })).toEqual({ w: SIZES.expanded.w, h: SIZES.expandedLyrics.h + 2 * ROW_HEIGHT });
+    expect(pillSize("expanded", false, "general", { rows: 1 })).toEqual({ w: SIZES.expanded.w, h: SIZES.expandedIdle.h + ROW_HEIGHT });
+    expect(pillSize("expanded", true, "general", { widget: true, rows: 40 })).toEqual({ w: SIZES.expanded.w, h: MAX_PILL.h });
+  });
+
   it("the whole song's lyrics take the panel's place", () => {
     const full = { lyrics: true, fullLyrics: true };
     expect(pillSize("expanded", true, "general", full)).toEqual(SIZES.expandedFullLyrics);
@@ -56,10 +67,19 @@ describe("settings size", () => {
     expect(pillSize("compact", true, "general", full)).toEqual(SIZES.compact);
   });
 
-  it("Alerts grows for the battery and quiet-hours rows", () => {
-    expect(pillSize("settings", true, "alerts").h).toBe(SETTINGS_HEIGHT.alerts);
+  it("Alerts grows a row per alert, up to a limit", () => {
     expect(pillSize("settings", true, "alerts", { alertRows: 2 }).h).toBe(SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "alerts", { alertRows: 40 })).toEqual(
+      pillSize("settings", true, "alerts", { alertRows: MAX_ALERT_ROWS }),
+    );
     expect(pillSize("settings", true, "general", { alertRows: 2 }).h).toBe(SETTINGS_HEIGHT.general);
+  });
+
+  it("Behaviour grows a row per feature, up to a limit", () => {
+    expect(pillSize("settings", true, "behaviour", { behaviourRows: 1 }).h).toBe(SETTINGS_HEIGHT.behaviour + UPDATE_ROW_HEIGHT);
+    expect(pillSize("settings", true, "behaviour", { behaviourRows: 40 })).toEqual(
+      pillSize("settings", true, "behaviour", { behaviourRows: MAX_BEHAVIOUR_ROWS }),
+    );
   });
 
   it("Players grows a row per player, up to a limit", () => {
@@ -76,7 +96,8 @@ describe("settings size", () => {
         ...Object.values(SETTINGS_HEIGHT),
         SETTINGS_HEIGHT.general + DISTANCE_ROW_HEIGHT + MAX_EXTRA_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.players + (MAX_PLAYER_ROWS - 1) * UPDATE_ROW_HEIGHT,
-        SETTINGS_HEIGHT.alerts + 2 * UPDATE_ROW_HEIGHT,
+        SETTINGS_HEIGHT.behaviour + MAX_BEHAVIOUR_ROWS * UPDATE_ROW_HEIGHT,
+        SETTINGS_HEIGHT.alerts + MAX_ALERT_ROWS * UPDATE_ROW_HEIGHT,
         SETTINGS_HEIGHT.shortcuts + SHORTCUT_ACTIONS.length * SHORTCUT_WARN_HEIGHT,
       ),
     );

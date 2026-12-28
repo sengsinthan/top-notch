@@ -15,7 +15,6 @@ interface Props {
 
 /** Where the player can't change track (many videos and podcasts), that button skips 10 seconds instead. */
 export function PlaybackControls({ playing, controls, onSkip, onCommand }: Props) {
-  const canToggle = controls.toggle || (playing ? controls.pause : controls.play);
   return (
     <div className="flex items-center justify-center gap-4">
       {onSkip && !controls.previous ? (
@@ -27,25 +26,7 @@ export function PlaybackControls({ playing, controls, onSkip, onCommand }: Props
           <PreviousIcon size={24} />
         </ControlButton>
       )}
-      <ControlButton
-        label={playing ? "Pause" : "Play"}
-        disabled={!canToggle}
-        onClick={() => onCommand({ type: "toggle" })}
-        large
-      >
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={playing ? "pause" : "play"}
-            className="flex"
-            initial={{ opacity: 0, scale: 0.5, rotate: -30 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-            exit={{ opacity: 0, scale: 0.5, rotate: 30 }}
-            transition={{ duration: 0.2 }}
-          >
-            {playing ? <PauseIcon size={30} /> : <PlayIcon size={30} />}
-          </motion.span>
-        </AnimatePresence>
-      </ControlButton>
+      <PlayPauseButton playing={playing} controls={controls} onCommand={onCommand} />
       {onSkip && !controls.next ? (
         <ControlButton label="Forward 10 seconds" onClick={() => onSkip(SKIP_MS)}>
           <SkipIcon size={24} />
@@ -59,21 +40,49 @@ export function PlaybackControls({ playing, controls, onSkip, onCommand }: Props
   );
 }
 
+/** `small`: in the row of the music's widget while another one is open. */
+export function PlayPauseButton({ playing, controls, onCommand, small }: Pick<Props, "playing" | "controls" | "onCommand"> & { small?: boolean }) {
+  const canToggle = controls.toggle || (playing ? controls.pause : controls.play);
+  const icon = small ? 18 : 30;
+  return (
+    <ControlButton
+      label={playing ? "Pause" : "Play"}
+      disabled={!canToggle}
+      onClick={() => onCommand({ type: "toggle" })}
+      size={small ? "small" : "large"}
+    >
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={playing ? "pause" : "play"}
+          className="flex"
+          initial={{ opacity: 0, scale: 0.5, rotate: -30 }}
+          animate={{ opacity: 1, scale: 1, rotate: 0 }}
+          exit={{ opacity: 0, scale: 0.5, rotate: 30 }}
+          transition={{ duration: 0.2 }}
+        >
+          {playing ? <PauseIcon size={icon} /> : <PlayIcon size={icon} />}
+        </motion.span>
+      </AnimatePresence>
+    </ControlButton>
+  );
+}
+
+const SIZES = { large: 44, normal: 38, small: 30 };
+
 interface ButtonProps {
   label: string;
   disabled?: boolean;
-  large?: boolean;
+  size?: keyof typeof SIZES;
   onClick(): void;
   children: ReactNode;
 }
 
-export function ControlButton({ label, disabled, large, onClick, children }: ButtonProps) {
-  const size = large ? 44 : 38;
+export function ControlButton({ label, disabled, size = "normal", onClick, children }: ButtonProps) {
   return (
     <motion.button
       type="button"
       className="control-button"
-      style={{ width: size, height: size }}
+      style={{ width: SIZES[size], height: SIZES[size] }}
       aria-label={label}
       title={label}
       disabled={disabled}

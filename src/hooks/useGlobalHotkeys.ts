@@ -3,17 +3,11 @@ import {
   appError,
   focusNotch,
   onHotkey,
-  onLockKey,
-  onSystemVolume,
   setHotkeys,
-  watchLockKeys,
   type HotkeyAction,
 } from "../services/windowService";
-import { useLockKeyStore } from "../stores/lockKeyStore";
 import { useMediaStore } from "../stores/mediaStore";
 import { usePrivacyStore } from "../stores/privacyStore";
-import { useSystemStatusStore } from "../stores/systemStatusStore";
-import { useSystemVolumeStore } from "../stores/systemVolumeStore";
 import { useUiStore } from "../stores/uiStore";
 import { STEP, useVolumeStore } from "../stores/volumeStore";
 
@@ -52,14 +46,13 @@ export function runHotkey(action: HotkeyAction, focus: () => void = () => void f
 
 /**
  * Registers the system-wide shortcuts while the setting is on, and listens for
- * them and for system volume and lock key changes. Mount once at the root.
+ * them. Mount once at the root.
  */
 export function useGlobalHotkeys(): void {
   // Paused while a new shortcut is being recorded, so pressing it doesn't run it.
   const enabled = useUiStore((s) => s.settings.globalHotkeys && !s.recordingShortcut);
   const bindings = useUiStore((s) => s.settings.shortcuts);
   const setUnavailable = useUiStore((s) => s.setHotkeysInUse);
-  const lockKeys = useUiStore((s) => s.settings.showLockKeys);
 
   useEffect(() => {
     let current = true;
@@ -73,24 +66,9 @@ export function useGlobalHotkeys(): void {
   }, [enabled, bindings, setUnavailable]);
 
   useEffect(() => {
-    watchLockKeys(lockKeys).catch((e) => appError("watch_lock_keys failed", e));
-  }, [lockKeys]);
-
-  useEffect(() => {
     const off = onHotkey((action) => runHotkey(action));
-    const off2 = onSystemVolume(({ level, muted }) => {
-      // Do Not Disturb silences the pop-ups (not the notch's own controls).
-      if (useSystemStatusStore.getState().dndActive) return;
-      if (useUiStore.getState().settings.showSystemVolume) useSystemVolumeStore.getState().show(level, muted);
-    });
-    const off3 = onLockKey(({ key, on }) => {
-      if (useSystemStatusStore.getState().dndActive) return;
-      if (useUiStore.getState().settings.showLockKeys) useLockKeyStore.getState().show(key, on);
-    });
     return () => {
       off.then((f) => f());
-      off2.then((f) => f());
-      off3.then((f) => f());
     };
   }, []);
 }

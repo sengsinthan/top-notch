@@ -1,0 +1,16 @@
+{
+  "id": "top-notch.examples.focus-timer",
+  "name": "Focus timer",
+  "version": "1.1.0",
+  "description": "Focus for a while, then take a break. It has its own place in the open notch.",
+  "author": "Top Notch",
+  "apiVersion": 1,
+  "permissions": ["popup", "media.read", "media.control"],
+  "places": ["widget", "icon"],
+  "icon": "M9.5 2h5v2h-5ZM12 5.5a8 8 0 1 1 0 16a8 8 0 1 1 0-16Zm0 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12Zm-1 2h2v4.6l-1 1l-1-1Z",
+  "settings": [
+    { "key": "focus", "type": "number", "label": "Focus", "hint": "Minutes", "default": 25, "min": 5, "max": 90, "step": 5 },
+    { "key": "rest", "type": "number", "label": "Break", "hint": "Minutes; 0 for no break timer", "default": 5, "min": 0, "max": 30, "step": 1 },
+    { "key": "pause", "type": "switch", "label": "Pause the music for the break", "hint": "It plays on when the break is over", "default": false }
+  ]
+}

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   appError,
   getAutostart,
@@ -11,6 +11,9 @@ import {
   type DisplayInfo,
   type HotkeyAction,
 } from "../../services/windowService";
+import { openCustomise } from "../../services/pluginService";
+import { FEATURES } from "../../features";
+import type { FeatureRow, FeatureTab } from "../../features/types";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
 import { showsUpdateRow, useUpdateStore, type UpdateStore } from "../../stores/updateStore";
 import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
@@ -18,7 +21,9 @@ import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
 import { ACCENTS, swatchColor, THEMES, type Accent, type Theme } from "../../utils/theme";
+import { Card, Row, Segmented, Switch } from "./controls";
 import { CheckIcon, CloseIcon } from "./icons";
+import { BEHAVIOUR_ROWS, MAX_ALERT_ROWS, MAX_BEHAVIOUR_ROWS, MAX_PLAYER_ROWS } from "./layout";
 import {
   bindingText,
   boundElsewhere,
@@ -196,6 +201,9 @@ function GeneralSection() {
 
       <div className="mt-auto flex items-center gap-4 px-1 pt-2 text-[12px]">
         <span className="mr-auto text-notch-muted opacity-50">{version ? `v${version}` : ""}</span>
+        <button type="button" className="text-link" title="Plugins, and what the notch shows where" onClick={openCustomise}>
+          Customise
+        </button>
         <button type="button" className="text-link" onClick={() => hideNotch()}>
           Hide notch
         </button>
@@ -213,7 +221,7 @@ function BehaviourSection() {
   // How the notch behaves, what it does to the music, and (about the app) update checks.
   return (
     <>
-      <Card>
+      <Card maxRows={BEHAVIOUR_ROWS + MAX_BEHAVIOUR_ROWS}>
         <Row label="Expand on hover" hint="Open the player when the pointer rests on the notch">
           <Switch checked={settings.expandOnHover} onChange={(v) => update({ expandOnHover: v })} label="Expand on hover" />
         </Row>
@@ -226,6 +234,7 @@ function BehaviourSection() {
         <Row label="Hide over maximised windows" hint="Rest the pointer at the top of the screen to see it">
           <Switch checked={settings.hideOverWindows} onChange={(v) => update({ hideOverWindows: v })} label="Hide over maximised windows" />
         </Row>
+        <FeatureRows tab="behaviour" />
       </Card>
       <div className="mt-3">
         <Card>
@@ -323,7 +332,7 @@ function PlayerList({
   forget(name: string): void;
 }) {
   return (
-    <div className="settings-card settings-card--scroll">
+    <Card maxRows={MAX_PLAYER_ROWS}>
       {rows.map((p) => (
         <Row key={p.name} label={p.name} hint={playerHint(p)}>
           {!p.open && (
@@ -334,19 +343,35 @@ function PlayerList({
           <Switch checked={!p.ignored} onChange={(v) => setShown(p.name, v)} label={`Show ${p.name} in the notch`} />
         </Row>
       ))}
-    </div>
+    </Card>
+  );
+}
+
+/** The switches of the features in this tab. */
+function FeatureRows({ tab }: { tab: FeatureTab }) {
+  return FEATURES.map(({ id, row }) => row?.tab === tab && <FeatureSwitch key={id} row={row} />);
+}
+
+function FeatureSwitch({ row }: { row: FeatureRow }) {
+  const checked = useUiStore((s) => s.settings[row.setting]);
+  const update = useUiStore((s) => s.updateSettings);
+  const shown = row.useShown?.() ?? true;
+  if (!shown) return null;
+  return (
+    <Row label={row.label} hint={row.hint}>
+      <Switch checked={checked} onChange={(v) => update({ [row.setting]: v })} label={row.switchLabel} />
+    </Row>
   );
 }
 
 function AlertsSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
-  const hasBattery = useSystemStatusStore((s) => s.hasBattery);
   const windowsDnd = useSystemStatusStore((s) => s.windowsDnd);
   const active = useSystemStatusStore((s) => s.dndActive);
   return (
     <>
-    <Card>
+    <Card maxRows={MAX_ALERT_ROWS - Number(settings.dndMode === "scheduled")}>
       <Row label="New song" hint="Briefly show the song when the track changes">
         <Switch
           checked={settings.peekOnTrackChange}
@@ -354,32 +379,7 @@ function AlertsSection() {
           label="Show song when the track changes"
         />
       </Row>
-      <Row label="System volume" hint="Changes from volume keys, the taskbar or other apps">
-        <Switch
-          checked={settings.showSystemVolume}
-          onChange={(v) => update({ showSystemVolume: v })}
-          label="Show system volume changes"
-        />
-      </Row>
-      <Row label="Microphone and camera" hint="A dot while apps use them, a red mic when muted">
-        <Switch
-          checked={settings.showMicCamera}
-          onChange={(v) => update({ showMicCamera: v })}
-          label="Show microphone and camera use"
-        />
-      </Row>
-      <Row label="Caps Lock and Num Lock" hint="When either is turned on or off">
-        <Switch
-          checked={settings.showLockKeys}
-          onChange={(v) => update({ showLockKeys: v })}
-          label="Show Caps Lock and Num Lock"
-        />
-      </Row>
-      {hasBattery && (
-        <Row label="Battery and charging" hint="Plugging in, unplugging, low and fully charged">
-          <Switch checked={settings.showBattery} onChange={(v) => update({ showBattery: v })} label="Show battery and charging" />
-        </Row>
-      )}
+      <FeatureRows tab="alerts" />
     </Card>
     <div className="mt-3">
       <Card>
@@ -631,62 +631,6 @@ function DisplayPicker({ value, onChange }: { value: string; onChange(v: string)
 }
 
 /** A group of rows on a slightly raised background, separated by hairlines. */
-function Card({ children }: { children: ReactNode }) {
-  return <div className="settings-card">{children}</div>;
-}
-
-function Row({
-  label,
-  hint,
-  warn,
-  dim,
-  children,
-}: {
-  label: string;
-  /** A second, smaller line under the label. */
-  hint?: string;
-  /** Shows the hint as a warning. */
-  warn?: boolean;
-  /** Greyed out (e.g. a setting that is switched off); its control disables itself. */
-  dim?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="settings-row" style={{ opacity: dim ? 0.4 : 1 }}>
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate">{label}</span>
-        {hint && <span className={`settings-hint ${warn ? "settings-hint--warn" : ""}`}>{hint}</span>}
-      </span>
-      <div className="flex shrink-0 items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
-function Switch({
-  checked,
-  disabled,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  label: string;
-  onChange(v: boolean): void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      className="switch"
-      onClick={() => onChange(!checked)}
-    >
-      <span className="switch-knob" />
-    </button>
-  );
-}
 
 /** The chosen accent's name, under the Accent label (the swatches fill the right side). */
 export function accentHint(accent: Accent): string {
@@ -721,22 +665,3 @@ function AccentPicker({ value, theme, onChange }: { value: Accent; theme: Theme;
   );
 }
 
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: Array<[T, string]>;
-  onChange(v: T): void;
-}) {
-  return (
-    <div className="segmented" role="radiogroup">
-      {options.map(([v, text]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}>
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}

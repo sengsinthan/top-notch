@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { appError, appLog, getSystemStatus, onBattery, onWindowsDnd } from "../services/windowService";
-import { batteryAlertAllowed, useSystemStatusStore } from "../stores/systemStatusStore";
+import { appError, appLog, getSystemStatus, onWindowsDnd } from "../services/windowService";
+import { useSystemStatusStore } from "../stores/systemStatusStore";
 import { useUiStore } from "../stores/uiStore";
 import { dndActive } from "../utils/dnd";
 
@@ -8,9 +8,9 @@ import { dndActive } from "../utils/dnd";
 const SCHEDULE_TICK_MS = 15_000;
 
 /**
- * Battery alerts and Do Not Disturb: reads the starting state, listens for
- * changes from Rust, and keeps `dndActive` up to date (also as the schedule's
- * hours begin and end). Mount once at the root.
+ * Whether there is a battery, and Do Not Disturb: reads the starting state,
+ * listens for changes from Rust, and keeps `dndActive` up to date (also as the
+ * schedule's hours begin and end). Mount once at the root.
  */
 export function useSystemStatus(): void {
   const mode = useUiStore((s) => s.settings.dndMode);
@@ -20,18 +20,11 @@ export function useSystemStatus(): void {
 
   useEffect(() => {
     getSystemStatus().then(
-      (s) => useSystemStatusStore.setState({ hasBattery: s.battery !== null, windowsDnd: s.windowsDnd }),
+      (s) => useSystemStatusStore.setState({ level: s.battery, windowsDnd: s.windowsDnd }),
       (e) => appError("system_status failed", e),
     );
-    const offBattery = onBattery((alert) => {
-      useSystemStatusStore.setState({ hasBattery: true });
-      const { settings } = useUiStore.getState();
-      const { dndActive: dnd, showBattery } = useSystemStatusStore.getState();
-      if (settings.showBattery && batteryAlertAllowed(alert, dnd)) showBattery(alert);
-    });
     const offDnd = onWindowsDnd((on) => useSystemStatusStore.setState({ windowsDnd: on }));
     return () => {
-      offBattery.then((f) => f());
       offDnd.then((f) => f());
     };
   }, []);

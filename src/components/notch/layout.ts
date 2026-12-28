@@ -17,17 +17,15 @@ export const SIZES = {
   /** With the whole song's lyrics there instead. */
   expandedFullLyrics: { w: 420, h: 400 },
   expandedIdle: { w: 360, h: 112 },
-  /** Header + one row of file tiles (scrolls sideways). */
-  shelf: { w: 420, h: 150 },
-  settings: { w: 420, h: 510 }, // General in Island style with both update rows (the tallest tab)
+  settings: { w: 420, h: 524 }, // Behaviour with the features' rows (the tallest tab)
 } satisfies Record<string, Size>;
 
 /** Settings height per tab (header 58 + content + 16 padding, measured), so no tab has empty space. */
 export const SETTINGS_HEIGHT: Record<SettingsTab, number> = {
   general: 358, // 3 cards (Notch style) + footer; + DISTANCE_ROW_HEIGHT for Island, + UPDATE_ROW_HEIGHT per update row
-  behaviour: 470, // 4 notch rows + 2 music rows + update checks, with gaps; each row is UPDATE_ROW_HEIGHT
+  behaviour: 470, // 4 notch rows + 2 music rows + update checks, with gaps; + a row per feature (see MAX_BEHAVIOUR_ROWS)
   players: 244, // lyrics card + gap + one player row; grows by a row per player (see MAX_PLAYER_ROWS)
-  alerts: 352, // 4 alert rows + gap + Do Not Disturb; + a row each for battery and quiet hours
+  alerts: 136, // gap + Do Not Disturb; + a row each for the new song, the features and quiet hours (see MAX_ALERT_ROWS)
   shortcuts: 442, // switch + 7 shortcuts; + SHORTCUT_WARN_HEIGHT per shortcut another app uses
 };
 
@@ -44,6 +42,15 @@ export const SHORTCUT_WARN_HEIGHT = 9;
 
 /** Players beyond this many scroll inside the card. */
 export const MAX_PLAYER_ROWS = 4;
+/** Alerts has room for this many rows, besides Do Not Disturb; with more, its first card scrolls. */
+export const MAX_ALERT_ROWS = 6;
+/** Behaviour's first card has this many rows of its own… */
+export const BEHAVIOUR_ROWS = 4;
+/** …and room for this many of the features'; with more, it scrolls. */
+export const MAX_BEHAVIOUR_ROWS = 1;
+
+/** A widget that isn't open, in the expanded notch. */
+export const ROW_HEIGHT = 48;
 
 /** Transparent margin around the pill for its shadow and hover growth. */
 export const MARGIN_X = 16;
@@ -56,16 +63,22 @@ export interface SizeOptions {
   distanceRow?: boolean;
   /** Rows on Players (at least one: "No players yet"). */
   playerRows?: number;
-  /** Optional rows on Alerts (battery, quiet hours). */
+  /** Rows on Alerts, besides Do Not Disturb. */
   alertRows?: number;
+  /** The features' rows on Behaviour. */
+  behaviourRows?: number;
   /** Shortcuts flagged as used by another app. */
   shortcutWarnRows?: number;
+  /** The open widget isn't the music's: it has the player's size without lyrics, with or without a track. */
+  widget?: boolean;
+  /** Widgets that aren't open, a row each. */
+  rows?: number;
   /** The expanded player shows its lyrics panel. */
   lyrics?: boolean;
   /** It shows the whole song's lyrics instead. */
   fullLyrics?: boolean;
-  /** Files are being dragged over a shelf that the drag opened from this view. */
-  dropFrom?: View | null;
+  /** The open view is a feature's (`src/features`): its size, and a view whose area it must cover as well for now. */
+  feature?: { size: Size; covers: View | null } | null;
 }
 
 export function pillSize(
@@ -79,18 +92,19 @@ export function pillSize(
     distanceRow = false,
     playerRows = 1,
     alertRows = 0,
+    behaviourRows = 0,
     shortcutWarnRows = 0,
+    widget = false,
+    rows = 0,
     lyrics = false,
     fullLyrics = false,
-    dropFrom = null,
+    feature = null,
   } = options;
-  if (view === "shelf") {
-    if (dropFrom === null || dropFrom === "shelf") return SIZES.shelf;
-    // While the files are over it, the shelf covers all of the view it replaced:
-    // shrinking from under the pointer would end the drag over the notch (and the
-    // shelf, still empty, would give way to that view again, and so on).
-    const under = pillSize(dropFrom, hasMedia, settingsTab, options);
-    return { w: Math.max(SIZES.shelf.w, under.w), h: Math.max(SIZES.shelf.h, under.h) };
+  if (feature) {
+    const { size, covers } = feature;
+    if (covers === null || covers === view) return size;
+    const under = pillSize(covers, hasMedia, settingsTab, { ...options, feature: null });
+    return { w: Math.max(size.w, under.w), h: Math.max(size.h, under.h) };
   }
   if (view === "settings") {
     let extra = 0;
@@ -98,14 +112,17 @@ export function pillSize(
       extra = Math.min(extraRows, MAX_EXTRA_ROWS) * UPDATE_ROW_HEIGHT + (distanceRow ? DISTANCE_ROW_HEIGHT : 0);
     }
     if (settingsTab === "shortcuts") extra = Math.min(shortcutWarnRows, SHORTCUT_ACTIONS.length) * SHORTCUT_WARN_HEIGHT;
-    if (settingsTab === "alerts") extra = Math.min(alertRows, 2) * UPDATE_ROW_HEIGHT;
+    if (settingsTab === "behaviour") extra = Math.min(behaviourRows, MAX_BEHAVIOUR_ROWS) * UPDATE_ROW_HEIGHT;
+    if (settingsTab === "alerts") extra = Math.min(alertRows, MAX_ALERT_ROWS) * UPDATE_ROW_HEIGHT;
     if (settingsTab === "players") extra = (Math.min(Math.max(playerRows, 1), MAX_PLAYER_ROWS) - 1) * UPDATE_ROW_HEIGHT;
     return { w: SIZES.settings.w, h: SETTINGS_HEIGHT[settingsTab] + extra };
   }
   if (view === "peek") return hasMedia ? SIZES.peek : SIZES.compactIdle;
   if (view === "expanded") {
-    if (!hasMedia) return SIZES.expandedIdle;
-    return fullLyrics ? SIZES.expandedFullLyrics : lyrics ? SIZES.expandedLyrics : SIZES.expanded;
+    const music = !hasMedia ? SIZES.expandedIdle : fullLyrics ? SIZES.expandedFullLyrics : lyrics ? SIZES.expandedLyrics : SIZES.expanded;
+    const open = widget ? SIZES.expanded : music;
+    // With more than fit, they scroll.
+    return rows === 0 ? open : { w: SIZES.expanded.w, h: Math.min(open.h + rows * ROW_HEIGHT, MAX_PILL.h) };
   }
   return hasMedia ? SIZES.compact : SIZES.compactIdle;
 }

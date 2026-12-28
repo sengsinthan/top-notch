@@ -801,9 +801,9 @@ p.lyrics-line {
   50% { opacity: 0.6; }
 }
 
-/* Players: past MAX_PLAYER_ROWS (4 × 54 px rows) the list scrolls. */
+/* Players, Alerts and Behaviour: past --max-rows (53.5 px each, with the line between) the card scrolls. */
 .settings-card--scroll {
-  max-height: 215px;
+  max-height: calc(var(--max-rows) * 53.5px + 1px);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--ink) / 0.2) transparent;
@@ -1050,11 +1050,89 @@ p.lyrics-line {
   border: 1.5px dashed var(--accent-ui);
   background: color-mix(in srgb, var(--color-notch-solid) 88%, transparent);
 }
-/* The expanded player's right-hand buttons when all three show (shelf, lyrics, gear):
+/* The expanded notch's right-hand buttons when three show (two of the user's choice, and the gear):
    the transport row ends 80 px from the right edge, and 3 × 30 px would reach under Repeat. */
-.icon-group-tight .icon-button {
+.icon-group:has(> .notch-item:not(:empty) ~ .notch-item:not(:empty)) .icon-button {
   width: 26px;
   height: 26px;
+}
+/* There's no room for more; Customise → Arrange says which two come first. */
+.icon-group > .notch-item:not(:empty) ~ .notch-item:not(:empty) ~ .notch-item {
+  display: none;
+}
+.notch-item {
+  display: flex;
+  touch-action: none;
+}
+/* The expanded notch: its widgets, one open and a row for each of the others. */
+.widget-stack {
+  height: 100%;
+}
+.widget-stack[data-scrolls="true"] {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--ink) / 0.2) transparent;
+}
+.widget {
+  position: relative;
+  overflow: hidden;
+}
+.widget + .widget {
+  border-top: 1px solid rgb(var(--ink) / 0.09);
+}
+.widget-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 0 22px 0 18px;
+}
+/* Everything on the row but its control belongs to the button that opens it. */
+.widget-row > * {
+  position: relative;
+  pointer-events: none;
+}
+.widget-row > .control-button {
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+.widget-row > .widget-row-open {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.15s ease;
+}
+.widget-row-open:hover {
+  background: rgb(var(--ink) / 0.05);
+}
+.widget-row-open:focus-visible {
+  box-shadow: inset 0 0 0 2px rgb(var(--ink) / 0.6);
+}
+
+/* The Customise window's Arrange tab. */
+.arrange-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  outline: none;
+  cursor: grab;
+}
+.arrange-item .switch {
+  flex-shrink: 0; /* the name gives way */
+}
+.arrange-item:active {
+  cursor: grabbing;
+}
+.arrange-item:hover {
+  background: rgb(var(--ink) / 0.05);
+}
+.arrange-item:focus-visible {
+  box-shadow: inset 0 0 0 2px rgb(var(--ink) / 0.6);
 }
 .shelf-count {
   position: absolute;

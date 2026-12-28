@@ -1,0 +1,13 @@
+{
+  "id": "com.example.my-plugin",
+  "name": "My plugin",
+  "version": "1.0.0",
+  "description": "Counts how often its button is clicked.",
+  "author": "Your name",
+  "apiVersion": 1,
+  "permissions": ["popup"],
+  "places": ["button"],
+  "settings": [
+    { "key": "step", "type": "number", "label": "Count by", "default": 1, "min": 1, "max": 10 }
+  ]
+}
