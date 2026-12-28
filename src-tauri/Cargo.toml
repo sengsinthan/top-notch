@@ -64,6 +64,8 @@ tauri-plugin-updater = "2"
 # Lyrics lookups: the same reqwest and rustls the updater already uses, so nothing new is compiled.
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# Plugin packages: the same zip the updater already uses, with the flate2 that png brings.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # Shelf icons: the PNG encoder Tauri's icon handling already compiles.
 png = "0.18"
 

@@ -1,0 +1,15 @@
+{
+  "id": "top-notch.examples.song-popup",
+  "name": "Play and pause pop-up",
+  "version": "1.0.0",
+  "description": "A short message when the music pauses or plays on. Runs in the background: no button or icon.",
+  "author": "Top Notch",
+  "apiVersion": 1,
+  "permissions": ["media.read", "popup"],
+  "settings": [
+    { "key": "show", "type": "choice", "label": "Show", "default": "both", "options": [
+      { "value": "both", "label": "Both" },
+      { "value": "pause", "label": "Only pausing" }
+    ] }
+  ]
+}

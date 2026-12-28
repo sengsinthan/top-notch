@@ -94,6 +94,7 @@ them later.
 | Multiple monitors | Settings → Display (click to cycle): *Main display*, *Follow mouse* (the notch moves to whichever monitor the pointer rests on), or a specific monitor. If a chosen monitor is unplugged, the notch uses the main display until it is back |
 | Themes | Settings → General → **Theme**: **Black** (the default), **Glass** (see-through: the desktop shows through the pill) or **Light**. **Accent** colours the progress bar, waveform, volume bar and every control that is on (switches, shuffle and repeat, lyrics, the sleep timer): **Artwork** (taken from the song playing, and shown in its swatch), **None** (the theme's own colour), or blue, purple, pink, red, orange or green. Each is tuned to read on both dark and light |
 | Buttons and icons | Settings → General → *Arrange*: drag the expanded notch's buttons (file shelf, lyrics) and the collapsed notch's icons (sleep timer, file shelf, Do Not Disturb) into the order you like, and switch off the ones you don't want. The expanded notch's buttons can also be dragged right where they are. From the keyboard, the up and down arrows move the one in focus |
+| Plugins | Tray icon → Plugins…, or Settings → General → *Plugins*: install a plugin from a zip or a folder, after seeing what it asks to do. Each has a switch, its own settings, and permissions you can take back. A plugin can show pop-ups, a button and an icon, and control playback; it runs in a sandbox without access to your files or the internet, and one that hangs is stopped. Plugins aren't checked by Top Notch. To make one, see [sdk/README.md](sdk/README.md) |
 | Settings | Gear button, or tray icon → Settings…, in five tabs: **General** (style, display and, for the island, distance from top; theme and accent; launch at startup), **Behaviour** (expand on hover, collapse when pointer leaves, hide when nothing is playing or over maximised windows, the file shelf, pause when headphones disconnect or during calls, automatic update checks), **Players** (lyrics, and show or hide each app), **Alerts** (new song, system volume, microphone and camera, lock keys, battery, Do Not Disturb) and **Shortcuts** (turn them on or off, change any of them, and see any another app already uses) |
 | Hide / quit | Tray icon (left click toggles the notch), or Settings → General → Hide notch / Quit |
 | Updates | Top Notch checks GitHub for a new version at startup, every 6 hours and when Settings opens (a failed check is retried after 5 minutes; each check is written to the log in `%LOCALAPPDATA%\com.topnotch.player\logs`) (Settings → Behaviour turns this off). When one is ready, a blue dot appears on the gear; Settings → General → **Update** downloads it, checks its signature, installs it and restarts Top Notch. Afterwards, Settings → General shows **Updated to v…** once, with a link to what's new |
@@ -108,6 +109,9 @@ Top Notch has no account, no analytics and no ads. It connects to two services:
   *Lyrics*, or turn off a single player there.
 - **GitHub** (updates): checks for and downloads new versions. Settings →
   Behaviour turns the automatic checks off.
+
+Plugins can't connect to anything. One with the permission sees what is playing,
+and what it saves stays on your PC.
 
 Settings, the file shelf's list and the log stay on your PC. The log is in
 `%LOCALAPPDATA%\com.topnotch.player\logs`. Versions up to 1.11.1 wrote the names
@@ -172,9 +176,12 @@ src/                         React UI
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
   features/                  parts that plug into the notch from the list in index.ts (systemVolume, micCamera,
-                             lockKeys, battery, shelf, arrange); types.ts says what each can bring: events,
+                             lockKeys, battery, shelf, arrange, plugins); types.ts says what each can bring: events,
                              pop-up, view, button, icon, switch in Settings. items.tsx: the buttons and icons,
                              as the user arranged them
+  plugins/                   plugins made by others: host (which run, and what they are told), runner (one plugin in a
+                             worker in a sandboxed frame), api.js (the `topNotch` it gets), messages (checks all it sends)
+  components/plugins/        the plugin window (the same page, opened with #plugins)
   hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
                              useArtworkColor (artwork hue for the accent), useTrackPeek (show song on track change),
                              useGlobalHotkeys (system-wide shortcuts),
@@ -197,6 +204,8 @@ src/                         React UI
                              mockMedia (dev-only mock player for `pnpm dev`)
   utils/                     formatTime, timeline (position extrapolation), lyrics (LRC parsing),
                              autoPause (when to pause, and to play on after a call)
+public/                      plugin-sandbox: the page in a plugin's frame, with no network
+sdk/                         for people who make plugins: guide, types, template, examples
 src-tauri/examples/          media_probe, volume_probe, privacy_probe (diagnostics, see above)
 src-tauri/src/
   media/session.rs           GSMTC worker thread: discovery, subscriptions, state building, ignored players
@@ -220,7 +229,8 @@ src-tauri/src/
   lyrics.rs                  LRCLIB lookup: title clean-up, best match by duration, in-memory cache
   shelf.rs                   file shelf: dropped paths (saved in shelf.json), shell icons/thumbnails, open / show in folder,
                              drag out with the shell's drag and drop (SHDoDragDrop)
-  lib.rs                     plugins, tray, commands, shutdown
+  plugins.rs                 plugins: checking and installing packages, permissions, settings (plugins.json), their window
+  lib.rs                     Tauri plugins, tray, commands, shutdown
 ```
 
 ### Windows media integration

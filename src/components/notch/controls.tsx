@@ -62,3 +62,23 @@ export function Switch({
     </button>
   );
 }
+
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: Array<[T, string]>;
+  onChange(v: T): void;
+}) {
+  return (
+    <div className="segmented" role="radiogroup">
+      {options.map(([v, text]) => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,15 @@
+{
+  "id": "top-notch.examples.battery-icon",
+  "name": "Battery level",
+  "version": "1.0.0",
+  "description": "The battery level in the collapsed notch.",
+  "author": "Top Notch",
+  "apiVersion": 1,
+  "permissions": ["battery.read"],
+  "places": ["icon"],
+  "icon": "M4 7h13a2 2 0 0 1 2 2v1h1.5v4H19v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v6h13V9Zm1.500 1.500h7v3h-7Z",
+  "settings": [
+    { "key": "below", "type": "number", "label": "Show below", "hint": "Percent; 100 shows it all the time", "default": 100, "min": 10, "max": 100, "step": 10 },
+    { "key": "charging", "type": "switch", "label": "Show while charging", "default": true }
+  ]
+}

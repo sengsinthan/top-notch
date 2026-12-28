@@ -200,6 +200,16 @@ export const ShelfIcon = (p: P) => (
   </Svg>
 );
 
+/** A plugin's own icon (the path from its manifest), or a puzzle piece. */
+export const PluginIcon = ({ path, ...p }: Omit<P, "path"> & { path: string | null }) => (
+  <Svg {...p}>
+    <path
+      fillRule="evenodd"
+      d={path ?? "M10 3.5a2 2 0 0 1 4 0V5h4a1.5 1.5 0 0 1 1.5 1.5V10H18a2 2 0 0 0 0 4h1.5v4.500A1.5 1.5 0 0 1 18 20h-4v-1.500a2 2 0 0 0-4 0V20H6a1.5 1.5 0 0 1-1.500-1.500V14H6a2 2 0 0 0 0-4H4.500V6.500A1.500 1.500 0 0 1 6 5h4Z"}
+    />
+  </Svg>
+);
+
 /** Six dots: drag here. */
 export const GripIcon = (p: P) => (
   <Svg {...p}>

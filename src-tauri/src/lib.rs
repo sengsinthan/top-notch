@@ -2,6 +2,7 @@ mod gate;
 mod hotkeys;
 mod lock_keys;
 mod lyrics;
+mod plugins;
 pub mod privacy;
 mod process;
 mod release_notes;
@@ -22,9 +23,10 @@ const OPEN_SETTINGS_EVENT: &str = "notch://open-settings";
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, "toggle", "Show / hide notch", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+    let plugins = MenuItem::with_id(app, "plugins", "Plugins…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Top Notch", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&toggle, &settings, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&toggle, &settings, &plugins, &separator, &quit])?;
 
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Top Notch")
@@ -38,6 +40,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "settings" => {
                 visibility::show(app);
                 let _ = app.emit(OPEN_SETTINGS_EVENT, ());
+            }
+            "plugins" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { plugins::open_window(&app) });
             }
             "quit" => app.exit(0),
             _ => {}
@@ -96,6 +102,7 @@ pub fn run() {
         .manage(lyrics::LyricsState::default())
         .manage(hotkeys::Hotkeys::default())
         .manage(shelf::Shelf::default())
+        .manage(plugins::Plugins::default())
         .manage(privacy::PrivacyGate::default())
         .manage(lock_keys::LockKeysGate::default())
         .setup(|app| {
@@ -113,6 +120,10 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // The plugin window is an ordinary one.
+            if window.label() != window::MAIN {
+                return;
+            }
             // Files dropped on the notch go on the shelf.
             if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
                 shelf::add(window.app_handle(), paths);
@@ -156,6 +167,22 @@ pub fn run() {
             shelf::shelf_open,
             shelf::shelf_reveal,
             shelf::shelf_drag_out,
+            plugins::open_plugins,
+            plugins::plugins_list,
+            plugins::plugins_set_developer,
+            plugins::plugin_pick,
+            plugins::plugin_install,
+            plugins::plugin_uninstall,
+            plugins::plugin_set_enabled,
+            plugins::plugin_set_permission,
+            plugins::plugin_set_settings,
+            plugins::plugin_restart,
+            plugins::plugin_open_folder,
+            plugins::plugin_code,
+            plugins::plugin_report,
+            plugins::plugin_log,
+            plugins::plugin_save,
+            plugins::plugin_media,
             log_event,
             window::quit_app,
         ])

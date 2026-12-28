@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "plugins",
+  "description": "The plugin window only listens for changes. (Plugins themselves get nothing: they run in a sandbox without Tauri.)",
+  "windows": ["plugins"],
+  "permissions": ["core:event:default"]
+}

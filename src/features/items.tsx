@@ -1,7 +1,9 @@
 import { useRef, type ComponentType, type PointerEvent, type ReactNode } from "react";
-import { LyricsIcon, MoonIcon, SleepIcon } from "../components/notch/icons";
+import { LyricsIcon, MoonIcon, PluginIcon, SleepIcon } from "../components/notch/icons";
 import { LyricsButton } from "../components/notch/Lyrics";
+import { pressPlugin } from "../hooks/usePlugins";
 import { useSleepLabel } from "../hooks/useSleepTimer";
+import { usePluginStore, type ActivePlugin } from "../stores/pluginStore";
 import { useSystemStatusStore } from "../stores/systemStatusStore";
 import { useUiStore } from "../stores/uiStore";
 import { movedPast, ordered, withOrder } from "../utils/arrangement";
@@ -34,18 +36,74 @@ function DndMoon() {
   return dnd ? <MoonIcon size={11} className="dnd-moon -mr-1 shrink-0" aria-label="Do Not Disturb is on" role="img" /> : null;
 }
 
+const usePlugin = (id: string) => usePluginStore((s) => s.active.find((p) => p.id === id));
+
+function PluginButton({ id }: { id: string }) {
+  const plugin = usePlugin(id);
+  if (!plugin) return null;
+  const label = plugin.button.label || plugin.name;
+  return (
+    <button
+      type="button"
+      className="icon-button"
+      aria-label={label}
+      title={label}
+      aria-pressed={plugin.button.on}
+      style={plugin.button.on ? { color: "var(--accent-ui)" } : undefined}
+      onClick={(e) => {
+        e.stopPropagation();
+        pressPlugin(id);
+      }}
+    >
+      <PluginIcon path={plugin.path} size={16} />
+    </button>
+  );
+}
+
+function PluginBadge({ id }: { id: string }) {
+  const plugin = usePlugin(id);
+  if (!plugin?.icon) return null;
+  const { text, label } = plugin.icon;
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium tabular-nums text-notch-muted" role="img" aria-label={label || `${plugin.name} ${text}`.trim()} title={label || plugin.name}>
+      <PluginIcon path={plugin.path} size={11} />
+      {text || null}
+    </span>
+  );
+}
+
+/** Kept, as a component made anew each time would be a different one to React. */
+const pluginItems = new Map<string, Record<ItemKind, NotchItem>>();
+
+function pluginItem({ id, name, path }: ActivePlugin, kind: ItemKind): NotchItem {
+  const key = JSON.stringify([id, name, path]);
+  let items = pluginItems.get(key);
+  if (!items) {
+    const shared = { id: `plugin:${id}`, name, Icon: (p: { size?: number; className?: string }) => <PluginIcon path={path} {...p} /> };
+    items = { buttons: { ...shared, Component: () => <PluginButton id={id} /> }, icons: { ...shared, Component: () => <PluginBadge id={id} /> } };
+    pluginItems.set(key, items);
+  }
+  return items[kind];
+}
+
 /** All of them in their usual order, hidden ones included. */
 export function useItems(kind: ItemKind): NotchItem[] {
+  const place = kind === "buttons" ? "button" : "icon";
+  const fromPlugins = usePluginStore((s) => s.active)
+    .filter((p) => p.places.includes(place))
+    .map((p) => pluginItem(p, kind));
   if (kind === "buttons") {
     return [
       ...FEATURES.flatMap(({ id, button }) => (button ? [{ id, ...button }] : [])),
       { id: "lyrics", name: "Lyrics", Icon: LyricsIcon, Component: LyricsButton },
+      ...fromPlugins,
     ];
   }
   return [
     { id: "sleep", name: "Sleep timer", Icon: SleepIcon, Component: SleepCountdown },
     ...FEATURES.flatMap(({ id, icon }) => (icon ? [{ id, ...icon }] : [])),
     { id: "dnd", name: "Do Not Disturb", Icon: MoonIcon, Component: DndMoon },
+    ...fromPlugins,
   ];
 }
 

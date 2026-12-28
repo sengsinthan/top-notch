@@ -8,7 +8,7 @@ export interface HudContent {
   /**
    * With several to show, the highest wins: 5 the microphone's mute, 4 the
    * battery, 3 an app starting the microphone or camera, 2 a lock key, 1 the
-   * system volume.
+   * system volume, 0 a plugin's.
    */
   priority: number;
   label: string;

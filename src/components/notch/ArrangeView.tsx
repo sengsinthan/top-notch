@@ -21,7 +21,7 @@ export function ArrangeView() {
           <CloseIcon size={14} />
         </button>
       </div>
-      <div className="mt-1.5 grid min-h-0 flex-1 grid-cols-[5fr_6fr] gap-3 text-[13px]">
+      <div className="mt-1.5 grid min-h-0 flex-1 grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-3 text-[13px]">
         <ItemList kind="buttons" title="Player buttons" hint="Two fit beside the gear" />
         <ItemList kind="icons" title="Collapsed notch" hint="Each shows while in use" />
       </div>

@@ -11,6 +11,7 @@ import {
   type DisplayInfo,
   type HotkeyAction,
 } from "../../services/windowService";
+import { openPlugins } from "../../services/pluginService";
 import { FEATURES } from "../../features";
 import type { FeatureRow, FeatureTab } from "../../features/types";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
@@ -20,7 +21,7 @@ import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
 import { ACCENTS, swatchColor, THEMES, type Accent, type Theme } from "../../utils/theme";
-import { Card, Row, Switch } from "./controls";
+import { Card, Row, Segmented, Switch } from "./controls";
 import { CheckIcon, CloseIcon } from "./icons";
 import { BEHAVIOUR_ROWS, MAX_ALERT_ROWS, MAX_BEHAVIOUR_ROWS, MAX_PLAYER_ROWS } from "./layout";
 import {
@@ -203,6 +204,9 @@ function GeneralSection() {
         <span className="mr-auto text-notch-muted opacity-50">{version ? `v${version}` : ""}</span>
         <button type="button" className="text-link" title="Choose and arrange the notch's buttons and icons" onClick={() => setView("arrange")}>
           Arrange
+        </button>
+        <button type="button" className="text-link" onClick={openPlugins}>
+          Plugins
         </button>
         <button type="button" className="text-link" onClick={() => hideNotch()}>
           Hide notch
@@ -665,22 +669,3 @@ function AccentPicker({ value, theme, onChange }: { value: Accent; theme: Theme;
   );
 }
 
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: Array<[T, string]>;
-  onChange(v: T): void;
-}) {
-  return (
-    <div className="segmented" role="radiogroup">
-      {options.map(([v, text]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}>
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}

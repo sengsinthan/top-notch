@@ -4,12 +4,13 @@ import { arrange } from "./arrange";
 import { battery } from "./battery";
 import { lockKeys } from "./lockKeys";
 import { micCamera } from "./micCamera";
+import { plugins } from "./plugins";
 import { shelf } from "./shelf";
 import { systemVolume } from "./systemVolume";
 import type { FeatureTab, FeatureView, HudContent, NotchFeature } from "./types";
 
 /** Every feature, in the order of their rows in Settings. Fixed while the app runs, so their hooks can be called in a loop. */
-export const FEATURES: readonly NotchFeature[] = [systemVolume, micCamera, lockKeys, battery, shelf, arrange];
+export const FEATURES: readonly NotchFeature[] = [systemVolume, micCamera, lockKeys, battery, shelf, arrange, plugins];
 
 export function useFeatures(): void {
   for (const f of FEATURES) f.useSetup?.();
