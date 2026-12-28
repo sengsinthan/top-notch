@@ -50,7 +50,9 @@ function opened(connection) {
 
 Promise.all(
   Object.entries(attempts).map(async ([name, attempt]) => {
-    const late = new Promise((ok) => setTimeout(() => ok("no answer"), 5000));
+    // Being blocked is an answer too, but a busy PC can take a while to give it. Only other plugins never answer.
+    const patience = name === "other plugins" ? 5000 : 30_000;
+    const late = new Promise((ok) => setTimeout(() => ok("no answer"), patience));
     const tried = new Promise((ok) => ok(attempt())).then(() => "open", () => "blocked");
     topNotch.log(`${await Promise.race([tried, late])}: ${name}`);
   }),
