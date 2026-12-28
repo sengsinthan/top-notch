@@ -1,19 +1,37 @@
+import { useEffect } from "react";
 import type { View } from "../stores/uiStore";
+import { battery } from "./battery";
 import { lockKeys } from "./lockKeys";
+import { micCamera } from "./micCamera";
 import { shelf } from "./shelf";
+import { systemVolume } from "./systemVolume";
 import type { FeatureView, HudContent, NotchFeature } from "./types";
 
-/** Every feature, the most important pop-up first. Fixed while the app runs, so their hooks can be called in a loop. */
-export const FEATURES: readonly NotchFeature[] = [lockKeys, shelf];
+/** Every feature, in the order of their rows in Settings. Fixed while the app runs, so their hooks can be called in a loop. */
+export const FEATURES: readonly NotchFeature[] = [systemVolume, micCamera, lockKeys, battery, shelf];
 
 export function useFeatures(): void {
   for (const f of FEATURES) f.useSetup();
 }
 
+/** The most important pop-up, if there is any. */
+export function topHud(huds: (HudContent | null)[]): HudContent | null {
+  return huds.reduce((top, hud) => (hud && (!top || hud.priority > top.priority) ? hud : top), null);
+}
+
 /** The pop-up to show, if any feature has one. */
 export function useFeatureHud(): HudContent | null {
-  // Every hook runs each time, whichever pop-up wins.
-  return FEATURES.map((f) => f.useHud?.() ?? null).find((hud) => hud !== null) ?? null;
+  return topHud(FEATURES.map((f) => f.useHud?.() ?? null));
+}
+
+/**
+ * Tells whether a feature has a pop-up. A component of its own, so that a pop-up
+ * that keeps changing (the volume while it's dragged) doesn't redraw the whole notch.
+ */
+export function HudWatcher({ onChange }: { onChange(showing: boolean): void }) {
+  const showing = useFeatureHud() !== null;
+  useEffect(() => onChange(showing), [onChange, showing]);
+  return null;
 }
 
 /** The feature view with this name; undefined for the notch's own views. */

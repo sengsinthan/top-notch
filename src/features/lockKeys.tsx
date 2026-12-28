@@ -30,6 +30,7 @@ export const lockKeys: NotchFeature = {
     const text = lockKeyText(key, on);
     return {
       key: `lock-${key}`,
+      priority: 2,
       label: text,
       icon: <LockKeyIcon size={15} lockKey={key} on={on} className="shrink-0" />,
       bar: null,

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent, type CSSProperties, type ReactNode } from "react";
-import { featureView, useFeatureHud, useFeatures, useFeatureSize } from "../../features";
+import { featureView, HudWatcher, useFeatures, useFeatureSize } from "../../features";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { accentColor } from "../../utils/theme";
 import { useAutoUpdate } from "../../hooks/useAutoUpdate";
@@ -20,11 +20,8 @@ import {
   setWindowSize,
 } from "../../services/windowService";
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
-import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useSystemStatus } from "../../hooks/useSystemStatus";
-import { usePrivacy } from "../../hooks/usePrivacy";
-import { usePrivacyStore } from "../../stores/privacyStore";
 import { useSleepTimer } from "../../hooks/useSleepTimer";
 import { useAutoPause } from "../../hooks/useAutoPause";
 import { useAskedFor, useTuckedAway } from "../../hooks/useTuckedAway";
@@ -57,7 +54,6 @@ export function NotchWindow() {
   useLyrics();
   usePlayers();
   useSystemStatus();
-  usePrivacy();
   useSleepTimer();
   useAutoPause();
   useFeatures();
@@ -79,16 +75,13 @@ export function NotchWindow() {
   const loaded = useMediaStore((s) => s.loaded);
   const sessionId = useMediaStore((s) => s.state.sessionId);
   const nudgeVolume = useVolumeStore((s) => s.nudge);
-  // A volume display (system volume, or the player's from a shortcut) briefly
+  // A pop-up (a feature's, or the player's volume from a shortcut) briefly
   // brings back a pill hidden by "hide when nothing is playing".
-  const systemHud = useSystemVolumeStore((s) => s.visible);
   const playerHud = useVolumeStore((s) => s.visible);
-  const featureHud = useFeatureHud();
-  const batteryHud = useSystemStatusStore((s) => s.battery !== null);
-  const privacyHud = usePrivacyStore((s) => s.micAlert !== null || s.started !== null);
+  const [featureHud, setFeatureHud] = useState(false);
   // So does asking for it: tray → Show, or starting Top Notch again.
   const asked = useAskedFor();
-  const hudShowing = systemHud || playerHud || featureHud !== null || batteryHud || privacyHud || asked;
+  const hudShowing = playerHud || featureHud || asked;
 
   const gap = topGap(settings.style, settings.topOffset);
   const settingsTab = useUiStore((s) => s.settingsTab);
@@ -263,6 +256,7 @@ export function NotchWindow() {
       data-accent={accent ? "on" : "off"}
       style={{ paddingTop: gap, ...(accent ? { "--accent": accent } : {}) } as CSSProperties}
     >
+      <HudWatcher onChange={setFeatureHud} />
       <motion.div
         className="notch-pill"
         role={compact ? "button" : "group"}
@@ -310,7 +304,7 @@ export function NotchWindow() {
             </NotchContent>
           </AnimatePresence>
         )}
-        {view !== "settings" && !FeatureContent && !hidden && <VolumeHud full={compact} accent={accent} player={canVolume} feature={featureHud} />}
+        {view !== "settings" && !FeatureContent && !hidden && <VolumeHud full={compact} accent={accent} player={canVolume} />}
       </motion.div>
     </div>
   );

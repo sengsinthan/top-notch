@@ -5,6 +5,12 @@ import type { Settings, View } from "../stores/uiStore";
 /** What a pop-up over the pill shows. */
 export interface HudContent {
   key: string;
+  /**
+   * With several to show, the highest wins: 5 the microphone's mute, 4 the
+   * battery, 3 an app starting the microphone or camera, 2 a lock key, 1 the
+   * system volume.
+   */
+  priority: number;
   label: string;
   icon: ReactNode;
   /** 0–1 for a level; null for text only. */
@@ -40,6 +46,6 @@ export interface NotchFeature {
   Button?: ComponentType;
   /** Its small icon in the collapsed pill. Renders nothing while there's nothing to say. */
   Badge?: ComponentType;
-  /** Its row in Settings → Alerts. */
-  alert?: { setting: SwitchSetting; label: string; hint: string; switchLabel: string };
+  /** Its row in Settings → Alerts; `useShown` is false while it makes no sense on this PC. */
+  alert?: { setting: SwitchSetting; label: string; hint: string; switchLabel: string; useShown?(): boolean };
 }

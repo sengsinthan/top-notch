@@ -12,6 +12,7 @@ import {
   type HotkeyAction,
 } from "../../services/windowService";
 import { FEATURES } from "../../features";
+import type { NotchFeature } from "../../features/types";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
 import { showsUpdateRow, useUpdateStore, type UpdateStore } from "../../stores/updateStore";
 import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
@@ -339,10 +340,21 @@ function PlayerList({
   );
 }
 
+function AlertRow({ alert }: { alert: NonNullable<NotchFeature["alert"]> }) {
+  const checked = useUiStore((s) => s.settings[alert.setting]);
+  const update = useUiStore((s) => s.updateSettings);
+  const shown = alert.useShown?.() ?? true;
+  if (!shown) return null;
+  return (
+    <Row label={alert.label} hint={alert.hint}>
+      <Switch checked={checked} onChange={(v) => update({ [alert.setting]: v })} label={alert.switchLabel} />
+    </Row>
+  );
+}
+
 function AlertsSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
-  const hasBattery = useSystemStatusStore((s) => s.hasBattery);
   const windowsDnd = useSystemStatusStore((s) => s.windowsDnd);
   const active = useSystemStatusStore((s) => s.dndActive);
   return (
@@ -355,30 +367,7 @@ function AlertsSection() {
           label="Show song when the track changes"
         />
       </Row>
-      <Row label="System volume" hint="Changes from volume keys, the taskbar or other apps">
-        <Switch
-          checked={settings.showSystemVolume}
-          onChange={(v) => update({ showSystemVolume: v })}
-          label="Show system volume changes"
-        />
-      </Row>
-      <Row label="Microphone and camera" hint="A dot while apps use them, a red mic when muted">
-        <Switch
-          checked={settings.showMicCamera}
-          onChange={(v) => update({ showMicCamera: v })}
-          label="Show microphone and camera use"
-        />
-      </Row>
-      {FEATURES.map(({ id, alert }) => alert && (
-        <Row key={id} label={alert.label} hint={alert.hint}>
-          <Switch checked={settings[alert.setting]} onChange={(v) => update({ [alert.setting]: v })} label={alert.switchLabel} />
-        </Row>
-      ))}
-      {hasBattery && (
-        <Row label="Battery and charging" hint="Plugging in, unplugging, low and fully charged">
-          <Switch checked={settings.showBattery} onChange={(v) => update({ showBattery: v })} label="Show battery and charging" />
-        </Row>
-      )}
+      {FEATURES.map(({ id, alert }) => alert && <AlertRow key={id} alert={alert} />)}
     </Card>
     <div className="mt-3">
       <Card>

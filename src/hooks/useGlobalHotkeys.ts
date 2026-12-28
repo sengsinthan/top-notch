@@ -3,14 +3,11 @@ import {
   appError,
   focusNotch,
   onHotkey,
-  onSystemVolume,
   setHotkeys,
   type HotkeyAction,
 } from "../services/windowService";
 import { useMediaStore } from "../stores/mediaStore";
 import { usePrivacyStore } from "../stores/privacyStore";
-import { useSystemStatusStore } from "../stores/systemStatusStore";
-import { useSystemVolumeStore } from "../stores/systemVolumeStore";
 import { useUiStore } from "../stores/uiStore";
 import { STEP, useVolumeStore } from "../stores/volumeStore";
 
@@ -49,7 +46,7 @@ export function runHotkey(action: HotkeyAction, focus: () => void = () => void f
 
 /**
  * Registers the system-wide shortcuts while the setting is on, and listens for
- * them and for system volume changes. Mount once at the root.
+ * them. Mount once at the root.
  */
 export function useGlobalHotkeys(): void {
   // Paused while a new shortcut is being recorded, so pressing it doesn't run it.
@@ -70,14 +67,8 @@ export function useGlobalHotkeys(): void {
 
   useEffect(() => {
     const off = onHotkey((action) => runHotkey(action));
-    const off2 = onSystemVolume(({ level, muted }) => {
-      // Do Not Disturb silences the pop-ups (not the notch's own controls).
-      if (useSystemStatusStore.getState().dndActive) return;
-      if (useUiStore.getState().settings.showSystemVolume) useSystemVolumeStore.getState().show(level, muted);
-    });
     return () => {
       off.then((f) => f());
-      off2.then((f) => f());
     };
   }, []);
 }

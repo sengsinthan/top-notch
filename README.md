@@ -164,18 +164,19 @@ src/                         React UI
     NotchWindow.tsx          orchestrator: view switching, hover, keyboard, scroll-to-volume
     CompactView / ExpandedView / IdleView / PeekView / SettingsView / ShelfView
                              the pill's states (PeekView = short banner on track change)
-    VolumeHud.tsx            volume display while scrolling over the notch, and the other pop-ups
+    VolumeHud.tsx            volume display while scrolling over the notch, and the features' pop-ups
     PrivacyIndicator.tsx     microphone/camera dot and the muted microphone
     Lyrics.tsx               lyrics panel (expanded) and its button
     FullLyrics.tsx           the whole song's lyrics: follows along, click a line to play from there
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
-  features/                  parts that plug into the notch from the list in index.ts (lockKeys, shelf); types.ts
-                             says what each can bring: events, pop-up, view, button, badge, Alerts row
+  features/                  parts that plug into the notch from the list in index.ts (systemVolume, micCamera,
+                             lockKeys, battery, shelf); types.ts says what each can bring: events, pop-up,
+                             view, button, badge, Alerts row
   hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
                              useArtworkColor (artwork hue for the accent), useTrackPeek (show song on track change),
-                             useGlobalHotkeys (system-wide shortcuts, system volume events),
-                             useSystemStatus (battery alerts, Do Not Disturb),
+                             useGlobalHotkeys (system-wide shortcuts),
+                             useSystemStatus (Do Not Disturb, whether there is a battery),
                              usePrivacy (microphone mute, apps using the microphone and camera),
                              useSleepTimer (fade out and pause),
                              useAutoPause (pause when headphones disconnect and during calls),
