@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { AS_IS, cleanArrangement, type Arrangement } from "../utils/arrangement";
 import type { DndMode } from "../utils/dnd";
 import { cleanBindings, DEFAULT_BINDINGS, type Bindings } from "../utils/shortcuts";
 import { cleanAccent, cleanTheme, type Accent, type Hue, type Theme } from "../utils/theme";
 
-/** `peek` is the short banner shown when the track changes while collapsed; `shelf` holds dropped files. */
-export type View = "compact" | "peek" | "expanded" | "settings" | "shelf";
+/** `peek` is the short banner shown when the track changes while collapsed; the others belong to features. */
+export type View = "compact" | "peek" | "expanded" | "settings" | "shelf" | "arrange";
 export type NotchStyle = "island" | "notch";
 export type SettingsTab = "general" | "behaviour" | "players" | "alerts" | "shortcuts";
 
@@ -67,6 +68,9 @@ export interface Settings {
   dndEnd: string;
   /** The system-wide shortcuts (Settings → Shortcuts). */
   shortcuts: Bindings;
+  /** The expanded notch's buttons and the collapsed one's icons, as the user arranged them. */
+  buttons: Arrangement;
+  icons: Arrangement;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -99,6 +103,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dndStart: "22:00",
   dndEnd: "07:00",
   shortcuts: DEFAULT_BINDINGS,
+  buttons: AS_IS,
+  icons: AS_IS,
 };
 
 /**
@@ -179,6 +185,8 @@ export const useUiStore = create<UiStore>()(
             knownPlayers: nameList(saved?.knownPlayers),
             ignoredPlayers: nameList(saved?.ignoredPlayers),
             shortcuts: cleanBindings(saved?.shortcuts),
+            buttons: cleanArrangement(saved?.buttons),
+            icons: cleanArrangement(saved?.icons),
             theme: cleanTheme(saved?.theme),
             // Before themes, a switch chose between the artwork colour and none.
             accent: cleanAccent(saved?.accent, (saved as { tintFromArtwork?: unknown } | undefined)?.tintFromArtwork),

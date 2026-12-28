@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   appError,
   getAutostart,
@@ -20,6 +20,7 @@ import { usePlayerRows, type PlayerRow } from "../../hooks/usePlayers";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import type { DndMode } from "../../utils/dnd";
 import { ACCENTS, swatchColor, THEMES, type Accent, type Theme } from "../../utils/theme";
+import { Card, Row, Switch } from "./controls";
 import { CheckIcon, CloseIcon } from "./icons";
 import { BEHAVIOUR_ROWS, MAX_ALERT_ROWS, MAX_BEHAVIOUR_ROWS, MAX_PLAYER_ROWS } from "./layout";
 import {
@@ -112,6 +113,7 @@ function GeneralSection() {
   const settings = useUiStore((s) => s.settings);
   const update = useUiStore((s) => s.updateSettings);
   const [autostart, setAutostartState] = useState<boolean | null>(null);
+  const setView = useUiStore((s) => s.setView);
   const version = useUpdateStore((s) => s.currentVersion);
   const loadVersion = useUpdateStore((s) => s.loadVersion);
   const checkOnOpen = useUpdateStore((s) => s.checkOnOpen);
@@ -199,6 +201,9 @@ function GeneralSection() {
 
       <div className="mt-auto flex items-center gap-4 px-1 pt-2 text-[12px]">
         <span className="mr-auto text-notch-muted opacity-50">{version ? `v${version}` : ""}</span>
+        <button type="button" className="text-link" title="Choose and arrange the notch's buttons and icons" onClick={() => setView("arrange")}>
+          Arrange
+        </button>
         <button type="button" className="text-link" onClick={() => hideNotch()}>
           Hide notch
         </button>
@@ -626,68 +631,6 @@ function DisplayPicker({ value, onChange }: { value: string; onChange(v: string)
 }
 
 /** A group of rows on a slightly raised background, separated by hairlines. */
-/** With `maxRows`, more rows than that scroll inside the card. */
-function Card({ maxRows, children }: { maxRows?: number; children: ReactNode }) {
-  if (maxRows === undefined) return <div className="settings-card">{children}</div>;
-  return (
-    <div className="settings-card settings-card--scroll" style={{ "--max-rows": maxRows } as CSSProperties}>
-      {children}
-    </div>
-  );
-}
-
-function Row({
-  label,
-  hint,
-  warn,
-  dim,
-  children,
-}: {
-  label: string;
-  /** A second, smaller line under the label. */
-  hint?: string;
-  /** Shows the hint as a warning. */
-  warn?: boolean;
-  /** Greyed out (e.g. a setting that is switched off); its control disables itself. */
-  dim?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="settings-row" style={{ opacity: dim ? 0.4 : 1 }}>
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate">{label}</span>
-        {hint && <span className={`settings-hint ${warn ? "settings-hint--warn" : ""}`}>{hint}</span>}
-      </span>
-      <div className="flex shrink-0 items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
-function Switch({
-  checked,
-  disabled,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  label: string;
-  onChange(v: boolean): void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      className="switch"
-      onClick={() => onChange(!checked)}
-    >
-      <span className="switch-knob" />
-    </button>
-  );
-}
 
 /** The chosen accent's name, under the Accent label (the swatches fill the right side). */
 export function accentHint(accent: Accent): string {

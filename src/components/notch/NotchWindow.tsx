@@ -195,9 +195,10 @@ export function NotchWindow() {
       // The whole song's lyrics are for reading along, wherever the pointer is.
       const reading = v === "expanded" && full && s.lyrics && useMediaStore.getState().state.sessionId !== null;
       setHovered(inside);
+      const feature = featureView(v);
       if (inside && v === "compact" && s.expandOnHover) {
         timer.current = window.setTimeout(() => set("expanded"), HOVER_EXPAND_MS);
-      } else if (!inside && (v === "expanded" || featureView(v)) && s.autoCollapse && !reading) {
+      } else if (!inside && (v === "expanded" || (feature && !feature.stays)) && s.autoCollapse && !reading) {
         timer.current = window.setTimeout(() => set("compact"), AUTO_COLLAPSE_MS);
       }
     });

@@ -1,6 +1,7 @@
-import { FEATURES } from "../../features";
+import { Items } from "../../features/items";
 import { useMediaStore } from "../../stores/mediaStore";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
+import { useUiStore } from "../../stores/uiStore";
 import { AlertIcon, MoonIcon, MusicIcon } from "./icons";
 import { MicMutedBadge, PrivacyDot, useIndicator } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
@@ -14,7 +15,8 @@ export function IdleView({ expanded }: Props) {
   const loaded = useMediaStore((s) => s.loaded);
   const available = useMediaStore((s) => s.state.available);
   const error = useMediaStore((s) => s.state.error);
-  const dnd = useSystemStatusStore((s) => s.dndActive);
+  const moonHidden = useUiStore((s) => s.settings.icons.hidden.includes("dnd"));
+  const dnd = useSystemStatusStore((s) => s.dndActive) && !moonHidden;
   const privacy = useIndicator();
 
   const Icon = available ? MusicIcon : AlertIcon;
@@ -66,12 +68,12 @@ export function IdleView({ expanded }: Props) {
         <div className="text-[15px] font-semibold text-notch-fg">{title}</div>
         <div className="mt-0.5 text-[12px] leading-4 text-notch-muted">{detail}</div>
       </div>
-      <div className="absolute right-4 top-3.5 flex items-center">
+      <div className="icon-group absolute right-4 top-3.5 flex items-center">
         <span className="mr-2 flex items-center gap-2">
           <MicMutedBadge />
           <PrivacyDot />
         </span>
-        {FEATURES.map(({ id, Button }) => Button && <Button key={id} />)}
+        <Items kind="buttons" />
         <SettingsButton className="" />
       </div>
     </div>

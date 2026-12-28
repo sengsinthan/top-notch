@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { FEATURES } from "../../features";
+import { Items } from "../../features/items";
 import { usePlayback } from "../../hooks/usePlayback";
 import { useMediaStore } from "../../stores/mediaStore";
 import { useSyncedLines } from "../../stores/lyricsStore";
 import { AlbumArtwork } from "./AlbumArtwork";
 import { FullLyrics, useFullLyricsShown } from "./FullLyrics";
-import { LyricsButton, LyricsPanel, useLyricsPanelShown } from "./Lyrics";
+import { LyricsPanel, useLyricsPanelShown } from "./Lyrics";
 import { RepeatButton, ShuffleButton } from "./ModeButtons";
 import { MicMutedBadge, PrivacyDot } from "./PrivacyIndicator";
 import { SettingsButton } from "./SettingsButton";
@@ -78,8 +78,7 @@ export function ExpandedView({ artwork, accent }: Props) {
           <RepeatButton supported={state.controls.repeat} mode={state.repeat} onCommand={send} />
         </div>
         <div className="icon-group absolute right-0 flex items-center">
-          {FEATURES.map(({ id, Button }) => Button && <Button key={id} />)}
-          <LyricsButton />
+          <Items kind="buttons" />
           <SettingsButton className="" />
         </div>
       </div>

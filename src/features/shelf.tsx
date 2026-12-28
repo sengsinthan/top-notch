@@ -23,8 +23,8 @@ export const shelf: NotchFeature = {
     // shelf, still empty, would give way to that view again, and so on).
     useCovers: () => useShelfStore((s) => (s.dropActive ? s.openedFrom : null)),
   },
-  Button: ShelfButton,
-  Badge: ShelfBadge,
+  button: { name: "File shelf", Icon: ShelfIcon, Component: ShelfButton },
+  icon: { name: "File shelf", Icon: ShelfIcon, Component: ShelfBadge },
   row: {
     tab: "behaviour",
     setting: "shelf",

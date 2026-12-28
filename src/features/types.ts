@@ -45,20 +45,30 @@ export interface FeatureView {
   size: Size;
   /** A view whose area it must cover as well for now, so that the pill doesn't shrink; null for none. */
   useCovers?(): View | null;
+  /** Stays open when the pointer leaves. */
+  stays?: boolean;
+}
+
+/** A button or icon that the user can move and hide. */
+interface Item {
+  name: string;
+  Icon: ComponentType<{ size?: number; className?: string }>;
+  /** Renders nothing while there's no use for it. */
+  Component: ComponentType;
 }
 
 /** A part of the notch that plugs in from the list in `index.ts`, so the notch itself doesn't have to know it. */
 export interface NotchFeature {
   id: string;
   /** Wires its events into its store. Called once, at the root. */
-  useSetup(): void;
+  useSetup?(): void;
   /** Its pop-up while it has something to show, which also brings back a hidden pill. */
   useHud?(): HudContent | null;
   view?: FeatureView;
-  /** Its button in the expanded notch, left of the others. Renders nothing while there's no use for it. */
-  Button?: ComponentType;
-  /** Its small icon in the collapsed pill. Renders nothing while there's nothing to say. */
-  Badge?: ComponentType;
+  /** Its button in the expanded notch. */
+  button?: Item;
+  /** Its small icon in the collapsed pill. */
+  icon?: Item;
   /** Its on/off switch in Settings. */
   row?: FeatureRow;
 }

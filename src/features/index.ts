@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { View } from "../stores/uiStore";
+import { arrange } from "./arrange";
 import { battery } from "./battery";
 import { lockKeys } from "./lockKeys";
 import { micCamera } from "./micCamera";
@@ -8,10 +9,10 @@ import { systemVolume } from "./systemVolume";
 import type { FeatureTab, FeatureView, HudContent, NotchFeature } from "./types";
 
 /** Every feature, in the order of their rows in Settings. Fixed while the app runs, so their hooks can be called in a loop. */
-export const FEATURES: readonly NotchFeature[] = [systemVolume, micCamera, lockKeys, battery, shelf];
+export const FEATURES: readonly NotchFeature[] = [systemVolume, micCamera, lockKeys, battery, shelf, arrange];
 
 export function useFeatures(): void {
-  for (const f of FEATURES) f.useSetup();
+  for (const f of FEATURES) f.useSetup?.();
 }
 
 /** The most important pop-up, if there is any. */

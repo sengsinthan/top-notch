@@ -200,6 +200,13 @@ export const ShelfIcon = (p: P) => (
   </Svg>
 );
 
+/** Six dots: drag here. */
+export const GripIcon = (p: P) => (
+  <Svg {...p}>
+    {[6, 12, 18].flatMap((y) => [<circle key={`l${y}`} cx="9" cy={y} r="1.7" />, <circle key={`r${y}`} cx="15" cy={y} r="1.7" />])}
+  </Svg>
+);
+
 /** A cross: remove or close. */
 export const CloseIcon = (p: P) => (
   <Svg {...p} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">

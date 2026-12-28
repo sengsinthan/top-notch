@@ -1050,11 +1050,42 @@ p.lyrics-line {
   border: 1.5px dashed var(--accent-ui);
   background: color-mix(in srgb, var(--color-notch-solid) 88%, transparent);
 }
-/* The expanded player's right-hand buttons when three show (a feature's, lyrics, gear):
+/* The expanded notch's right-hand buttons when three show (two of the user's choice, and the gear):
    the transport row ends 80 px from the right edge, and 3 × 30 px would reach under Repeat. */
-.icon-group:has(> :nth-child(3)) .icon-button {
+.icon-group:has(> .notch-item:not(:empty) ~ .notch-item:not(:empty)) .icon-button {
   width: 26px;
   height: 26px;
+}
+/* There's no room for more; Settings → General → Arrange says which two come first. */
+.icon-group > .notch-item:not(:empty) ~ .notch-item:not(:empty) ~ .notch-item {
+  display: none;
+}
+.notch-item {
+  display: flex;
+  touch-action: none;
+}
+/* Settings → General → Arrange. */
+.arrange-list {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--ink) / 0.2) transparent;
+}
+.arrange-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  outline: none;
+  cursor: grab;
+}
+.arrange-item:active {
+  cursor: grabbing;
+}
+.arrange-item:hover {
+  background: rgb(var(--ink) / 0.05);
+}
+.arrange-item:focus-visible {
+  box-shadow: inset 0 0 0 2px rgb(var(--ink) / 0.6);
 }
 .shelf-count {
   position: absolute;
