@@ -170,6 +170,8 @@ src/                         React UI
     FullLyrics.tsx           the whole song's lyrics: follows along, click a line to play from there
     AlbumArtwork, TrackInformation, PlaybackControls, ProgressBar, Marquee, Waveform, icons
     layout.ts                pill sizes, window size, hit-test rectangle, spring settings
+  features/                  parts that plug into the notch from the list in index.ts (lockKeys, shelf); types.ts
+                             says what each can bring: events, pop-up, view, button, badge, Alerts row
   hooks/                     useMediaSession (event wiring), usePlayback (live position), useAutoUpdate,
                              useArtworkColor (artwork hue for the accent), useTrackPeek (show song on track change),
                              useGlobalHotkeys (system-wide shortcuts, system volume events),

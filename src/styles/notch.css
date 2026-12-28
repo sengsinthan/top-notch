@@ -1050,9 +1050,9 @@ p.lyrics-line {
   border: 1.5px dashed var(--accent-ui);
   background: color-mix(in srgb, var(--color-notch-solid) 88%, transparent);
 }
-/* The expanded player's right-hand buttons when all three show (shelf, lyrics, gear):
+/* The expanded player's right-hand buttons when three show (a feature's, lyrics, gear):
    the transport row ends 80 px from the right edge, and 3 × 30 px would reach under Repeat. */
-.icon-group-tight .icon-button {
+.icon-group:has(> :nth-child(3)) .icon-button {
   width: 26px;
   height: 26px;
 }

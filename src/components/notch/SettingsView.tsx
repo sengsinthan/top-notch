@@ -11,6 +11,7 @@ import {
   type DisplayInfo,
   type HotkeyAction,
 } from "../../services/windowService";
+import { FEATURES } from "../../features";
 import { useUiStore, type NotchStyle, type SettingsTab } from "../../stores/uiStore";
 import { showsUpdateRow, useUpdateStore, type UpdateStore } from "../../stores/updateStore";
 import { markWhatsNewSeen, useWhatsNewVersion } from "../../hooks/useWhatsNew";
@@ -368,13 +369,11 @@ function AlertsSection() {
           label="Show microphone and camera use"
         />
       </Row>
-      <Row label="Caps Lock and Num Lock" hint="When either is turned on or off">
-        <Switch
-          checked={settings.showLockKeys}
-          onChange={(v) => update({ showLockKeys: v })}
-          label="Show Caps Lock and Num Lock"
-        />
-      </Row>
+      {FEATURES.map(({ id, alert }) => alert && (
+        <Row key={id} label={alert.label} hint={alert.hint}>
+          <Switch checked={settings[alert.setting]} onChange={(v) => update({ [alert.setting]: v })} label={alert.switchLabel} />
+        </Row>
+      ))}
       {hasBattery && (
         <Row label="Battery and charging" hint="Plugging in, unplugging, low and fully charged">
           <Switch checked={settings.showBattery} onChange={(v) => update({ showBattery: v })} label="Show battery and charging" />

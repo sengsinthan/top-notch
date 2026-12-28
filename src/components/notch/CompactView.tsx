@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { FEATURES } from "../../features";
 import { useLyricLine } from "../../hooks/useLyrics";
 import { useSleepLabel } from "../../hooks/useSleepTimer";
 import { useSyncedLines } from "../../stores/lyricsStore";
@@ -7,8 +8,7 @@ import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useUiStore } from "../../stores/uiStore";
 import { EASE_OUT } from "./layout";
 import { AlbumArtwork } from "./AlbumArtwork";
-import { MoonIcon, PauseIcon, ShelfIcon, SleepIcon } from "./icons";
-import { useShelfStore } from "../../stores/shelfStore";
+import { MoonIcon, PauseIcon, SleepIcon } from "./icons";
 import { MicMutedBadge, PrivacyDot } from "./PrivacyIndicator";
 import { Waveform } from "./Waveform";
 
@@ -25,7 +25,6 @@ export function CompactView({ artwork, accent }: Props) {
   const isPlaying = status === "playing";
   const dnd = useSystemStatusStore((s) => s.dndActive);
   const sleep = useSleepLabel();
-  const shelf = useShelfStore((s) => s.items.length);
   const inPill = useUiStore((s) => s.settings.lyrics && s.settings.lyricsInPill);
   const lines = useSyncedLines();
   const { index, current } = useLyricLine(inPill ? lines : null);
@@ -57,9 +56,7 @@ export function CompactView({ artwork, accent }: Props) {
           {sleep === "End of song" ? null : sleep}
         </span>
       )}
-      {shelf > 0 && (
-        <ShelfIcon size={12} className="shrink-0 text-notch-muted" aria-label={`${shelf} on the shelf`} role="img" />
-      )}
+      {FEATURES.map(({ id, Badge }) => Badge && <Badge key={id} />)}
       {dnd && <MoonIcon size={11} className="dnd-moon -mr-1 shrink-0" aria-label="Do Not Disturb is on" role="img" />}
       <MicMutedBadge />
       <div className="flex w-[26px] justify-center pr-1.5">

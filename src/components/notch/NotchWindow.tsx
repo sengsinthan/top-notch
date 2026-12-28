@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent, type CSSProperties, type ReactNode } from "react";
+import { featureView, useFeatureHud, useFeatures, useFeatureSize } from "../../features";
 import { useArtworkColor } from "../../hooks/useArtworkColor";
 import { accentColor } from "../../utils/theme";
 import { useAutoUpdate } from "../../hooks/useAutoUpdate";
@@ -20,7 +21,6 @@ import {
 } from "../../services/windowService";
 import { useCurrentArtwork, useMediaStore } from "../../stores/mediaStore";
 import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
-import { useLockKeyStore } from "../../stores/lockKeyStore";
 import { useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useSystemStatus } from "../../hooks/useSystemStatus";
 import { usePrivacy } from "../../hooks/usePrivacy";
@@ -28,8 +28,6 @@ import { usePrivacyStore } from "../../stores/privacyStore";
 import { useSleepTimer } from "../../hooks/useSleepTimer";
 import { useAutoPause } from "../../hooks/useAutoPause";
 import { useAskedFor, useTuckedAway } from "../../hooks/useTuckedAway";
-import { useShelf } from "../../hooks/useShelf";
-import { useShelfStore } from "../../stores/shelfStore";
 import { showsUpdateRow, useUpdateStore } from "../../stores/updateStore";
 import { useWhatsNew, useWhatsNewVersion } from "../../hooks/useWhatsNew";
 import { useAudioMeter } from "../../hooks/useAudioMeter";
@@ -43,7 +41,6 @@ import { useLyricsPanelShown } from "./Lyrics";
 import { PeekView } from "./PeekView";
 import { EASE_OUT, hitRect, MARGIN_BOTTOM, MAX_PILL, PILL_SPRING, pillSize, radii, topGap, windowSize, type Size } from "./layout";
 import { SettingsView } from "./SettingsView";
-import { ShelfView } from "./ShelfView";
 import { VolumeHud } from "./VolumeHud";
 
 const AUTO_COLLAPSE_MS = 2500;
@@ -63,7 +60,7 @@ export function NotchWindow() {
   usePrivacy();
   useSleepTimer();
   useAutoPause();
-  useShelf();
+  useFeatures();
 
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -86,12 +83,12 @@ export function NotchWindow() {
   // brings back a pill hidden by "hide when nothing is playing".
   const systemHud = useSystemVolumeStore((s) => s.visible);
   const playerHud = useVolumeStore((s) => s.visible);
-  const lockHud = useLockKeyStore((s) => s.visible);
+  const featureHud = useFeatureHud();
   const batteryHud = useSystemStatusStore((s) => s.battery !== null);
   const privacyHud = usePrivacyStore((s) => s.micAlert !== null || s.started !== null);
   // So does asking for it: tray → Show, or starting Top Notch again.
   const asked = useAskedFor();
-  const hudShowing = systemHud || playerHud || lockHud || batteryHud || privacyHud || asked;
+  const hudShowing = systemHud || playerHud || featureHud !== null || batteryHud || privacyHud || asked;
 
   const gap = topGap(settings.style, settings.topOffset);
   const settingsTab = useUiStore((s) => s.settingsTab);
@@ -106,7 +103,8 @@ export function NotchWindow() {
   const shortcutWarnRows = settings.globalHotkeys
     ? Object.values(settings.shortcuts).filter((k) => k !== "" && hotkeysInUse.includes(k)).length
     : 0;
-  const dropFrom = useShelfStore((s) => (s.dropActive ? s.openedFrom : null));
+  const FeatureContent = featureView(view)?.Component;
+  const featureSize = useFeatureSize(view);
   const size = pillSize(view, hasMedia, settingsTab, {
     extraRows: Number(updateRow) + Number(whatsNewRow),
     distanceRow: settings.style === "island",
@@ -115,7 +113,7 @@ export function NotchWindow() {
     shortcutWarnRows,
     lyrics: lyricsPanel,
     fullLyrics,
-    dropFrom,
+    feature: featureSize,
   });
   // "Hide when nothing is playing": after playback has been stopped or paused for
   // a while (immediately when no player is open), the pill animates away and the
@@ -205,7 +203,7 @@ export function NotchWindow() {
       setHovered(inside);
       if (inside && v === "compact" && s.expandOnHover) {
         timer.current = window.setTimeout(() => set("expanded"), HOVER_EXPAND_MS);
-      } else if (!inside && (v === "expanded" || v === "shelf") && s.autoCollapse && !reading) {
+      } else if (!inside && (v === "expanded" || featureView(v)) && s.autoCollapse && !reading) {
         timer.current = window.setTimeout(() => set("compact"), AUTO_COLLAPSE_MS);
       }
     });
@@ -224,7 +222,7 @@ export function NotchWindow() {
   };
 
   // Scroll over the notch: the player's own volume (not the system volume).
-  const canVolume = hasMedia && sessionId !== null && view !== "settings" && view !== "shelf" && !hidden;
+  const canVolume = hasMedia && sessionId !== null && view !== "settings" && !FeatureContent && !hidden;
   const onWheel = (e: WheelEvent) => {
     if (!canVolume || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const delta = wheelStep(e.deltaY, e.deltaMode);
@@ -253,7 +251,7 @@ export function NotchWindow() {
   };
 
   const compact = view === "compact" || view === "peek";
-  const contentKey = `${view}-${view === "settings" || view === "shelf" ? "" : hasMedia}`;
+  const contentKey = `${view}-${view === "settings" || FeatureContent ? "" : hasMedia}`;
   const label = compact
     ? `Top Notch${hasMedia ? (isPlaying ? ", playing" : ", paused") : ""}. Press Enter to expand.`
     : "Top Notch";
@@ -298,8 +296,8 @@ export function NotchWindow() {
             <NotchContent key={contentKey} w={size.w} h={size.h}>
               {view === "settings" ? (
                 <SettingsView />
-              ) : view === "shelf" ? (
-                <ShelfView />
+              ) : FeatureContent ? (
+                <FeatureContent />
               ) : !hasMedia ? (
                 <IdleView expanded={view === "expanded"} />
               ) : view === "expanded" ? (
@@ -312,7 +310,7 @@ export function NotchWindow() {
             </NotchContent>
           </AnimatePresence>
         )}
-        {view !== "settings" && view !== "shelf" && !hidden && <VolumeHud full={compact} accent={accent} player={canVolume} />}
+        {view !== "settings" && !FeatureContent && !hidden && <VolumeHud full={compact} accent={accent} player={canVolume} feature={featureHud} />}
       </motion.div>
     </div>
   );

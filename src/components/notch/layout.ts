@@ -17,8 +17,6 @@ export const SIZES = {
   /** With the whole song's lyrics there instead. */
   expandedFullLyrics: { w: 420, h: 400 },
   expandedIdle: { w: 360, h: 112 },
-  /** Header + one row of file tiles (scrolls sideways). */
-  shelf: { w: 420, h: 150 },
   settings: { w: 420, h: 510 }, // General in Island style with both update rows (the tallest tab)
 } satisfies Record<string, Size>;
 
@@ -64,8 +62,8 @@ export interface SizeOptions {
   lyrics?: boolean;
   /** It shows the whole song's lyrics instead. */
   fullLyrics?: boolean;
-  /** Files are being dragged over a shelf that the drag opened from this view. */
-  dropFrom?: View | null;
+  /** The open view is a feature's (`src/features`): its size, and a view whose area it must cover as well for now. */
+  feature?: { size: Size; covers: View | null } | null;
 }
 
 export function pillSize(
@@ -82,15 +80,13 @@ export function pillSize(
     shortcutWarnRows = 0,
     lyrics = false,
     fullLyrics = false,
-    dropFrom = null,
+    feature = null,
   } = options;
-  if (view === "shelf") {
-    if (dropFrom === null || dropFrom === "shelf") return SIZES.shelf;
-    // While the files are over it, the shelf covers all of the view it replaced:
-    // shrinking from under the pointer would end the drag over the notch (and the
-    // shelf, still empty, would give way to that view again, and so on).
-    const under = pillSize(dropFrom, hasMedia, settingsTab, options);
-    return { w: Math.max(SIZES.shelf.w, under.w), h: Math.max(SIZES.shelf.h, under.h) };
+  if (feature) {
+    const { size, covers } = feature;
+    if (covers === null || covers === view) return size;
+    const under = pillSize(covers, hasMedia, settingsTab, { ...options, feature: null });
+    return { w: Math.max(size.w, under.w), h: Math.max(size.h, under.h) };
   }
   if (view === "settings") {
     let extra = 0;

@@ -1,12 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useMediaStore } from "../../stores/mediaStore";
-import type { ReactNode } from "react";
-import { lockKeyText, useLockKeyStore } from "../../stores/lockKeyStore";
+import type { HudContent } from "../../features/types";
 import { batteryText, useSystemStatusStore } from "../../stores/systemStatusStore";
 import { useSystemVolumeStore } from "../../stores/systemVolumeStore";
 import { useVolumeStore } from "../../stores/volumeStore";
 import { micAlertText, startedText, usePrivacyStore } from "../../stores/privacyStore";
-import { BatteryIcon, CameraIcon, LockKeyIcon, MicIcon, VolumeIcon } from "./icons";
+import { BatteryIcon, CameraIcon, MicIcon, VolumeIcon } from "./icons";
 
 interface Props {
   /** Covers the whole pill when collapsed; a strip along the bottom when expanded. */
@@ -14,37 +13,30 @@ interface Props {
   accent: string | null;
   /** The player's volume can be shown (a player is open and the notch isn't in settings). */
   player: boolean;
+  /** The pop-up of a feature from `src/features`, if one has something to show. */
+  feature: HudContent | null;
 }
 
 /**
  * Shown while the player's volume is being changed (scroll or shortcut), when
- * the system volume changes, when Caps Lock / Num Lock is toggled, for battery
- * alerts, when the microphone is muted or unmuted, and when an app starts
- * using the microphone or camera. The player's volume wins, as it is what the
+ * the system volume changes, for battery alerts, when the microphone is muted
+ * or unmuted, when an app starts using the microphone or camera, and for the
+ * features in `src/features` (Caps Lock / Num Lock). The player's volume wins, as it is what the
  * user is changing from the notch; then the microphone (usually the mute
  * shortcut just pressed), the battery (a low battery matters most), an app
- * starting the microphone or camera, a lock key, and the system volume.
+ * starting the microphone or camera, a feature, and the system volume.
  */
-export function VolumeHud({ full, accent, player }: Props) {
+export function VolumeHud({ full, accent, player, feature }: Props) {
   const playerVisible = useVolumeStore((s) => s.visible) && player;
   const level = useVolumeStore((s) => s.level);
   const unavailable = useVolumeStore((s) => s.unavailable);
   const appName = useMediaStore((s) => s.state.appName);
   const system = useSystemVolumeStore();
-  const lock = useLockKeyStore();
   const battery = useSystemStatusStore((s) => s.battery);
   const micAlert = usePrivacyStore((s) => s.micAlert);
   const started = usePrivacyStore((s) => s.started);
 
-  let content: {
-    key: string;
-    label: string;
-    icon: ReactNode;
-    bar: number | null;
-    text: string;
-    bright?: boolean;
-    tone?: "warn" | "danger";
-  } | null = null;
+  let content: HudContent | null = null;
   const volIcon = (level: number) => <VolumeIcon size={15} level={level} className="shrink-0 text-notch-fg/85" />;
   if (playerVisible) {
     const pct = level === null ? null : Math.round(level * 100);
@@ -103,16 +95,8 @@ export function VolumeHud({ full, accent, player }: Props) {
       text,
       bright: true,
     };
-  } else if (lock.visible) {
-    const text = lockKeyText(lock.key, lock.on);
-    content = {
-      key: `lock-${lock.key}`,
-      label: text,
-      icon: <LockKeyIcon size={15} lockKey={lock.key} on={lock.on} className="shrink-0" />,
-      bar: null,
-      text,
-      bright: lock.on,
-    };
+  } else if (feature) {
+    content = feature;
   } else if (system.visible) {
     const pct = Math.round(system.level * 100);
     content = {
