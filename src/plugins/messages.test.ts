@@ -13,6 +13,7 @@ describe("messages from plugins", () => {
     expect(read({ type: "icon", icon: { text: "1" } }, none)).toContain('"icon"');
     expect(read({ type: "button", button: {} }, none)).toContain('"button"');
     expect(read({ type: "widget", widget: {} }, none)).toContain('"widget"');
+    expect(read({ type: "program", value: 1 }, none)).toContain('"program"');
   });
 
   it("are refused when they make no sense", () => {

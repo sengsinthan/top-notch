@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { WidgetProps } from "../../features/types";
-import { pressControl } from "../../hooks/usePlugins";
+import { pressControl, useWidgetSeen } from "../../hooks/usePlugins";
 import { EMPTY_WIDGET, type ControlIcon, type PluginControl, type PluginCountdown } from "../../plugins/messages";
 import { usePluginStore } from "../../stores/pluginStore";
 import { formatTime } from "../../utils/formatTime";
@@ -28,6 +28,7 @@ function usePluginWidget(id: string) {
   const plugin = usePluginStore((s) => s.active.find((p) => p.id === id));
   const { title, text, progress, countdown, controls } = plugin?.widget ?? EMPTY_WIDGET;
   const left = useTimeLeft(countdown);
+  useWidgetSeen(id);
   return {
     path: plugin?.path ?? null,
     title: title || plugin?.name || "",

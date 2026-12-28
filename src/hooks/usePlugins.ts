@@ -1,7 +1,18 @@
 import { useEffect } from "react";
 import { PluginHost } from "../plugins/host";
 import { runPlugin } from "../plugins/runner";
-import { getPluginCode, getPlugins, logPlugin, onPluginsChanged, pluginMedia, reportPlugin, savePlugin } from "../services/pluginService";
+import {
+  getPluginCode,
+  getPlugins,
+  logPlugin,
+  onPluginProgram,
+  onPluginsChanged,
+  pluginMedia,
+  reportPlugin,
+  savePlugin,
+  sendPluginProgram,
+  startPluginProgram,
+} from "../services/pluginService";
 import { appError, getSystemStatus, onBattery } from "../services/windowService";
 import type { MediaState } from "../types/media";
 import { useMediaStore } from "../stores/mediaStore";
@@ -17,6 +28,14 @@ let host: PluginHost | null = null;
 export const pressPlugin = (id: string) => host?.press(id);
 /** The user clicked a control of its widget. */
 export const pressControl = (id: string, control: string) => host?.control(id, control);
+
+/** For whatever shows a plugin's widget: tells the plugin that it can be seen. */
+export function useWidgetSeen(id: string): void {
+  useEffect(() => {
+    host?.widgetSeen(id, true);
+    return () => host?.widgetSeen(id, false);
+  }, [id]);
+}
 
 function mediaOf({ sessionId, track, appName, status }: MediaState) {
   if (sessionId === null || !track) return null;
@@ -42,6 +61,8 @@ export function usePlugins(): void {
         icon: (id, icon) => patch(id, { icon }),
         button: (id, button) => patch(id, { button }),
         widget: (id, widget) => patch(id, { widget }),
+        startProgram: startPluginProgram,
+        sendProgram: sendPluginProgram,
       },
       runPlugin,
     );
@@ -77,12 +98,14 @@ export function usePlugins(): void {
     h.tell("media", mediaOf(useMediaStore.getState().state));
     const offMedia = useMediaStore.subscribe((s) => h.tell("media", mediaOf(s.state)));
     const offChanged = onPluginsChanged(refresh);
+    const offProgram = onPluginProgram((e) => ("message" in e ? h.fromProgram(e.id, e.revision, e.message) : h.programEnded(e.id, e.revision, e.ended)));
     const offBattery = onBattery(readBattery);
     const timer = window.setInterval(readBattery, BATTERY_MS);
-    offChanged.then(refresh);
+    Promise.all([offChanged, offProgram]).then(refresh);
     return () => {
       offMedia();
       offChanged.then((f) => f());
+      offProgram.then((f) => f());
       offBattery.then((f) => f());
       window.clearInterval(timer);
       h.dispose();

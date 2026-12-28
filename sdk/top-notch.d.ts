@@ -76,6 +76,10 @@ declare const topNotch: {
   on(event: "button", callback: () => void): () => void;
   /** The user clicked one of the widget's controls. */
   on(event: "control", callback: (id: string) => void): () => void;
+  /** Whether the plugin's widget is on screen. For work that is only worth doing while someone can see it. */
+  on(event: "visible", callback: (visible: boolean) => void): () => void;
+  /** The plugin's own program wrote a line of JSON: this is its value. */
+  on(event: "program", callback: (message: any) => void): () => void;
 
   /** Needs "media.control". */
   media(command: "toggle" | "next" | "previous"): void;
@@ -89,6 +93,8 @@ declare const topNotch: {
   widget(widget: TopNotchWidget): void;
   /** Keeps one value (anything JSON can hold, up to 64 KB) for next time, as `saved`. */
   save(value: unknown): void;
+  /** Sends a value (anything JSON can hold) to the plugin's own program, as one line on its stdin. Needs `program` in plugin.json. */
+  program(message: unknown): void;
   /** Writes to the plugin's log, in the Customise window. */
   log(...values: unknown[]): void;
 };

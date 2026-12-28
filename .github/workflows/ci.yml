@@ -48,6 +48,11 @@ jobs:
       - run: pnpm test
       - run: cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: The example plugin with a program of its own
+        run: |
+          cargo clippy --locked --all-targets --manifest-path sdk/examples/system-monitor/program/Cargo.toml -- -D warnings
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked --manifest-path sdk/examples/system-monitor/program/Cargo.toml
 
   audit:
     name: Dependency audit

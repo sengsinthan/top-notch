@@ -28,6 +28,9 @@ export interface HostBackend {
   icon(id: string, icon: PluginIconState | null): void;
   button(id: string, button: PluginButtonState): void;
   widget(id: string, widget: PluginWidgetState): void;
+  /** The plugin's own program. Both reject with a text for the user. */
+  startProgram(id: string, revision: number): Promise<void>;
+  sendProgram(id: string, message: unknown): Promise<void>;
 }
 
 interface Run {
@@ -35,6 +38,12 @@ interface Run {
   granted: readonly Permission[];
   settings: string;
   runner: Runner | null;
+  /** Its program is there first: what that said before there was a runner. */
+  early: unknown[];
+  /** Messages to its program go one after the other: calls to Rust can overtake each other. */
+  sent: Promise<void>;
+  /** Ends it; the reason is for the user. */
+  fail(reason: string): void;
 }
 
 /** Saving and logs are passed on this often at most. */
@@ -48,6 +57,8 @@ export class PluginHost {
   private saved = new Map<string, unknown>();
   private unsaved = new Set<string>();
   private logs = new Map<string, string[]>();
+  /** How many of its widgets are on screen: two while one gives way to the other. */
+  private seen = new Map<string, number>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
@@ -74,22 +85,34 @@ export class PluginHost {
   }
 
   private async start(p: PluginInfo, settings: ReturnType<typeof settingValues>): Promise<void> {
-    const run: Run = { revision: p.revision, granted: p.granted, settings: JSON.stringify(settings), runner: null };
-    this.runs.set(p.id, run);
-    const failed = (reason: string) => {
-      // It stays in the list, so that it isn't started again until the user asks for it.
-      run.runner = null;
-      this.flush();
-      this.backend.removed(p.id);
-      this.backend.report(p.id, p.revision, false, reason);
+    let failed = false;
+    const run: Run = {
+      revision: p.revision,
+      granted: p.granted,
+      settings: JSON.stringify(settings),
+      runner: null,
+      early: [],
+      sent: Promise.resolve(),
+      fail: (reason) => {
+        if (failed) return;
+        failed = true;
+        // It stays in the list, so that it isn't started again until the user asks for it.
+        run.runner?.stop();
+        run.runner = null;
+        this.flush();
+        this.backend.removed(p.id);
+        this.backend.report(p.id, p.revision, false, reason);
+      },
     };
+    this.runs.set(p.id, run);
     let code: string;
     try {
       code = await this.backend.code(p.id);
+      if (p.granted.includes("program")) await this.backend.startProgram(p.id, p.revision);
     } catch (e) {
-      return failed(String(e));
+      return run.fail(String(e));
     }
-    if (this.disposed || this.runs.get(p.id) !== run) return;
+    if (failed || this.disposed || this.runs.get(p.id) !== run) return;
     this.backend.added(p);
     const saved = this.saved.has(p.id) ? this.saved.get(p.id) : p.saved;
     run.runner = this.run(code, { settings, saved }, { granted: p.granted, places: p.manifest!.places }, {
@@ -97,9 +120,10 @@ export class PluginHost {
         this.backend.report(p.id, p.revision, true, null);
         if (p.granted.includes("media.read")) run.runner?.send("media", this.known.media);
         if (p.granted.includes("battery.read")) run.runner?.send("battery", this.known.battery);
+        if (p.manifest!.places.includes("widget")) run.runner?.send("visible", (this.seen.get(p.id) ?? 0) > 0);
       },
-      onFailed: failed,
-      onLog: (line) => this.later(() => this.logs.set(p.id, [...(this.logs.get(p.id) ?? []), line])),
+      onFailed: run.fail,
+      onLog: (line) => this.note(p.id, line),
       onMessage: (m) => {
         switch (m.type) {
           case "popup":
@@ -115,9 +139,13 @@ export class PluginHost {
           case "save":
             this.saved.set(p.id, m.value);
             return this.later(() => this.unsaved.add(p.id));
+          case "program":
+            run.sent = run.sent.then(() => this.backend.sendProgram(p.id, m.value)).catch((e) => this.note(p.id, String(e)));
+            return;
         }
       },
     });
+    for (const message of run.early) run.runner.send("program", message);
   }
 
   private stop(id: string): void {
@@ -125,6 +153,10 @@ export class PluginHost {
     this.runs.get(id)?.runner?.stop();
     this.runs.delete(id);
     this.backend.removed(id);
+  }
+
+  private note(id: string, line: string): void {
+    this.later(() => this.logs.set(id, [...(this.logs.get(id) ?? []), line]));
   }
 
   private later(note: () => void): void {
@@ -163,6 +195,30 @@ export class PluginHost {
   /** The user clicked one of its widget's controls. */
   control(id: string, control: string): void {
     this.runs.get(id)?.runner?.send("control", control);
+  }
+
+  /** Its program sent a message. `revision`: of the run it belongs to. */
+  fromProgram(id: string, revision: number, message: unknown): void {
+    const run = this.runs.get(id);
+    if (run?.revision !== revision) return;
+    if (run.runner) run.runner.send("program", message);
+    else run.early.push(message);
+  }
+
+  /** Its program ended by itself; without a reason, it had nothing more to do. */
+  programEnded(id: string, revision: number, reason: string | null): void {
+    const run = this.runs.get(id);
+    if (run?.revision !== revision) return;
+    if (reason === null) this.note(id, "Its program has ended");
+    else run.fail(reason);
+  }
+
+  /** Its widget came on screen, or left it. */
+  widgetSeen(id: string, on: boolean): void {
+    const before = this.seen.get(id) ?? 0;
+    const now = Math.max(0, before + (on ? 1 : -1));
+    this.seen.set(id, now);
+    if (now > 0 !== before > 0) this.runs.get(id)?.runner?.send("visible", now > 0);
   }
 
   dispose(): void {

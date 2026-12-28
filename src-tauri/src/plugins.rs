@@ -2,8 +2,9 @@
 //! their settings.
 //!
 //! A plugin is two files, `plugin.json` (the manifest) and `main.js`, in a
-//! folder or a zip. Only those two are ever read, by name, and they are written
-//! under names chosen here, so nothing in a package can end up anywhere else.
+//! folder or a zip, and a program of its own if it names one. Only those are ever
+//! read, by name, and they are written under names checked here, so nothing in a
+//! package can end up anywhere else.
 //! Installed ones are copied to `plugins\<id>` in the app's local data folder;
 //! a developer's own is read from where it is. `plugins.json` next to it keeps
 //! what is switched on, the permissions the user gave, settings and saved data.
@@ -11,7 +12,8 @@
 //! Their code runs in the UI, in a sandbox that can only send messages (see
 //! src/plugins/runner.ts). This side decides what they may do: it says which
 //! permissions count, only hands out the code of a plugin that may run, and
-//! checks again whatever acts on Windows (`plugin_media`).
+//! checks again whatever acts on Windows (`plugin_media`). A plugin's own program
+//! has no such limits, so it needs a permission itself (plugin_program.rs).
 //!
 //! The UI names plugins by id and never sends a path: files and folders are
 //! chosen in a Windows dialog opened from here, and what was checked and shown
@@ -21,10 +23,12 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fs::File;
 use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
 use windows::Win32::System::Com::{
@@ -38,12 +42,15 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{w, HRESULT, HSTRING};
 
 use crate::media;
+use crate::plugin_program::{Event, Program};
 
 pub const WINDOW: &str = "plugins";
 /// The list changed: plugins may have to start or stop.
 const CHANGED_EVENT: &str = "plugins://changed";
 /// Only what the Customise window shows changed: running or not, and the logs.
 const STATUS_EVENT: &str = "plugins://status";
+/// For the notch: a plugin's own program said something, or ended.
+const PROGRAM_EVENT: &str = "plugins://program";
 
 /// What `topNotch` offers plugins. Goes up only when that breaks existing ones.
 const API_VERSION: u64 = 1;
@@ -51,13 +58,17 @@ const MANIFEST: &str = "plugin.json";
 const CODE: &str = "main.js";
 const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_CODE: u64 = 1024 * 1024;
-const MAX_PACKAGE: u64 = 4 * 1024 * 1024;
+const MAX_PROGRAM: u64 = 16 * 1024 * 1024;
+const MAX_PACKAGE: u64 = 20 * 1024 * 1024;
 /// A plugin's settings, and what it saves, as JSON.
 const MAX_DATA: usize = 64 * 1024;
 const MAX_LOG: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Permission {
+    /// Run its own program. Asked for by naming one.
+    #[serde(rename = "program")]
+    Program,
     #[serde(rename = "media.read")]
     MediaRead,
     #[serde(rename = "media.control")]
@@ -125,16 +136,30 @@ struct Manifest {
     icon: Option<String>,
     #[serde(default)]
     settings: Vec<Setting>,
+    /// The file name of its own program.
+    #[serde(default)]
+    program: Option<String>,
+}
+
+/// Lower-case words, joined by any of `joints`, that Windows takes as the name of a file.
+fn safe_name(name: &str, joints: &[char]) -> bool {
+    let word = |w: &str| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+    let first = name.split('.').next().unwrap_or("");
+    // Windows keeps these names for devices, whatever follows the dot.
+    let device = matches!(first, "con" | "prn" | "aux" | "nul")
+        || (first.len() == 4 && (first.starts_with("com") || first.starts_with("lpt")) && first.ends_with(|c: char| c.is_ascii_digit()));
+    name.len() <= 64 && name.split(joints).all(word) && !device
 }
 
 /// Lower-case words joined by dots or dashes ("com.example.my-plugin"). It becomes a folder's name.
 fn valid_id(id: &str) -> bool {
-    let word = |w: &str| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
-    let first = id.split('.').next().unwrap_or("");
-    // Windows keeps these names for devices, whatever follows the dot.
-    let device = matches!(first, "con" | "prn" | "aux" | "nul")
-        || (first.len() == 4 && (first.starts_with("com") || first.starts_with("lpt")) && first.ends_with(|c: char| c.is_ascii_digit()));
-    id.len() <= 64 && id.contains('.') && id.split(['.', '-']).all(word) && !device
+    id.contains('.') && safe_name(id, &['.', '-'])
+}
+
+/// "my-program.exe": a name only, for a file next to `main.js`.
+fn valid_program(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.ends_with(".exe") && safe_name(&name, &['.', '-', '_'])
 }
 
 /// "1.4.0" as numbers, or None if it isn't a plain version.
@@ -225,6 +250,17 @@ fn parse_manifest(bytes: &[u8], app_version: &str) -> Result<Manifest, String> {
             return Err(format!("{MANIFEST}: two settings are called \"{}\"", s.key));
         }
     }
+    match &m.program {
+        Some(name) if !valid_program(name) => {
+            return Err(format!("{MANIFEST}: \"program\" must be the name of an .exe file next to {CODE}"));
+        }
+        // The user is asked about this first.
+        Some(_) => m.permissions.insert(0, Permission::Program),
+        None if m.permissions.contains(&Permission::Program) => {
+            return Err(format!("{MANIFEST}: to run a program, name it: \"program\": \"my-program.exe\""));
+        }
+        None => {}
+    }
     let mut seen = Vec::new();
     m.permissions.retain(|p| !seen.contains(p) && { seen.push(*p); true });
     Ok(m)
@@ -252,8 +288,8 @@ fn code_text(bytes: Vec<u8>) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| format!("{CODE} isn't UTF-8 text"))
 }
 
-/// The two files in a zip: at the top, or in the one folder that Explorer puts there.
-fn read_zip(from: impl Read + Seek) -> Result<(Vec<u8>, Vec<u8>), String> {
+/// Reads files of a zip that are at the top, or in the one folder that Explorer puts there.
+fn open_zip(from: impl Read + Seek) -> Result<impl FnMut(&str, u64) -> Result<Vec<u8>, String>, String> {
     let mut zip = zip::ZipArchive::new(from).map_err(|_| "It isn't a zip file, or it's damaged".to_string())?;
     let is_manifest = |n: &str| n == MANIFEST || n.strip_suffix(MANIFEST).is_some_and(|f| f.ends_with('/') && f.matches('/').count() == 1);
     let manifest: String = zip
@@ -262,12 +298,11 @@ fn read_zip(from: impl Read + Seek) -> Result<(Vec<u8>, Vec<u8>), String> {
         .filter(|n| is_manifest(n))
         .min_by_key(String::len)
         .ok_or_else(|| format!("There's no {MANIFEST} in it"))?;
-    let code = format!("{}{CODE}", manifest.strip_suffix(MANIFEST).unwrap_or(""));
-    let mut read = |entry: &str, name: &str, max: u64| {
-        let file = zip.by_name(entry).map_err(|_| format!("There's no {name} next to {MANIFEST}"))?;
+    let folder = manifest.strip_suffix(MANIFEST).unwrap_or("").to_string();
+    Ok(move |name: &str, max: u64| {
+        let file = zip.by_name(&format!("{folder}{name}")).map_err(|_| format!("There's no {name} next to {MANIFEST}"))?;
         read_limited(name, file, max)
-    };
-    Ok((read(&manifest, MANIFEST, MAX_MANIFEST)?, read(&code, CODE, MAX_CODE)?))
+    })
 }
 
 /// A plugin that was read and checked, and waits for the user's yes.
@@ -275,22 +310,44 @@ struct Package {
     manifest: Manifest,
     manifest_bytes: Vec<u8>,
     code: String,
+    program: Option<Vec<u8>>,
+    /// Windows' note on a file from the internet. The program keeps it, so that Windows and virus scanners still know.
+    origin: Option<Vec<u8>>,
     /// Load it from this folder instead of installing it.
     dev: Option<PathBuf>,
 }
 
-fn read_package(path: &Path, dev: bool, app_version: &str) -> Result<Package, String> {
-    let (manifest_bytes, code) = if path.is_dir() {
-        (read_file(path, MANIFEST, MAX_MANIFEST)?, read_file(path, CODE, MAX_CODE)?)
-    } else {
-        let file = File::open(path).map_err(|e| format!("It can't be opened: {e}"))?;
-        if file.metadata().is_ok_and(|m| m.len() > MAX_PACKAGE) {
-            return Err(format!("It's larger than {} MB", MAX_PACKAGE / 1024 / 1024));
-        }
-        read_zip(file)?
-    };
+/// Where Windows keeps that note.
+fn origin_of(file: &Path) -> PathBuf {
+    let mut name = file.as_os_str().to_owned();
+    name.push(":Zone.Identifier");
+    name.into()
+}
+
+/// `read` gets a file of the package, by name.
+fn check_package(mut read: impl FnMut(&str, u64) -> Result<Vec<u8>, String>, app_version: &str) -> Result<Package, String> {
+    let manifest_bytes = read(MANIFEST, MAX_MANIFEST)?;
+    let code = code_text(read(CODE, MAX_CODE)?)?;
     let manifest = parse_manifest(&manifest_bytes, app_version)?;
-    Ok(Package { manifest, manifest_bytes, code: code_text(code)?, dev: dev.then(|| path.to_path_buf()) })
+    let program = manifest.program.as_ref().map(|name| read(name, MAX_PROGRAM)).transpose()?;
+    // How every Windows program starts.
+    if program.as_ref().is_some_and(|p| !p.starts_with(b"MZ")) {
+        return Err(format!("{} isn't a Windows program", manifest.program.unwrap_or_default()));
+    }
+    Ok(Package { manifest, manifest_bytes, code, program, origin: None, dev: None })
+}
+
+fn read_package(path: &Path, dev: bool, app_version: &str) -> Result<Package, String> {
+    if path.is_dir() {
+        let package = check_package(|name, max| read_file(path, name, max), app_version)?;
+        let origin = package.manifest.program.as_ref().and_then(|p| std::fs::read(origin_of(&path.join(p))).ok());
+        return Ok(Package { origin, dev: dev.then(|| path.to_path_buf()), ..package });
+    }
+    let file = File::open(path).map_err(|e| format!("It can't be opened: {e}"))?;
+    if file.metadata().is_ok_and(|m| m.len() > MAX_PACKAGE) {
+        return Err(format!("It's larger than {} MB", MAX_PACKAGE / 1024 / 1024));
+    }
+    Ok(Package { origin: std::fs::read(origin_of(path)).ok(), ..check_package(open_zip(file)?, app_version)? })
 }
 
 /// What is kept about a plugin.
@@ -323,6 +380,7 @@ struct Live {
     running: bool,
     failure: Option<String>,
     log: VecDeque<String>,
+    program: Option<Program>,
 }
 
 #[derive(Serialize)]
@@ -367,6 +425,17 @@ struct Store {
 }
 
 type Done = Result<(), String>;
+
+/// Tries a few times: just after a program has ended, Windows or a virus scanner may still hold its file.
+fn patiently(f: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
+    for _ in 0..20 {
+        if f().is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    f()
+}
 
 impl Store {
     fn open(base: PathBuf, app_version: &str) -> Self {
@@ -497,6 +566,8 @@ impl Store {
     fn install(&mut self) -> Result<String, String> {
         let p = self.pending.take().ok_or("Choose a plugin first")?;
         let id = p.manifest.id.clone();
+        // Ends the old one's program, whose file is in use until then.
+        self.restart(&id);
         if p.dev.is_none() {
             self.put_files(&id, &p)?;
         }
@@ -533,8 +604,14 @@ impl Store {
             std::fs::create_dir_all(&new)?;
             std::fs::write(new.join(MANIFEST), &p.manifest_bytes)?;
             std::fs::write(new.join(CODE), &p.code)?;
+            if let (Some(name), Some(program)) = (&p.manifest.program, &p.program) {
+                std::fs::write(new.join(name), program)?;
+                if let Some(origin) = &p.origin {
+                    let _ = std::fs::write(origin_of(&new.join(name)), origin);
+                }
+            }
             if target.exists() {
-                std::fs::rename(&target, &old)?;
+                patiently(|| std::fs::rename(&target, &old))?;
             }
             std::fs::rename(&new, &target).inspect_err(|_| {
                 let _ = std::fs::rename(&old, &target);
@@ -547,11 +624,12 @@ impl Store {
 
     fn uninstall(&mut self, id: &str, keep_data: bool) -> Done {
         let record = self.record(id)?.clone();
+        self.restart(id); // ends its program
         // A developer's folder is theirs: it is only forgotten.
         if record.dev.is_none() {
             let folder = self.root().join(id);
             if folder.exists() {
-                std::fs::remove_dir_all(&folder).map_err(|e| format!("Its files couldn't be removed: {e}"))?;
+                patiently(|| std::fs::remove_dir_all(&folder)).map_err(|e| format!("Its files couldn't be removed: {e}"))?;
             }
         }
         if keep_data {
@@ -602,10 +680,15 @@ impl Store {
 
     fn set_developer(&mut self, on: bool) -> Done {
         self.saved.developer = on;
+        for (id, live) in &mut self.live {
+            if !on && self.saved.plugins.get(id).is_some_and(|r| r.dev.is_some()) {
+                live.program = None;
+            }
+        }
         self.save()
     }
 
-    /// Has the UI start it afresh, with the files as they are now.
+    /// Ends its program and has the UI start it afresh, with the files as they are now.
     fn restart(&mut self, id: &str) {
         let live = self.live.entry(id.into()).or_default();
         *live = Live { revision: live.revision + 1, ..Live::default() };
@@ -620,6 +703,7 @@ impl Store {
         }
         // (The reason can quote the plugin, and so a song: it stays out of the log file.)
         if failure.is_some() {
+            live.program = None;
             log::warn!("plugin {id} {version}: stopped by an error");
         } else if running {
             log::info!("plugin {id} {version}: running");
@@ -627,6 +711,25 @@ impl Store {
         live.running = running;
         live.failure = failure;
         Ok(())
+    }
+
+    /// Starts the plugin's own program, in place of one still running (after the UI was reloaded).
+    fn start_program(&mut self, id: &str, revision: u64, on: impl Fn(Event) + Clone + Send + 'static) -> Done {
+        self.check(id, Permission::Program)?;
+        let folder = self.folder(id)?;
+        let file = folder.join(self.manifest(id)?.program.unwrap_or_default());
+        let live = self.live.entry(id.into()).or_default();
+        if live.revision != revision {
+            return Err("It has been restarted meanwhile".into());
+        }
+        live.program = None;
+        live.program = Some(Program::start(Command::new(file).current_dir(folder), on)?);
+        log::info!("plugin {id}: its program started");
+        Ok(())
+    }
+
+    fn send_to_program(&self, id: &str, message: &Value) -> Done {
+        self.live.get(id).and_then(|l| l.program.as_ref()).ok_or("Its program isn't running")?.send(message)
     }
 
     /// In memory only: a plugin that sees the music may well write down songs.
@@ -808,6 +911,32 @@ pub async fn plugin_media(app: AppHandle, id: String, command: PlayerCommand) ->
     media::media_command(app, command).await
 }
 
+/// Starts a plugin's own program, just before the plugin itself.
+#[tauri::command(async)]
+pub fn plugin_program_start(app: AppHandle, id: String, revision: u64) -> Result<(), String> {
+    let on = {
+        let (app, id) = (app.clone(), id.clone());
+        move |event| match event {
+            Event::Message(message) => {
+                let _ = app.emit(PROGRAM_EVENT, json!({ "id": id, "revision": revision, "message": message }));
+            }
+            Event::Log(line) => {
+                let _ = change(&app, STATUS_EVENT, |s| s.log(&id, vec![line]));
+            }
+            Event::Ended(reason) => {
+                log::info!("plugin {id}: its program ended{}", if reason.is_some() { " with an error" } else { "" });
+                let _ = app.emit(PROGRAM_EVENT, json!({ "id": id, "revision": revision, "ended": reason }));
+            }
+        }
+    };
+    with(&app, |s| s.start_program(&id, revision, on))
+}
+
+#[tauri::command(async)]
+pub fn plugin_program_send(app: AppHandle, id: String, message: Value) -> Result<(), String> {
+    with(&app, |s| s.send_to_program(&id, &message))
+}
+
 #[tauri::command]
 pub async fn open_plugins(app: AppHandle) {
     open_window(&app);
@@ -837,7 +966,6 @@ pub fn open_window(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
     use std::io::{Cursor, Write};
 
     const APP: &str = "1.13.0";
@@ -904,6 +1032,20 @@ mod tests {
     }
 
     #[test]
+    fn programs_are_files_next_to_the_code() {
+        for ok in ["cpu.exe", "My_Program-2.exe", "a.b.EXE"] {
+            assert!(valid_program(ok), "{ok}");
+        }
+        for bad in ["", ".exe", "cpu", "cpu.bat", "..\\cpu.exe", "bin/cpu.exe", "c:cpu.exe", "cpu.exe:x.exe", "nul.exe", "a b.exe", "cpu.exe."] {
+            assert!(!valid_program(bad), "{bad}");
+        }
+        assert!(error(json!({ "program": "cmd /c del.exe" })).contains("\"program\""));
+        assert!(error(json!({ "permissions": ["program"] })).contains("name it"));
+        let m = parse_manifest(&with_fields(json!({ "program": "a.exe", "permissions": ["popup", "program"] })), APP).unwrap();
+        assert_eq!(m.permissions, [Permission::Program, Permission::Popup]);
+    }
+
+    #[test]
     fn manifests_are_checked() {
         assert!(parse_manifest(&with_fields(json!({})), APP).is_ok());
         assert!(parse_manifest(&[b"\xef\xbb\xbf".as_slice(), &with_fields(json!({}))].concat(), APP).is_ok());
@@ -935,16 +1077,61 @@ mod tests {
     }
 
     #[test]
-    fn only_the_two_files_are_taken_from_a_zip() {
+    fn only_its_own_files_are_taken_from_a_zip() {
+        let read = |files: &[(&str, &[u8])]| check_package(open_zip(zip_of(files))?, APP);
+        let error = |files: &[(&str, &[u8])]| read(files).err().unwrap();
         let m = with_fields(json!({}));
-        assert_eq!(read_zip(zip_of(&[(MANIFEST, &m), (CODE, b"x"), ("../../evil.exe", b"no")])).unwrap(), (m.clone(), b"x".to_vec()));
+        let p = read(&[(MANIFEST, &m), (CODE, b"x"), ("evil.exe", b"MZ"), ("../../evil.exe", b"MZ")]).unwrap();
+        assert_eq!((p.manifest_bytes, p.code, p.program), (m.clone(), "x".into(), None));
         // As Explorer packs a folder.
-        assert_eq!(read_zip(zip_of(&[("test/plugin.json", &m), ("test/main.js", b"y")])).unwrap().1, b"y");
-        assert!(read_zip(zip_of(&[("a/b/plugin.json", &m), ("a/b/main.js", b"y")])).unwrap_err().contains("no plugin.json"));
-        assert!(read_zip(zip_of(&[(MANIFEST, &m)])).unwrap_err().contains("no main.js"));
-        assert!(read_zip(Cursor::new(b"not a zip".to_vec())).is_err());
+        assert_eq!(read(&[("test/plugin.json", &m), ("test/main.js", b"y")]).unwrap().code, "y");
+        assert!(error(&[("a/b/plugin.json", &m), ("a/b/main.js", b"y")]).contains("no plugin.json"));
+        assert!(error(&[(MANIFEST, &m)]).contains("no main.js"));
+        assert!(open_zip(Cursor::new(b"not a zip".to_vec())).is_err());
         // Small in the zip, huge once unpacked.
-        assert!(read_zip(zip_of(&[(MANIFEST, &m), (CODE, &vec![b' '; MAX_CODE as usize + 1])])).unwrap_err().contains("larger than"));
+        assert!(error(&[(MANIFEST, &m), (CODE, &vec![b' '; MAX_CODE as usize + 1])]).contains("larger than"));
+        let m = with_fields(json!({ "program": "cpu.exe" }));
+        assert_eq!(read(&[("a/plugin.json", &m), ("a/main.js", b""), ("a/cpu.exe", b"MZ1")]).unwrap().program.unwrap(), b"MZ1");
+        assert!(error(&[(MANIFEST, &m), (CODE, b"")]).contains("no cpu.exe"));
+        assert!(error(&[(MANIFEST, &m), (CODE, b""), ("cpu.exe", b"#!/bin/sh")]).contains("isn't a Windows program"));
+    }
+
+    /// Windows' own sort.exe stands in for a plugin's program: it runs until its input ends.
+    #[test]
+    fn a_running_program_can_be_updated_and_removed() {
+        let t = Temp::new("program");
+        let mut s = t.store();
+        let folder = t.plugin("p", json!({ "program": "cpu.exe" }));
+        let sort = PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32\\sort.exe");
+        std::fs::copy(sort, folder.join("cpu.exe")).unwrap();
+        std::fs::write(origin_of(&folder.join("cpu.exe")), "[ZoneTransfer]\r\nZoneId=3").unwrap();
+        s.preview(&folder, false).unwrap();
+        let id = s.install().unwrap();
+        let installed = s.root().join(&id).join("cpu.exe");
+        assert!(std::fs::read_to_string(origin_of(&installed)).unwrap().contains("ZoneId=3"));
+
+        let start = |s: &mut Store| s.start_program(&id, s.live[&id].revision, |_| {});
+        // Windows lets nobody write to a program that runs.
+        let running = || {
+            std::thread::sleep(Duration::from_millis(300)); // had it ended at once, it would be over by now
+            File::options().write(true).open(&installed).is_err()
+        };
+        assert!(!running());
+        assert!(s.start_program(&id, 99, |_| {}).is_err(), "not for a run that is over");
+        start(&mut s).unwrap();
+        assert!(s.send_to_program(&id, &json!(1)).is_ok() && running());
+        s.preview(&folder, false).unwrap();
+        s.install().unwrap();
+        assert!(s.send_to_program(&id, &json!(1)).is_err() && !running(), "the update ended it");
+
+        start(&mut s).unwrap();
+        s.set_permission(&id, Permission::Program, false).unwrap();
+        assert!(!running() && start(&mut s).is_err(), "not allowed any more");
+        s.set_permission(&id, Permission::Program, true).unwrap();
+        start(&mut s).unwrap();
+        assert!(running());
+        s.uninstall(&id, false).unwrap();
+        assert!(!s.root().join(&id).exists() && s.send_to_program(&id, &json!(1)).is_err());
     }
 
     #[test]
@@ -1053,7 +1240,11 @@ mod tests {
     fn the_sdks_plugins_are_valid() {
         let sdk = Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk");
         let folders = std::fs::read_dir(sdk.join("examples")).unwrap().map(|e| e.unwrap().path()).chain([sdk.join("template")]);
-        let checked = folders.map(|f| read_package(&f, false, APP).map(|_| ()).unwrap_or_else(|e| panic!("{}: {e}", f.display()))).count();
-        assert!(checked >= 3);
+        let checked = folders.map(|f| {
+            // Their programs aren't in the repository, as they are built from their source.
+            let read = |name: &str, max| if name.ends_with(".exe") { Ok(b"MZ".to_vec()) } else { read_file(&f, name, max) };
+            check_package(read, APP).map(|_| ()).unwrap_or_else(|e| panic!("{}: {e}", f.display()))
+        });
+        assert!(checked.count() >= 3);
     }
 }

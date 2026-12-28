@@ -56,6 +56,7 @@ export type PluginMessage =
   | { type: "widget"; widget: PluginWidgetState }
   | { type: "media"; command: PlayerCommand }
   | { type: "save"; value: unknown }
+  | { type: "program"; value: unknown }
   | { type: "log"; text: string }
   | { type: "error"; text: string }
   | { type: "crash"; text: string; line: number };
@@ -166,6 +167,9 @@ export function readMessage(raw: unknown, rights: Rights): PluginMessage | strin
     }
     case "save":
       return { type: "save", value: m.value ?? null };
+    case "program":
+      if (!rights.granted.includes("program")) return 'Not allowed: "program" in plugin.json names none, or the user took back the permission to run it';
+      return { type: "program", value: m.value ?? null };
     case "log":
     case "error":
       return { type: m.type, text: cleanText(m.text, 300) };

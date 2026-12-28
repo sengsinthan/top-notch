@@ -1,0 +1,11 @@
+{
+  "id": "top-notch.examples.system-monitor",
+  "name": "System monitor",
+  "version": "1.0.0",
+  "description": "How busy the processor is and how much memory is in use, in the open notch.",
+  "author": "Top Notch",
+  "apiVersion": 1,
+  "places": ["widget"],
+  "program": "system-monitor.exe",
+  "icon": "M7 2h2v3h2V2h2v3h2V2h2v3a2 2 0 0 1 2 2h3v2h-3v2h3v2h-3v2h3v2h-3a2 2 0 0 1-2 2v3h-2v-3h-2v3h-2v-3H9v3H7v-3a2 2 0 0 1-2-2H2v-2h3v-2H2v-2h3V9H2V7h3a2 2 0 0 1 2-2ZM7 7v10h10V7Zm2 2h6v6H9Z"
+}

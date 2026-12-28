@@ -148,7 +148,7 @@ function Confirm({ preview: { manifest: m, dev, replaces, added }, onInstall, on
       {m.permissions.length > 0 && (
         <ul>
           {m.permissions.map((p) => (
-            <li key={p}>
+            <li key={p} className={p === "program" ? "plugin-warn" : undefined}>
               {PERMISSIONS[p]}
               {added.includes(p) && <strong> (new)</strong>}
             </li>
@@ -156,7 +156,9 @@ function Confirm({ preview: { manifest: m, dev, replaces, added }, onInstall, on
         </ul>
       )}
       <p className="plugin-dim">
-        {dev ? "It runs from your folder, which stays as it is." : "Top Notch doesn't check who made a plugin. It has no access to your files or the internet."}
+        {dev
+          ? "It runs from your folder, which stays as it is."
+          : `Top Notch doesn't check who made a plugin. ${m.program ? "Only install this one if you trust its maker." : "It has no access to your files or the internet."}`}
       </p>
       <div className="flex gap-2">
         <Button onClick={onInstall}>{dev ? "Load" : replaces ? "Update" : "Install"}</Button>

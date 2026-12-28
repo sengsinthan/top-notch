@@ -22,7 +22,7 @@
     const { type, value } = JSON.parse(e.data);
     if (type === "ping") return post({ type: "pong" });
     if (type === "settings") settings = Object.freeze(value);
-    else if (type !== "button" && type !== "control") latest.set(type, value);
+    else if (type !== "button" && type !== "control" && type !== "program") latest.set(type, value);
     for (const cb of listeners.get(type) ?? []) call(cb, type === "settings" ? settings : value);
   });
   self.addEventListener("error", (e) => {
@@ -49,6 +49,7 @@
     button: (button) => post({ type: "button", button }),
     widget: (widget) => post({ type: "widget", widget }),
     save: (value) => post({ type: "save", value }),
+    program: (value) => post({ type: "program", value }),
     log: (...args) => post({ type: "log", text: args.map(text).join(" ") }),
   };
   Object.defineProperty(self, "topNotch", { value: Object.freeze(topNotch) });

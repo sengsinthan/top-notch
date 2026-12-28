@@ -2,6 +2,7 @@ mod gate;
 mod hotkeys;
 mod lock_keys;
 mod lyrics;
+mod plugin_program;
 mod plugins;
 pub mod privacy;
 mod process;
@@ -183,6 +184,8 @@ pub fn run() {
             plugins::plugin_log,
             plugins::plugin_save,
             plugins::plugin_media,
+            plugins::plugin_program_start,
+            plugins::plugin_program_send,
             log_event,
             window::quit_app,
         ])

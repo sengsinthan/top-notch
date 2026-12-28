@@ -24,7 +24,15 @@ export async function onPluginStatus(cb: () => void): Promise<UnlistenFn> {
   return listen("plugins://status", () => cb());
 }
 
-/** For the Customise window's buttons: rejects with a text for the user. */
+/** From a plugin's own program: a message, or that it ended (with the reason, if something was wrong). */
+export type FromProgram = { id: string; revision: number } & ({ message: unknown } | { ended: string | null });
+
+export async function onPluginProgram(cb: (e: FromProgram) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<FromProgram>("plugins://program", (e) => cb(e.payload));
+}
+
+/** Rejects with a text for the user. */
 async function ask<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!inTauri) throw "Plugins only work in the app";
   return invoke<T>(cmd, args);
@@ -42,6 +50,8 @@ export const restartPlugin = (id: string) => ask<void>("plugin_restart", { id })
 export const openPluginFolder = (id: string) => ask<void>("plugin_open_folder", { id });
 export const setDeveloperMode = (on: boolean) => ask<void>("plugins_set_developer", { on });
 export const getPluginCode = (id: string) => ask<string>("plugin_code", { id });
+export const startPluginProgram = (id: string, revision: number) => ask<void>("plugin_program_start", { id, revision });
+export const sendPluginProgram = (id: string, message: unknown) => ask<void>("plugin_program_send", { id, message });
 
 function call(cmd: string, args: Record<string, unknown> = {}): void {
   if (!inTauri) return;

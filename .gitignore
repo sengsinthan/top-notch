@@ -30,3 +30,7 @@ release/
 .claude/
 CLAUDE.md
 CLAUDE.local.md
+
+# Built plugins: their source is in the repository
+/sdk/**/target/
+/sdk/**/*.exe

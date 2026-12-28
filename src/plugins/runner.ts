@@ -9,7 +9,7 @@ import type { SettingValue } from "./types";
  * whose policy allows no network. All it can do is send messages.
  */
 export interface Runner {
-  send(type: "media" | "battery" | "settings" | "button" | "control", value?: unknown): void;
+  send(type: "media" | "battery" | "settings" | "button" | "control" | "visible" | "program", value?: unknown): void;
   stop(): void;
 }
 

@@ -1,6 +1,6 @@
 // Mirrors src-tauri/src/plugins.rs (serde camelCase).
 
-export type Permission = "media.read" | "media.control" | "battery.read" | "popup";
+export type Permission = "program" | "media.read" | "media.control" | "battery.read" | "popup";
 /** Where a plugin may show something, besides pop-ups. */
 export type Place = "icon" | "button" | "widget";
 
@@ -28,6 +28,8 @@ export interface Manifest {
   /** An SVG path in a 24 × 24 box. */
   icon: string | null;
   settings: PluginSetting[];
+  /** The file name of its own program. */
+  program: string | null;
 }
 
 export interface PluginInfo {
@@ -68,6 +70,7 @@ export interface Preview {
 
 /** In the words the user reads before installing. */
 export const PERMISSIONS: Record<Permission, string> = {
+  program: "Run its own program, which can do anything you can on this PC",
   "media.read": "See what's playing: the song, artist, album and player",
   "media.control": "Play, pause and skip songs",
   "battery.read": "See the battery level, and whether it's charging",
