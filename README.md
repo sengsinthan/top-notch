@@ -134,6 +134,7 @@ pnpm test:sandbox   # hostile and broken plugins in the real sandbox, in Microso
 pnpm typecheck
 pnpm app:build      # signed release build + NSIS installer (needs the signing key, see RELEASING.md)
 pnpm release        # build, sign, package and publish a release (see RELEASING.md)
+pnpm app:deploy     # all of a release: checks, notes, version, tag, push, and pnpm release
 ```
 
 To see exactly what Windows reports for the current media sessions:

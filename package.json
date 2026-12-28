@@ -14,6 +14,7 @@
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "app:dev": "tauri dev",
     "app:build": "tauri build",
+    "app:deploy": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy.ps1",
     "check:rust": "cargo check --manifest-path src-tauri/Cargo.toml",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1"
   },
